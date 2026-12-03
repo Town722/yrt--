@@ -41,6 +41,7 @@ class BoundHTTPSConnection(http.client.HTTPSConnection):
         try:
             sock.settimeout(self.timeout)
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, LTE_INTERFACE.encode() + b'\0')
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             sock.bind((route['prefsrc'], 0))
             sock.connect((destination, self.port))
             self.sock = self._context.wrap_socket(sock, server_hostname=self.host)

@@ -232,6 +232,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         route = urlparse(self.path)
+        if route.path.startswith(CONTROL_PREFIX):
+            return handle_control(self, route, authorized, 'GET')
         if route.path.startswith(H264_PREFIX):
             return handle_h264(self, route, authorized, 'GET')
         if route.path.startswith('/api/v1/video/'):

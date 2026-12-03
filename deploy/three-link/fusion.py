@@ -27,6 +27,9 @@ import zlib
 import serial
 from serial.tools import list_ports
 
+import data_link
+from gps_distance import GpsReader, VEHICLE_GPS
+
 
 LINKS = ('lora', 'wifi', '4g')
 MAGIC = b'YT'
@@ -85,18 +88,26 @@ def decode(data):
 
 
 class FrameStream:
-    def __init__(self, radio_trailer=False):
+    def __init__(self, radio_trailer=False, *, key=None, maximum=data_link.MAX_PAYLOAD, on_data=None):
         self.buffer = bytearray()
         self.radio_trailer = radio_trailer
+        self.key, self.maximum, self.on_data = key, maximum, on_data
 
     def feed(self, chunk, idle=False):
         self.buffer.extend(chunk)
-        while len(self.buffer) >= SIZE:
+        while len(self.buffer) >= 2:
             offset = self.buffer.find(b'Y')
             if offset < 0:
-                del self.buffer[:-1]
+                self.buffer.clear()
                 return
             del self.buffer[:offset]
+            if self.key and self.buffer[:2] == data_link.MAGIC:
+                complete, message = data_link.take(self.buffer, self.key, self.maximum)
+                if not complete:
+                    return
+                if message:
+                    self.on_data(message)
+                continue
             if len(self.buffer) < SIZE:
                 return
             frame = decode(self.buffer[:SIZE])
@@ -109,7 +120,7 @@ class FrameStream:
                 tail = self.buffer[SIZE:SIZE + 2]
                 if (not tail or tail == b'Y') and not idle:
                     return
-                if tail and tail not in (MAGIC, LEGACY_MAGIC):
+                if tail and tail not in (MAGIC, LEGACY_MAGIC, data_link.MAGIC):
                     consumed += 1
                     if tail[0] <= 146:
                         dbm = tail[0] - 146
@@ -249,6 +260,24 @@ class Receiver:
                     run = row['run']
                     self.latest[run] = max(self.latest.get(run, 0), row['seq'])
         self.journal = Journal(path)
+        self.gps = None
+        self.incoming = data_link.Incoming(path.parent / 'received')
+        self.lora_control = data_link.LoRaControl()
+        try:
+            self.data_key = data_link.load_key()
+        except OSError as error:
+            print(f'Data link: {error}', flush=True)
+            self.data_key = None
+
+    def reply(self, link, message):
+        kind, transfer, sequence, payload = message
+        if kind in (data_link.START, data_link.BLOCK, data_link.FINISH, data_link.ABORT):
+            result = self.incoming.handle(link, kind, transfer, sequence, payload)
+            return data_link.encode(self.data_key, data_link.ACK, transfer, sequence, result)
+        if link == 'lora' and kind in (data_link.HELLO, data_link.INPUT):
+            result = self.lora_control.handle(kind, transfer, sequence, payload)
+            if result is not None:
+                return data_link.encode(self.data_key, data_link.CONTROL_ACK, transfer, sequence, result)
 
     def accept(self, link, frame, signal=None):
         run, seq, value = frame
@@ -266,8 +295,10 @@ class Receiver:
                 result = 'adopted'
             else:
                 result = 'duplicate' if seq == top else 'late'
+            utc = time.time_ns()
+            gps = self.gps.at(now) if self.gps else None
             self.journal.write(run=run, seq=seq, value=value, link=link, outcome=result,
-                               mono_ns=now, rx_mono_ns=now, utc_ns=time.time_ns(), boot=self.boot, radio=signal)
+                               mono_ns=now, rx_mono_ns=now, utc_ns=utc, boot=self.boot, radio=signal, gps=gps)
 
     def wifi(self):
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as conn:
@@ -275,14 +306,30 @@ class Receiver:
             print('wifi: listening', flush=True)
             while True:
                 data, peer = conn.recvfrom(4096)
+                if peer[0] != self.config['wifi_peer']:
+                    continue
+                message = (data_link.decode(self.data_key, data, data_link.CHUNK_SIZE['wifi'])
+                           if self.data_key else None)
+                if message:
+                    response = self.reply('wifi', message)
+                    if response:
+                        conn.sendto(response, peer)
+                    continue
                 frame = decode(data)
-                if frame and peer[0] == self.config['wifi_peer']:
+                if frame:
                     self.accept('wifi', frame)
 
     def lora(self):
         with open_serial(self.config['serial']) as conn:
+            def reply(message):
+                response = self.reply('lora', message)
+                if response:
+                    conn.write(response)
+                    conn.flush()
+
             print('lora: listening', flush=True)
-            stream = FrameStream(radio_trailer=self.config.get('lora_rssi_suffix', False))
+            stream = FrameStream(radio_trailer=self.config.get('lora_rssi_suffix', False),
+                                 key=self.data_key, maximum=data_link.LORA_MAX_PAYLOAD, on_data=reply)
             while True:
                 chunk = conn.read(conn.in_waiting or 1)
                 for frame in stream.feed(chunk, idle=not chunk):
@@ -333,7 +380,16 @@ class Receiver:
             # Detect a lost modem or a stale relay session even when no run is active.
             for option, value in ((socket.TCP_KEEPIDLE, 15), (socket.TCP_KEEPINTVL, 5), (socket.TCP_KEEPCNT, 3)):
                 conn.setsockopt(socket.IPPROTO_TCP, option, value)
-            stream = FrameStream()
+            def reply(message):
+                response = self.reply('4g', message)
+                if response:
+                    conn.settimeout(2)
+                    try:
+                        conn.sendall(response)
+                    finally:
+                        conn.settimeout(None)
+
+            stream = FrameStream(key=self.data_key, on_data=reply)
             while True:
                 chunk = conn.recv(4096)
                 if not chunk:
@@ -351,6 +407,8 @@ class Receiver:
                 time.sleep(2)
 
     def run(self):
+        self.gps = GpsReader(lambda: self.config.get('gps_port', VEHICLE_GPS),
+                             on_error=lambda error: print(f'GPS: {error}', flush=True))
         sources = list(zip(LINKS + ('EC20 measurements',), (self.lora, self.wifi, self.lte, self.lte_radio)))
         if Path(self.config.get('bridge_auth', '/etc/yrt-fusion/bridge-auth.json')).is_file():
             sources.append(('Bridge measurements', self.wifi_radio))
@@ -362,6 +420,7 @@ class Receiver:
             for name, thread in listeners:
                 if not thread.is_alive():
                     raise RuntimeError(f'{name} listener stopped')
+            self.incoming.prune()
             time.sleep(1)
 
 
@@ -642,6 +701,25 @@ def report(path, run, omitted=()):
     print('Receiver outcomes:', dict(outcomes))
     scope = 'without ' + ', '.join(omitted) if omitted else 'all links'
     print(f'{scope}: {updates} updates, longest gap {gap_ms:.1f} ms, adopted by source {sources}')
+
+
+def distance_key(row):
+    return '|'.join(str(row.get(key, '')) for key in ('run', 'boot', 'mono_ns', 'seq', 'link'))
+
+
+def read_distances(path):
+    result = {}
+    if not path.is_file():
+        return result
+    with path.open(encoding='utf-8') as file:
+        for line in file:
+            try:
+                item = json.loads(line)
+                if isinstance(item.get('distance_m'), (int, float)):
+                    result[item['key']] = item['distance_m']
+            except (ValueError, KeyError, AttributeError):
+                continue
+    return result
 
 
 def merge(tx_path, rx_path, output):

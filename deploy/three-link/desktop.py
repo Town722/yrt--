@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import queue
+import re
 import shutil
 import subprocess
 import sys
@@ -16,6 +17,8 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 import fusion
+from gps_distance import GROUND_GPS_SERIAL, GroundGpsLog, distance_at, ground_track
+from data_dialog import DataDialog
 from mobile_gateway import GatewayLink
 import serial
 from video_view import VideoWindow
@@ -75,6 +78,7 @@ class Station:
         self.logs.mkdir(parents=True, exist_ok=True)
         self.rx = self.logs / 'rx.jsonl'
         self.worker = None
+        self.transfer_window = None
         self.stop_signal = threading.Event()
         self.result = None
         self.clock_sync = None
@@ -103,18 +107,20 @@ class Station:
         self.gateway = GatewayLink(self.config)
         self.video_window = None
         self.make_window()
+        self.ground_gps = GroundGpsLog(self.config.get('ground_gps_serial', GROUND_GPS_SERIAL))
         self.load_runs()
         self.update_routes()
         self.tick()
 
     def make_window(self):
         root = self.root
-        root.title('YRT')
+        root.title('玉蕴裳-车辆地面站')
         root.geometry('970x760')
         root.minsize(840, 670)
         root.configure(bg=DESIGN['paper'])
         root.protocol('WM_DELETE_WINDOW', self.close)
         root.option_add('*Font', ('Microsoft YaHei UI', 10))
+        root.iconbitmap(default=str(asset_path('brand-logo.ico')))
         style = ttk.Style(root)
         style.theme_use('clam')
         style.configure('TFrame', background=DESIGN['paper'])
@@ -158,10 +164,12 @@ class Station:
                   foreground=[('readonly', DESIGN['ink'])], selectbackground=[('readonly', DESIGN['soft_blue'])],
                   selectforeground=[('readonly', DESIGN['ink'])])
         style.configure('TNotebook', background=DESIGN['card'], bordercolor=DESIGN['line'], tabmargins=(0, 0, 0, 0))
-        style.configure('TNotebook.Tab', width=8, padding=(14, 8), background=DESIGN['soft_blue'],
-                        foreground=DESIGN['muted'], bordercolor=DESIGN['line'])
-        style.map('TNotebook.Tab', background=[('selected', DESIGN['card']), ('active', DESIGN['soft_blue'])],
-                  foreground=[('selected', DESIGN['blue']), ('active', DESIGN['ink'])])
+        style.configure('TNotebook.Tab', width=14, padding=(12, 8), background=DESIGN['soft_blue'],
+                        foreground=DESIGN['ink'], bordercolor=DESIGN['line'], anchor='center')
+        style.map('TNotebook.Tab', background=[('selected', DESIGN['blue']), ('active', DESIGN['soft_blue'])],
+                  foreground=[('selected', 'white'), ('active', DESIGN['ink'])],
+                  padding=[('selected', (12, 8)), ('!selected', (12, 8))],
+                  expand=[('selected', (0, 0, 0, 0))])
         style.configure('Treeview', font=('Microsoft YaHei UI', 10), rowheight=30, borderwidth=0,
                         background=DESIGN['card'], fieldbackground=DESIGN['card'], foreground=DESIGN['ink'])
         style.map('Treeview', background=[('selected', DESIGN['soft_blue'])],
@@ -210,7 +218,9 @@ class Station:
         self.run_list.pack(side='left')
         self.run_list.bind('<<ComboboxSelected>>', lambda _: self.render())
         ttk.Button(actions, text='打开日志目录', command=lambda: os.startfile(self.logs)).pack(side='right')
-        ttk.Button(actions, text='图传', command=self.open_video).pack(side='right', padx=6)
+        ttk.Button(actions, text='遥控', command=self.open_video).pack(side='right', padx=6)
+        ttk.Button(actions, text='传输文件', command=lambda: self.open_transfer(file=True)).pack(side='right', padx=6)
+        ttk.Button(actions, text='自定义发包', command=lambda: self.open_transfer(file=False)).pack(side='right')
 
         self.tx_table = self.table(controls, ('链路', '已提交', '提交失败', '最近一次失败'), (110, 85, 85, 460), 3)
         ttk.Label(controls, text='已提交表示交给本机接口。车端是否收到，以接收日志为准。',
@@ -234,8 +244,8 @@ class Station:
         tabs.add(replay, text='回放')
         ttk.Label(arrivals, text='相对首达差由车端单调时钟计算；发送→接收差经 SSH 校准，不依赖系统日期。低于校时精度的估计不显示为有效时延，CSV 保留原始值。',
                    style='Muted.TLabel').pack(anchor='w', pady=(0, 7))
-        self.arrivals_table = self.table(arrivals, ('到达顺序', '指令序号', '链路', '指令值', '车端处理', '相对首达 ms', '发送提交→接收 ms'),
-                                         (78, 78, 99, 63, 81, 102, 112), 5, scroll=True)
+        self.arrivals_table = self.table(arrivals, ('到达顺序', '指令序号', '链路', '指令值', '车端处理', '相对首达 ms', '发送提交→接收 ms', '距离 m'),
+                                         (78, 78, 99, 63, 81, 102, 112, 100), 5, scroll=True)
         for outcome, (background, foreground) in OUTCOME_COLORS.items():
             self.arrivals_table.tag_configure(outcome, background=background, foreground=foreground)
         replay_scope = ttk.Frame(replay, style='Card.TFrame')
@@ -250,9 +260,30 @@ class Station:
 
     def open_video(self):
         if self.video_window is None or not self.video_window.winfo_exists():
-            self.video_window = VideoWindow(self.root, lambda: self.config, DESIGN)
+            self.video_window = VideoWindow(
+                self.root, lambda: self.config, DESIGN,
+                icon_path=asset_path('brand-logo.ico'), lora_available=self.lora_available)
         self.video_window.deiconify()
         self.video_window.lift()
+
+    def transfer_active(self):
+        return bool(self.transfer_window and self.transfer_window.active())
+
+    def lora_available(self):
+        return self.worker is None and not self.transfer_active()
+
+    def lora_control_active(self):
+        window = self.video_window
+        return bool(window and any(remote and remote.route == 'lora' and remote.thread.is_alive()
+                                   for remote in (window.remote, window.closing_remote)))
+
+    def open_transfer(self, *, file):
+        if self.transfer_window is not None and self.transfer_window.winfo_exists():
+            if self.transfer_window.file == file or self.transfer_window.active():
+                self.transfer_window.lift()
+                return
+            self.transfer_window.destroy()
+        self.transfer_window = DataDialog(self, NAME, DESIGN, file=file)
 
     @staticmethod
     def checkbox_image(root, selected):
@@ -377,6 +408,8 @@ class Station:
     def render_arrivals(self, rows, source):
         tx_path = self.tx_path()
         tx_rows = list(fusion.read_log(tx_path)) if tx_path.is_file() else []
+        distances = (fusion.read_distances(self.logs / 'gps-distances.jsonl')
+                     if source[1] == 'saved' else {})
         if self.arrival_view != source:
             self.fill(self.arrivals_table, [])
             self.arrival_view = source
@@ -405,8 +438,12 @@ class Station:
                     send_delay = f'{send_delay:.1f}'
                 else:
                     send_delay = '—'
+                distance = row.get('distance_m')
+                if distance is None and 'gps' not in row:
+                    distance = distances.get(fusion.distance_key(row))
                 self.arrivals_table.insert('', 'end', values=(order, row['seq'], NAME[row['link']], row['value'],
-                    OUTCOME[outcome], f"{row['relative_delay_ms']:.1f}", send_delay), tags=(outcome,))
+                    OUTCOME[outcome], f"{row['relative_delay_ms']:.1f}", send_delay,
+                    f'{distance:.1f}' if distance is not None else '—'), tags=(outcome,))
                 self.arrival_count = order
 
     def render_live(self):
@@ -456,6 +493,7 @@ class Station:
             except queue.Empty:
                 break
         if len(self.live_rows) > before:
+            self.add_distances(self.live_rows[before:])
             tx_rows = list(fusion.read_log(self.tx_path())) if self.tx_path().is_file() else []
             enriched = list(fusion.arrival_details(self.live_rows, tx_rows))
             self.gateway.post_live(self.live_run, enriched[before:])
@@ -517,6 +555,9 @@ class Station:
     def start_run(self):
         if self.worker is not None or self.dial_worker is not None:
             return
+        if self.transfer_active() or (self.links['lora'].get() and self.lora_control_active()):
+            self.status.set('请先结束数据传输或停止 LoRa 遥控。')
+            return
         try:
             count, hz = int(self.count.get()), float(self.hz.get())
             if not 1 <= count <= 5000 or not 0.1 <= hz <= 10:
@@ -535,6 +576,7 @@ class Station:
             self.status.set(f'无法创建实验 · {error}')
             return
         self.live_run = fusion.format_run(run)
+        gps_error = self.ground_gps.begin(self.logs / f'gps-ground-{self.live_run}.jsonl')
         self.config['vehicle_mode'] = 'lte' if self.vehicle_mode.get() == '4G实验后回传' else 'bridge'
         self.run_started_at = time.monotonic()
         self.run_elapsed_s = 0.0
@@ -568,6 +610,8 @@ class Station:
         self.stop_button.configure(state='normal')
         self.fetch_button.configure(state='disabled')
         self.status.set(f'正在校准 RK3588 单调时钟并发包 · {self.live_run}')
+        if gps_error:
+            self.status.set(self.status.get() + f' · GPS 日志写入失败：{gps_error}')
         self.load_runs()
 
     def stop_run(self):
@@ -576,6 +620,9 @@ class Station:
         self.status.set('已停止生成新指令，正在保存本轮日志。')
 
     def dial_modem(self):
+        if self.transfer_active():
+            self.status.set('请先结束数据传输。')
+            return
         if self.worker is not None or self.dial_worker is not None:
             self.status.set('实验或拨号正在运行，未执行新的拨号命令。')
             return
@@ -621,6 +668,23 @@ class Station:
         if path:
             self.accept_log(Path(path))
 
+    def add_distances(self, rows, *, recalculate=False):
+        tracks = {}
+        changed = False
+        for row in rows:
+            if not row.get('gps') or (row.get('distance_m') is not None and not recalculate):
+                continue
+            run = row['run']
+            if not isinstance(run, str) or not re.fullmatch(r'\d{8}-\d{4}(?:-\d{2})?', run):
+                continue
+            if run not in tracks:
+                tracks[run] = ground_track(self.logs / f'gps-ground-{run}.jsonl')
+            distance = distance_at(row['gps'], tracks[run])
+            if distance is not None and distance != row.get('distance_m'):
+                row['distance_m'] = distance
+                changed = True
+        return changed
+
     def accept_log(self, path):
         try:
             rows = list(fusion.read_log(path))
@@ -630,9 +694,15 @@ class Station:
                                    row['outcome'] in ('start', 'end', 'adopted', 'late', 'duplicate') and
                                    isinstance(row['mono_ns'], int) for row in rows):
                 raise ValueError('文件里没有有效的车端接收日志。')
-            if path.resolve() != self.rx.resolve():
+            updated = self.add_distances(rows, recalculate=True)
+            if updated or path.resolve() != self.rx.resolve():
                 staging = self.rx.with_suffix('.new')
-                shutil.copyfile(path, staging)
+                if updated:
+                    with staging.open('w', encoding='utf-8') as file:
+                        for row in rows:
+                            file.write(json.dumps(row, ensure_ascii=False, separators=(',', ':')) + '\n')
+                else:
+                    shutil.copyfile(path, staging)
                 staging.replace(self.rx)
             if self.config.get('vehicle_mode', 'bridge') == 'bridge' and self.gateway.enabled:
                 run = self.live_run or self.selected.get()
@@ -650,6 +720,7 @@ class Station:
 
     def accept_gateway_rows(self, run, rows):
         try:
+            self.add_distances(rows, recalculate=True)
             current = list(fusion.read_log(self.rx)) if self.rx.is_file() else []
             merged = [row for row in current if row.get('run') != run] + rows
             staging = self.logs / 'rx-gateway-import.jsonl'
@@ -788,6 +859,7 @@ class Station:
                 self.worker = None
                 self.run_elapsed_s = max(0.0, time.monotonic() - self.run_started_at)
                 self.run_started_at = 0.0
+                gps_error = self.ground_gps.end()
                 self.stop_live_feed()
                 self.start_button.configure(state='normal')
                 self.settings_button.configure(state='normal')
@@ -803,6 +875,8 @@ class Station:
                 else:
                     error = (self.clock_sync or {}).get('error', 'SSH 校准不可用')
                     message = f'本轮已保存 · {self.live_run} · {error}'
+                if gps_error:
+                    message += f' · GPS 日志写入失败：{gps_error}'
                 self.status.set(message)
                 self.load_runs()
                 if not self.result and self.config.get('vehicle_mode') == 'lte' and self.gateway.enabled:
@@ -829,6 +903,10 @@ class Station:
         self.root.after(400, self.tick)
 
     def close(self):
+        if self.transfer_active():
+            self.transfer_window.stop.set()
+            self.root.after(100, self.close)
+            return
         if self.worker is not None:
             self.stop_run()
             self.root.after(400, self.close)
@@ -837,6 +915,7 @@ class Station:
             self.root.after(400, self.close)
             return
         self.stop_live_feed()
+        self.ground_gps.close()
         if self.video_window is not None and self.video_window.winfo_exists():
             self.video_window.close()
         self.gateway.close()

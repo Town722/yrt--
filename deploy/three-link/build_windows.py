@@ -27,10 +27,12 @@ def main():
     import av
 
     logo = REPO / 'ground-station' / 'brand-logo.png'
+    logo_icon = REPO / 'ground-station' / 'brand-logo.ico'
     av_libraries = Path(av.__file__).resolve().parent.parent / 'av.libs'
     station = [
         '--windowed', '--name', 'YRT-ThreeLink-Station', '--collect-all', 'av',
-        '--add-data', f'{config};.', '--add-data', f'{logo};.',
+        '--icon', str(logo_icon), '--add-data', f'{config};.', '--add-data', f'{logo};.',
+        '--add-data', f'{logo_icon};.',
     ]
     if av_libraries.is_dir():
         station.extend(('--add-binary', f'{av_libraries / "*.dll"};av.libs'))

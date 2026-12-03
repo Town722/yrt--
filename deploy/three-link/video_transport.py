@@ -1,6 +1,7 @@
 """Bounded MJPEG framing and the YRT HTTPS image transport."""
 
 import http.client
+import socket
 import struct
 from urllib.parse import urlsplit
 
@@ -9,6 +10,12 @@ MAX_FRAME = 256 * 1024
 START, END = b'\xff\xd8', b'\xff\xd9'
 FRAME_HEADER = struct.Struct('!IQB')
 KEEPALIVE = FRAME_HEADER.pack(0, 0, 0)
+
+
+class LowLatencyHTTPSConnection(http.client.HTTPSConnection):
+    def connect(self):
+        super().connect()
+        self.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
 
 
 def video_packet(payload, captured_ns, keyframe):
@@ -54,14 +61,14 @@ def jpeg_frames(stream):
 
 
 class VideoHTTPS:
-    def __init__(self, base, token, connection=http.client.HTTPSConnection):
+    def __init__(self, base, token, connection=LowLatencyHTTPSConnection):
         url = urlsplit(base)
         if url.scheme != 'https' or not url.hostname or url.username or url.password or url.query or url.fragment:
             raise ValueError('请配置有效的 HTTPS 网关地址')
         if len(token) < 32:
             raise ValueError('请配置网关令牌')
         self.path = url.path.rstrip('/') + '/api/v1/video/'
-        self.conn = connection(url.hostname, url.port or 443, timeout=4)
+        self.conn = connection(url.hostname, url.port or 443, timeout=1)
         self.authorization = 'Bearer ' + token
 
     def request(self, method, route, body=None, content_type=None):

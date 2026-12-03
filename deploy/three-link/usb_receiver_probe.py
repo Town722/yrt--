@@ -33,6 +33,7 @@ STAGES = (
     ('INPUT_LOSS', 1, 0), ('POST_REARM_FORWARD', 1, 0),
 )
 REPORT_AGE = 0.2
+REPORT_INTERVAL = 1 / 125
 PULSE_SECONDS = 0.7
 
 
@@ -163,6 +164,7 @@ class FreeDrive:
         self.pressed_at = None
         self.ready_at = 0
         self.disabled = False
+        self.recenter_required = False
 
     def get(self):
         with self.lock:
@@ -174,6 +176,7 @@ class FreeDrive:
             self.valid_until = 0
             self.armed = self.centered = False
             self.pressed_at = None
+            self.recenter_required = False
 
     def disable(self):
         self.expire()
@@ -188,12 +191,23 @@ class FreeDrive:
             if self.disabled:
                 return False
             if when >= self.valid_until:
-                self.armed = self.centered = False
+                # A delayed/missed control frame must neutralize output, but a
+                # transient LTE gap must not silently revoke the unlock latch.
+                self.report = NEUTRAL
+                if self.armed:
+                    self.recenter_required = True
+                else:
+                    self.centered = False
                 self.pressed_at = None
             self.valid_until = when + REPORT_AGE if deadline is None else deadline
             axes, triggers = values[:4], values[4:]
             neutral = all(abs(axis) <= 4096 for axis in axes) and max(triggers) <= 8
             report = bytearray(NEUTRAL)
+            if self.armed and self.recenter_required:
+                if neutral and not unlock:
+                    self.recenter_required = False
+                self.report = bytes(report)
+                return False
             if not self.armed:
                 if neutral and not unlock:
                     self.centered = True
@@ -294,9 +308,14 @@ def subdir(stack, path):
 def send_reports(ep_in, enabled, stop, get_report, log_reports):
     sent = 0
     previous = NEUTRAL
+    next_report = time.monotonic()
     while not stop.is_set():
         if not enabled.wait(0.1) or stop.is_set():
+            next_report = time.monotonic()
             continue
+        delay = next_report - time.monotonic()
+        if delay > 0 and stop.wait(delay):
+            return
         try:
             report = get_report()
             os.write(ep_in, report)
@@ -315,10 +334,12 @@ def send_reports(ep_in, enabled, stop, get_report, log_reports):
             sent += 1
             if log_reports and (sent == 1 or sent % 200 == 0):
                 print(f'Interrupt reports sent: {sent}', flush=True)
-        time.sleep(0.02)
+        next_report += REPORT_INTERVAL
+        if next_report < time.monotonic():
+            next_report = time.monotonic()
 
 
-def serve(ep0, ep_in, stop, drive, input_handler, log_reports):
+def serve(ep0, ep_in, stop, drive, input_handler, log_reports, controller=CONTROLLER):
     poll = select.poll()
     poll.register(ep0, select.POLLIN)
     state = None
@@ -331,7 +352,7 @@ def serve(ep0, ep_in, stop, drive, input_handler, log_reports):
     while True:
         if not sender.is_alive():
             raise OSError('Neutral report sender stopped.')
-        current = (CONTROLLER / 'state').read_text(encoding='ascii').strip()
+        current = (controller / 'state').read_text(encoding='ascii').strip()
         if current != state:
             print(f'USB state: {current}', flush=True)
             state = current
@@ -354,6 +375,8 @@ def serve(ep0, ep_in, stop, drive, input_handler, log_reports):
                     drive.disable()
             elif event == 6:
                 enabled.set()
+                if drive and hasattr(drive, 'usb_connected'):
+                    drive.usb_connected()
             elif event == 4:
                 request_type, code, value, _, length = struct.unpack('<BBHHH', request[:8])
                 print(f'USB control request type=0x{request_type:02x} '
@@ -378,28 +401,31 @@ def end_probe(*_):
     raise KeyboardInterrupt
 
 
-def run(seconds, hid, drive, input_handler=request_input, log_reports=True):
-    if not CONTROLLER.is_dir():
-        raise OSError('The RK3588 USB controller is not in peripheral mode.')
+def run(seconds, hid, drive, input_handler=request_input, log_reports=True, *,
+        controller=CONTROLLER, stock_gadget='rockchip'):
+    if not controller.is_dir():
+        raise OSError('The USB device controller is unavailable.')
     owner = [path for path in CONFIGFS.glob('*/UDC')
-             if path.read_text(encoding='ascii').strip() == CONTROLLER.name]
-    stock = CONFIGFS / 'rockchip' / 'UDC'
+             if path.read_text(encoding='ascii').strip() == controller.name]
+    stock = CONFIGFS / stock_gadget / 'UDC'
     if owner and owner != [stock]:
         raise OSError('A different gadget already owns the RK3588 USB controller.')
 
     with ExitStack() as stack:
         if owner:
             write(stock, '')
-            stack.callback(write, stock, CONTROLLER.name)
+            stack.callback(write, stock, controller.name)
         instance = f'yrt_probe_{os.getpid()}'
         device = subdir(stack, CONFIGFS / instance)
         for name, value in {
             'idVendor': '0x045e', 'idProduct': '0x028e', 'bcdUSB': '0x0200',
             'bcdDevice': '0x0110', 'bDeviceClass': '0xff',
             'bDeviceSubClass': '0xff', 'bDeviceProtocol': '0xff',
-            'bMaxPacketSize0': '64', 'max_speed': 'high-speed',
+            'bMaxPacketSize0': '64',
         }.items():
             write(device / name, value)
+        if (device / 'max_speed').is_file():
+            write(device / 'max_speed', 'high-speed')
         strings = subdir(stack, device / 'strings' / '0x409')
         write(strings / 'manufacturer', 'Flydigi')
         write(strings / 'product', 'Flydigi Dune Fox')
@@ -420,7 +446,7 @@ def run(seconds, hid, drive, input_handler=request_input, log_reports=True):
         link = config / function.name
         link.symlink_to(function)
         stack.callback(link.unlink)
-        write(device / 'UDC', CONTROLLER.name)
+        write(device / 'UDC', controller.name)
         stack.callback(write, device / 'UDC', '')
         print('Neutral receiver is ready.', flush=True)
         signal.signal(signal.SIGALRM, end_probe)
@@ -428,7 +454,7 @@ def run(seconds, hid, drive, input_handler=request_input, log_reports=True):
         signal.alarm(seconds)
         stop = threading.Event()
         try:
-            serve(ep0, ep_in, stop, drive, input_handler, log_reports)
+            serve(ep0, ep_in, stop, drive, input_handler, log_reports, controller)
         except KeyboardInterrupt:
             print('Neutral probe ended.', flush=True)
         finally:

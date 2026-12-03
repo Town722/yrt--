@@ -13,7 +13,7 @@ fi
 
 install -d -m 0755 /opt/yrt-remote-control
 install -m 0644 "$here/control_receiver.py" "$here/control_protocol.py" \
-    "$here/usb_receiver_probe.py" /opt/yrt-remote-control/
+    "$here/usb_receiver_probe.py" "$here/data_link.py" /opt/yrt-remote-control/
 install -m 0644 "$here/yrt-remote-control.service" /etc/systemd/system/
 systemctl daemon-reload
 systemctl restart yrt-remote-control.service
