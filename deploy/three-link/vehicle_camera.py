@@ -188,6 +188,37 @@ def publish(link):
             raise OSError('摄像头已断开或未输出 MJPEG')
 
 
+def lte_address(interface):
+    """Current global IPv4 address on the LTE interface, None while it is down."""
+    try:
+        result = subprocess.run(['ip', '-4', '-o', 'addr', 'show', 'dev', interface, 'scope', 'global'],
+                                capture_output=True, text=True, timeout=2)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    for token in result.stdout.split():
+        if token[:1].isdigit() and '/' in token:
+            return token.split('/')[0]
+    return None
+
+
+def wait_for_lte(interface, limit, stop):
+    """Hold the reconnect off until the modem owns an address again.
+
+    Hammering connect() while the PDP context is being rebuilt only burns
+    handshakes; every attempt makes the encoder wait for a fresh IDR, which is
+    why an outage looks like a minute of 90% dropped frames.
+    """
+    started = time.monotonic()
+    while not stop.is_set():
+        address = lte_address(interface)
+        if address:
+            return address
+        if time.monotonic() - started >= limit:
+            return None
+        stop.wait(0.5)
+    return None
+
+
 def lte():
     sys.path.insert(0, '/opt/yrt-mobile-gateway')
     import vehicle_agent
@@ -206,6 +237,7 @@ def lte():
     h264_available = True
     check_again = 0.0
     reduced_bitrate_until = 0.0
+    last_address = lte_address(vehicle_agent.LTE_INTERFACE)
     try:
         while not STOP.is_set():
             try:
@@ -236,7 +268,10 @@ def lte():
                                     yield_camera=bridge_requested, source_fd=source_fd,
                                     reduced_bitrate=reduced_bitrate)
                             except (socket.timeout, TimeoutError, ConnectionError):
-                                reduced_bitrate_until = time.monotonic() + 30
+                                # 只有在网口正常、地址没变时的超时才算“链路拥塞”，
+                                # 掉线重连导致的超时不该把画质按到 960x540 30 秒。
+                                if lte_address(vehicle_agent.LTE_INTERFACE) == last_address:
+                                    reduced_bitrate_until = time.monotonic() + 15
                                 raise
                         continue
                     if h264_available:
@@ -253,6 +288,14 @@ def lte():
                     print(f'4G 图传：{error}', file=sys.stderr, flush=True)
                     last_error = str(error)
                 link.close()
+                # 关掉 socket 等于把内核里积压的帧整队丢掉；接着等网口真正拿到
+                # 地址再重连，避免拨号期间每 0.25 秒空转一次握手。
+                address = wait_for_lte(vehicle_agent.LTE_INTERFACE, 8.0, STOP)
+                if address and address != last_address:
+                    print(f'4G 网口地址变化 {last_address} -> {address}', file=sys.stderr, flush=True)
+                    reduced_bitrate_until = 0.0
+                if address:
+                    last_address = address
                 STOP.wait(.25)
     finally:
         link.close()

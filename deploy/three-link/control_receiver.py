@@ -26,6 +26,7 @@ BRIDGE_POLL_INTERVAL = 1 / 125
 LTE_RETRY_DELAY = 0.25
 LORA_REPORT_HOLD = 0.30
 LORA_REPORT_MAX_AGE = 0.45
+LTE_HOLD = 0.75          # 4G 收不到新帧后还保持多久再归中（原来等于 0.45 的时效窗）
 
 
 class Control:
@@ -75,6 +76,10 @@ class Control:
                 # account for the half-duplex turnaround with a separate watchdog.
                 deadline = min(now + LORA_REPORT_HOLD,
                                deadline - CONTROL_MAX_AGE + LORA_REPORT_MAX_AGE)
+            if route == 'lte':
+                # 时效窗仍按 0.45s 判帧新不新，但已经收到的指令再多保持一会儿，
+                # 免得网关偶尔 500ms 停顿一下车就归中。
+                deadline = now + LTE_HOLD
             self.sequence = frame['seq']
             self.deadline = deadline
             self.drive.update(frame['connected'], frame['input'], frame['unlock'], now, deadline=deadline)

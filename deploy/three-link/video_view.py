@@ -20,7 +20,6 @@ from video_transport import VideoHTTPS, jpeg_frames, video_frames
 BRIDGE = 'Wi-Fi 网桥'
 LTE = '4G 低延迟'
 LORA = 'LoRa'
-NX = 'NX 转发'
 
 
 class Preview:
@@ -267,7 +266,7 @@ class VideoWindow(tk.Toplevel):
         ttk.Label(operator, text='遥控链路').pack(side='left', padx=(0, 8))
         self.control_mode = tk.StringVar(value=BRIDGE)
         self.control_selector = ttk.Combobox(
-            operator, textvariable=self.control_mode, values=(BRIDGE, LTE, LORA, NX), width=15, state='readonly')
+            operator, textvariable=self.control_mode, values=(BRIDGE, LTE, LORA), width=15, state='readonly')
         self.control_selector.pack(side='left', padx=(0, 10))
         self.control_start = ttk.Button(operator, text='开始遥控', command=self.start_control,
                                         state='disabled', **button_size)
@@ -357,7 +356,7 @@ class VideoWindow(tk.Toplevel):
 
     def start_control(self):
         if self.remote is None:
-            route = {BRIDGE: 'bridge', LTE: 'lte', LORA: 'lora', NX: 'nx'}[self.control_mode.get()]
+            route = {BRIDGE: 'bridge', LTE: 'lte', LORA: 'lora'}[self.control_mode.get()]
             if route == 'lora' and not self.lora_available():
                 self.control_status.set('请先结束发包实验或数据传输。')
                 return

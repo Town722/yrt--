@@ -18,18 +18,29 @@ from video_transport import VideoHTTPS, jpeg_frames, video_packet
 # (ECS -> ground station) tops out around 1.8 Mbit/s, so anything above that
 # just fills the socket queue and ages frames past the gateway's 280 ms cutoff.
 BITRATE_LADDER = (1_800_000, 1_500_000, 1_200_000, 1_000_000, 700_000)
-INITIAL_INDEX = 1
+INITIAL_INDEX = 3
 FIXED_BITRATE = int(os.environ.get('YRT_VIDEO_FIXED_BPS', '0') or 0)
 NX_WIDTH, NX_HEIGHT, NX_FPS = 1280, 720, 20
+GOP_FRAMES = 5
 DIRECT_BITRATE = 700_000
 MAX_FRAME_AGE_NS = 200_000_000
 WINDOW_SECONDS = 2.0
 CONGESTED_STALL_RATIO = 0.25
 CONGESTED_DROP_RATIO = 0.15
 CLEAN_STALL_RATIO = 0.05
-QUEUE_HIGH_BYTES = 48 * 1024
-QUEUE_LOW_BYTES = 12 * 1024
-QUEUE_DROP_BYTES = 48 * 1024
+# 丢帧比例本身就是拥塞信号：队列低但持续丢帧，说明码率已经高于链路可持续吞吐，
+# 这时不降档就会一直“每两秒丢五六帧”，画面一顿一顿。
+UNHEALTHY_DROP_RATIO = 0.06
+CLEAN_DROP_RATIO = 0.02
+# 爬档必须有代价：升上去立刻失败就退回来，抖动本身就是卡顿来源。
+SETTLE_SECONDS = 3.0        # 任何一次改档后先静观 3 秒
+CLIMB_COOLDOWN = 25.0       # 降档后至少 25 秒才允许再爬
+CLIMB_SETTLE = 20.0         # 爬档后撑住 20 秒才算成功
+CLIMB_MAX_WAIT = 300.0      # 连续失败时最久等 5 分钟再试
+CLEAN_WINDOWS = 4           # 连续 8 秒干净才爬一档
+QUEUE_HIGH_BYTES = 32 * 1024
+QUEUE_LOW_BYTES = 8 * 1024
+QUEUE_DROP_BYTES = 32 * 1024
 TIOCOUTQ = 0x5411
 # The gateway holds the viewer demand as a short lease (~1.5 s). Watching it
 # from the vehicle turns "viewer vanished" into "hang up the push", which is
@@ -68,7 +79,9 @@ def pipeline_description(device, source_fd=None, *, bitrate=None, reduced_bitrat
         source = (f'appsrc name=nx_input is-live=true format=time do-timestamp=true '
                   f'caps=image/jpeg,width={NX_WIDTH},height={NX_HEIGHT},framerate=30/1 ! '
                   'queue leaky=downstream max-size-buffers=1 max-size-bytes=0 max-size-time=0 ! ')
-        width, height, fps, gop = NX_WIDTH, NX_HEIGHT, NX_FPS, 10
+        # GOP 5：网关在跳帧后必须等一个关键帧才能重新对齐，20fps 下 GOP 10 要等
+        # 0.5 秒，这就是画面上“一卡半秒”的来源；缩到 5 把等待砍到 0.25 秒。
+        width, height, fps, gop = NX_WIDTH, NX_HEIGHT, NX_FPS, GOP_FRAMES
         target = bitrate or FIXED_BITRATE or BITRATE_LADDER[INITIAL_INDEX]
         if reduced_bitrate:
             width, height = 960, 540
@@ -239,6 +252,13 @@ class BitrateControl:
         self.encoder = encoder
         self.index = INITIAL_INDEX
         self.clean = 0
+        self.warm = False
+        self.settle_until = 0.0
+        self.climb_until = 0.0
+        self.climb_pending = False
+        self.climb_at = 0.0
+        self.climb_wait = CLIMB_COOLDOWN
+        self.fail_streak = 0
         self.stall = 0.0
         self.sent = 0
         self.dropped = 0
@@ -285,23 +305,41 @@ class BitrateControl:
         frames = max(1, self.sent + self.dropped)
         stall_ratio = self.stall / elapsed
         change = None
-        if FIXED_BITRATE:
-            change = None
-        elif avg_queue >= QUEUE_HIGH_BYTES and self.index < len(BITRATE_LADDER) - 1:
+        drop_ratio = self.dropped / frames
+        warmed, self.warm = self.warm, True
+        if self.climb_pending and now - self.climb_at >= CLIMB_SETTLE:
+            # 爬上去撑住了，失败惩罚清零
+            self.climb_pending = False
+            self.fail_streak = 0
+            self.climb_wait = CLIMB_COOLDOWN
+        congested = avg_queue >= QUEUE_HIGH_BYTES or drop_ratio >= UNHEALTHY_DROP_RATIO
+        if FIXED_BITRATE or not warmed or now < self.settle_until:
+            self.clean = 0         # 第一段窗口是启动瞬态，丢掉；改档后先静观
+        elif congested and self.index < len(BITRATE_LADDER) - 1:
             self.clean = 0
+            if self.climb_pending:
+                self.fail_streak = min(self.fail_streak + 1, 6)
+                self.climb_wait = min(CLIMB_COOLDOWN * (2 ** (self.fail_streak - 1)), CLIMB_MAX_WAIT)
+                self.climb_pending = False
+            self.climb_until = now + self.climb_wait
+            self.settle_until = now + SETTLE_SECONDS
             change = self.apply(self.index + 1)
-        elif avg_queue <= QUEUE_LOW_BYTES and stall_ratio <= CLEAN_STALL_RATIO and self.index > 0:
+        elif (avg_queue <= QUEUE_LOW_BYTES and stall_ratio <= CLEAN_STALL_RATIO
+              and drop_ratio <= CLEAN_DROP_RATIO and self.index > 0):
             self.clean += 1
-            if self.clean >= 2:
+            if self.clean >= CLEAN_WINDOWS and now >= self.climb_until:
                 self.clean = 0
+                self.climb_pending = True
+                self.climb_at = now
+                self.settle_until = now + SETTLE_SECONDS
                 change = self.apply(self.index - 1)
         else:
             self.clean = 0
-        summary = (f'sent={self.sent} dropped={self.dropped} mbps={mbps:.2f} '
+        summary = (f'sent={self.sent} dropped={self.dropped} drop={drop_ratio * 100:.0f}% mbps={mbps:.2f} '
                    f'avg_frame={self.bytes // frames}B stall={stall_ratio * 100:.0f}% '
                    f'max_block_ms={self.max_block * 1000:.0f} '
                    f'queue_avg_kb={avg_queue / 1024:.0f} queue_max_kb={max(self.queues or [0]) / 1024:.0f} '
-                   f'bitrate={self.bitrate}')
+                   f'bitrate={self.bitrate} climb_wait={self.climb_wait:.0f}s')
         if change is not None:
             summary += ' (adjusted)'
         print(f'4G video window: {summary}', flush=True)

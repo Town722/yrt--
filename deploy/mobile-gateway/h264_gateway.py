@@ -14,6 +14,8 @@ PUBLISHER = threading.Lock()
 FRAMES = deque(maxlen=16)
 SEQUENCE = 0
 VIEWERS = 0
+# 一次最多补发多少帧：连续帧按顺序发出，避免为了等关键帧把画面停半秒。
+BURST_FRAMES = 4
 
 
 class ChunkedBody:
@@ -95,19 +97,29 @@ def watch(handler):
                 if SEQUENCE - cursor > 6:
                     need_key = True
                 now = time.monotonic()
-                eligible = [f for f in FRAMES if f[0] > cursor and now - f[1] <= .28]
-                if need_key:
-                    candidates = [f for f in eligible if f[2]]
-                    frame = candidates[-1] if candidates else None
-                else:
-                    frame = eligible[0] if eligible and eligible[0][0] == cursor + 1 else None
-                if frame:
-                    cursor, _, _, packet = frame
+                packets = []
+                stale = False
+                # H.264 只要求帧序连贯，不要求一次只发一帧。旧逻辑一旦发现下一帧
+                # 不是 cursor+1 就整段跳到关键帧，20fps/GOP10 下每次要空等 0.5 秒，
+                # 画面上就是“蹦两帧、停半秒”。这里按序一次发完连续的几帧。
+                while len(packets) < BURST_FRAMES:
+                    candidate = next((f for f in FRAMES if f[0] == cursor + 1), None)
+                    if candidate is None:
+                        break
+                    if now - candidate[1] > .28:
+                        # 太旧了，继续补发只会加延迟：跳到最新，重新等关键帧。
+                        cursor, need_key, stale = SEQUENCE, True, True
+                        break
+                    if need_key and not candidate[2]:
+                        cursor = candidate[0]
+                        continue
                     need_key = False
-                else:
-                    cursor, packet = SEQUENCE, KEEPALIVE
-                    need_key = True
-            handler.wfile.write(packet)
+                    cursor = candidate[0]
+                    packets.append(candidate[3])
+                if stale or not packets:
+                    packets = [KEEPALIVE]
+            for packet in packets:
+                handler.wfile.write(packet)
             handler.wfile.flush()
     except OSError:
         pass

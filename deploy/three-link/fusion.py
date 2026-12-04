@@ -198,8 +198,8 @@ def windows_serial_port(config, role, ports=None):
     raise OSError(f'未检测到 {label} 串口，请检查 USB 连接和设备驱动。')
 
 
-def open_serial(port):
-    line = serial.Serial(baudrate=9600, timeout=0.2, write_timeout=1)
+def open_serial(port, baudrate=9600):
+    line = serial.Serial(baudrate=baudrate, timeout=0.2, write_timeout=1)
     line.dtr = line.rts = False
     line.port = port
     line.open()
@@ -320,7 +320,7 @@ class Receiver:
                     self.accept('wifi', frame)
 
     def lora(self):
-        with open_serial(self.config['serial']) as conn:
+        with open_serial(self.config['serial'], self.config.get('lora_baud', 38400)) as conn:
             def reply(message):
                 response = self.reply('lora', message)
                 if response:
@@ -328,7 +328,7 @@ class Receiver:
                     conn.flush()
 
             print('lora: listening', flush=True)
-            stream = FrameStream(radio_trailer=self.config.get('lora_rssi_suffix', False),
+            stream = FrameStream(radio_trailer=self.config.get('lora_rssi_suffix', True),
                                  key=self.data_key, maximum=data_link.LORA_MAX_PAYLOAD, on_data=reply)
             while True:
                 chunk = conn.read(conn.in_waiting or 1)
@@ -427,7 +427,7 @@ class Receiver:
 def open_sender(link, config):
     if link == 'lora':
         port = windows_serial_port(config, 'lora') if os.name == 'nt' else config['serial']
-        return open_serial(port)
+        return open_serial(port, config.get('lora_baud', 38400))
     if link == '4g':
         return connect_lte(config['ecs'], config['lte_port'], config['lte_interface'], config['lte_ip'])
     conn = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)

@@ -3,6 +3,7 @@
 import http.client
 import ipaddress
 import json
+from pathlib import Path
 import secrets
 import shutil
 import socket
@@ -147,31 +148,54 @@ class RemoteControl:
             finally:
                 gamepad.close()
 
+    LORA_RATE = 25.0
+    LORA_REFRESH = 2.0
+
     def lora_session(self, channel, key, gamepad):
         transfer = secrets.randbits(64)
         self.session = secrets.token_hex(16)
-        response = channel.exchange(data_link.HELLO, transfer, 0, b'', data_link.CONTROL_ACK, self.stop,
-                                    timeout=0.8, attempts=2)
-        sequence = 0
+        reply = channel.exchange(data_link.HELLO, transfer, 0, data_link.HELLO_PIPELINED,
+                                 data_link.CONTROL_ACK, self.stop, timeout=0.8, attempts=2)
+        if len(reply) <= 6 or bytes(reply[:1]) != data_link.HELLO_PIPELINED:
+            raise OSError('车端 LoRa 还没升级到流水线协议，请更新车端。')
+        sequence = int.from_bytes(reply[2:6], 'big')
+        state = bytes(reply[6:]).decode('ascii', 'replace')
+        interval = 1.0 / self.LORA_RATE
+        due = time.monotonic()
+        next_refresh = time.monotonic() + self.LORA_REFRESH
         try:
             while not self.stop.is_set():
-                if len(response) <= 8:
-                    raise OSError('车端返回了无效的 LoRa 遥控状态。')
-                state = response[8:].decode('ascii')
+                if time.monotonic() >= next_refresh:
+                    try:
+                        reply = channel.exchange(data_link.HELLO, transfer, 0,
+                                                 data_link.HELLO_PIPELINED, data_link.CONTROL_ACK,
+                                                 self.stop, timeout=0.6, attempts=1)
+                    except TimeoutError:
+                        reply = b''
+                    if len(reply) > 6:
+                        sequence = max(sequence, int.from_bytes(reply[2:6], 'big'))
+                        state = bytes(reply[6:]).decode('ascii', 'replace')
+                    next_refresh = time.monotonic() + self.LORA_REFRESH
+                    due = time.monotonic()
+                    continue
                 sequence += 1
-                frame = self.frame(sequence, state, gamepad.take(allow_unlock=state == 'locked'))
+                frame = self.frame(sequence, state, gamepad.take(allow_unlock=state == 'locked',
+                                                                 hold=0.50))
                 flags = int(frame['connected']) | (int(frame['unlock']) << 1)
-                payload = data_link.CONTROL_SAMPLE.pack(response[:8], flags, *frame['input'])
-                response = channel.exchange(data_link.INPUT, transfer, sequence, payload,
-                                            data_link.CONTROL_ACK, self.stop,
-                                            timeout=data_link.CONTROL_MAX_AGE, attempts=1)
+                body = data_link.CONTROL_SAMPLE.pack(b'\x00' * 8, flags, *frame['input'])[8:]
+                channel.send(data_link.encode_compact(key, transfer, sequence, body))
+                due += interval
+                delay = due - time.monotonic()
+                if delay > 0:
+                    self.stop.wait(delay)
+                else:
+                    due = time.monotonic()
         finally:
-            if self.stop.is_set():
-                try:
-                    neutral = data_link.CONTROL_SAMPLE.pack(response[:8], 0, 0, 0, 0, 0, 0, 0)
-                    channel.send(data_link.encode(key, data_link.INPUT, transfer, sequence + 1, neutral))
-                except (OSError, ValueError):
-                    pass
+            try:
+                body = data_link.CONTROL_SAMPLE.pack(b'\x00' * 8, 0, 0, 0, 0, 0, 0, 0)[8:]
+                channel.send(data_link.encode_compact(key, transfer, sequence + 1, body))
+            except (OSError, ValueError):
+                pass
 
     def bridge(self):
         ssh = shutil.which('ssh.exe')
@@ -232,6 +256,21 @@ class RemoteControl:
     # takes its 95 ms.
     PIPELINE_LINKS = 5
     PIPELINE_RATE = 40.0
+    OFFLINE_AFTER = 1.5        # 车端 nonce 断多久才判离线；单次抖动不该闪
+
+    def log_link_event(self, kind, **fields):
+        """把链路异常写进 logs/link-YYYYMMDD.jsonl，出问题时能对时间点。"""
+        directory = self.config.get('logs')
+        if not directory:
+            return
+        record = {'t': time.strftime('%Y-%m-%d %H:%M:%S'), 'kind': kind}
+        record.update(fields)
+        try:
+            path = Path(directory) / f"link-{time.strftime('%Y%m%d')}.jsonl"
+            with path.open('a', encoding='utf-8') as file:
+                file.write(json.dumps(record, ensure_ascii=False) + '\n')
+        except OSError:
+            pass
 
     def gateway_session(self, gamepad):
         url = self.config.get('gateway_url', '')
@@ -240,7 +279,9 @@ class RemoteControl:
         lock = threading.Lock()
         readiness = threading.Condition(lock)
         pending = deque(maxlen=1)   # newest frame waiting for a free connection
-        shared = {'nonce': None, 'state': 'offline', 'fails': 0, 'gaps': 0, 'error': None}
+        shared = {'nonce': None, 'state': 'offline', 'fails': 0,
+                  'gap_since': None, 'last_nonce': time.monotonic(), 'announced': False,
+                  'error': None}
         seq = 0
         closing = threading.Event()
 
@@ -259,24 +300,29 @@ class RemoteControl:
                         http.client.HTTPException, OSError) as failure:
                     with readiness:
                         shared['fails'] += 1
-                        if shared['fails'] >= 3 * self.PIPELINE_LINKS:
+                        fails = shared['fails']
+                        if fails >= 3 * self.PIPELINE_LINKS:
                             shared['error'] = failure
                             closing.set()
                             readiness.notify_all()
+                    self.log_link_event('fail', detail=str(failure)[:120], fails=fails)
                     continue
                 if not isinstance(reply, dict):
                     continue
                 nonce = reply.get('nonce')
                 with readiness:
                     shared['fails'] = 0
+                    now = time.monotonic()
                     if identifier(nonce):
                         shared['nonce'] = nonce
-                        shared['gaps'] = 0
+                        shared['gap_since'] = None
+                        shared['last_nonce'] = now
                     else:
                         shared['nonce'] = None
-                        shared['gaps'] += 1
-                        if shared['gaps'] >= 2:
-                            self.status = STATE_TEXT['offline']
+                        if shared['gap_since'] is None:
+                            shared['gap_since'] = now
+                            age = now - shared['last_nonce']
+                            self.log_link_event('nonce_missing', age_ms=round(age * 1000))
                     if isinstance(reply.get('state'), str):
                         shared['state'] = reply['state']
 
@@ -291,8 +337,21 @@ class RemoteControl:
                 with readiness:
                     failure = shared['error']
                     nonce, state = shared['nonce'], shared['state']
+                    gap_since, announced = shared['gap_since'], shared['announced']
+                    now = time.monotonic()
+                    stale = gap_since is not None and now - gap_since > self.OFFLINE_AFTER
+                    flip = None
+                    if stale != announced:
+                        shared['announced'] = stale
+                        flip = stale
+                        gap_ms = round((now - gap_since) * 1000) if gap_since else 0
                 if failure is not None:
                     raise OSError(str(failure))
+                if flip is True:
+                    self.status = STATE_TEXT['offline']
+                    self.log_link_event('offline', gap_ms=gap_ms)
+                elif flip is False:
+                    self.log_link_event('online', gap_ms=gap_ms)
                 seq += 1
                 if nonce:
                     if state == 'locked':
