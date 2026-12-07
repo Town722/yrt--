@@ -12,10 +12,9 @@ STREAM_TYPE = 'application/octet-stream'
 CONDITION = threading.Condition()
 PUBLISHER = threading.Lock()
 FRAMES = deque(maxlen=16)
+BURST_FRAMES = 4
 SEQUENCE = 0
 VIEWERS = 0
-# 一次最多补发多少帧：连续帧按顺序发出，避免为了等关键帧把画面停半秒。
-BURST_FRAMES = 4
 
 
 class ChunkedBody:
@@ -75,6 +74,23 @@ def ingest(handler):
     return handler.send_video(204)
 
 
+def next_packets(cursor, need_key, now):
+    if cursor == SEQUENCE:
+        return cursor, need_key, (KEEPALIVE,)
+    fresh = [frame for frame in FRAMES if frame[0] > cursor and now - frame[1] <= .28]
+    if need_key or not fresh or fresh[0][0] != cursor + 1:
+        # A viewer can fall off the ring or miss the age limit. Resume from
+        # the latest usable IDR in the ring instead of waiting for lost data.
+        for index in range(len(fresh) - 1, -1, -1):
+            if fresh[index][2]:
+                fresh = fresh[index:]
+                break
+        else:
+            return SEQUENCE, True, (KEEPALIVE,)
+    batch = fresh[:BURST_FRAMES]
+    return batch[-1][0], False, tuple(frame[3] for frame in batch)
+
+
 def watch(handler):
     global VIEWERS
     with CONDITION:
@@ -94,30 +110,7 @@ def watch(handler):
         while True:
             with CONDITION:
                 CONDITION.wait_for(lambda: SEQUENCE > cursor, timeout=.65)
-                if SEQUENCE - cursor > 6:
-                    need_key = True
-                now = time.monotonic()
-                packets = []
-                stale = False
-                # H.264 只要求帧序连贯，不要求一次只发一帧。旧逻辑一旦发现下一帧
-                # 不是 cursor+1 就整段跳到关键帧，20fps/GOP10 下每次要空等 0.5 秒，
-                # 画面上就是“蹦两帧、停半秒”。这里按序一次发完连续的几帧。
-                while len(packets) < BURST_FRAMES:
-                    candidate = next((f for f in FRAMES if f[0] == cursor + 1), None)
-                    if candidate is None:
-                        break
-                    if now - candidate[1] > .28:
-                        # 太旧了，继续补发只会加延迟：跳到最新，重新等关键帧。
-                        cursor, need_key, stale = SEQUENCE, True, True
-                        break
-                    if need_key and not candidate[2]:
-                        cursor = candidate[0]
-                        continue
-                    need_key = False
-                    cursor = candidate[0]
-                    packets.append(candidate[3])
-                if stale or not packets:
-                    packets = [KEEPALIVE]
+                cursor, need_key, packets = next_packets(cursor, need_key, time.monotonic())
             for packet in packets:
                 handler.wfile.write(packet)
             handler.wfile.flush()

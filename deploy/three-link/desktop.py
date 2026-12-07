@@ -21,6 +21,7 @@ from gps_distance import GROUND_GPS_SERIAL, GroundGpsLog, distance_at, ground_tr
 from data_dialog import DataDialog
 from mobile_gateway import GatewayLink
 import serial
+from vehicle_power import request_poweroff
 from video_view import VideoWindow
 
 
@@ -91,6 +92,7 @@ class Station:
         self.arrival_count = 0
         self.fetch = None
         self.dial_worker = None
+        self.power_worker = None
         self.dial_result = ''
         self.pending_rx = self.logs / 'rx-download.part'
         self.status = tk.StringVar(value='就绪。请确认 RK3588 已上电、EC200A 已拨号。')
@@ -205,6 +207,7 @@ class Station:
         self.settings_button.pack(side='right')
         self.dial_button = ttk.Button(form, text='4G 拨号', command=self.dial_modem)
         self.dial_button.pack(side='right', padx=5)
+        ttk.Button(controls, text='车载关机', command=self.poweroff).pack(side='bottom', anchor='e', pady=(4, 0))
         ttk.Label(controls, textvariable=self.route_text, style='Muted.TLabel').pack(anchor='w', pady=(8, 10))
 
         actions = ttk.Frame(controls, style='Card.TFrame')
@@ -619,6 +622,62 @@ class Station:
         self.stop_button.configure(state='disabled')
         self.status.set('已停止生成新指令，正在保存本轮日志。')
 
+    def poweroff(self):
+        if self.power_worker is not None:
+            return
+        if self.worker is not None or self.dial_worker is not None or self.fetch is not None or self.transfer_active():
+            messagebox.showinfo('车载关机', '请先结束当前的发包、数据传输或拨号。', parent=self.root)
+            return
+        if not messagebox.askyesno(
+                '车载关机', '确认车辆已停稳，先关闭 NX，再关闭 RK3588？',
+                parent=self.root, default=messagebox.NO):
+            return
+        host = self.config['wifi_peer']
+        remote = None
+        if self.video_window is not None and self.video_window.winfo_exists():
+            remote = self.video_window.remote or self.video_window.closing_remote
+            self.video_window.close()
+
+        dialog = tk.Toplevel(self.root)
+        dialog.title('车载关机')
+        dialog.transient(self.root)
+        dialog.resizable(False, False)
+        dialog.protocol('WM_DELETE_WINDOW', lambda: None)
+        dialog.grab_set()
+        status = tk.StringVar(value='正在结束遥控并检查网桥连接…')
+        ttk.Label(dialog, textvariable=status, wraplength=380, padding=18).pack()
+        done = ttk.Button(dialog, text='关闭', state='disabled', command=dialog.destroy)
+        done.pack(pady=(0, 12))
+        updates = queue.Queue()
+
+        def shutdown():
+            try:
+                if remote is not None:
+                    remote.thread.join(timeout=8)
+                    if remote.thread.is_alive():
+                        raise OSError('遥控还在停止中，请稍后重试')
+                request_poweroff(host, lambda message: updates.put((False, message)))
+                updates.put((True, None))
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                updates.put((True, f'关机未完整确认。{error}'))
+
+        def show_updates():
+            while not updates.empty():
+                finished, message = updates.get_nowait()
+                if message:
+                    status.set(message)
+                    self.status.set(message)
+                if finished:
+                    self.power_worker = None
+                    done.configure(state='normal')
+                    dialog.protocol('WM_DELETE_WINDOW', dialog.destroy)
+                    return
+            dialog.after(150, show_updates)
+
+        self.power_worker = threading.Thread(target=shutdown, name='yrt-poweroff', daemon=True)
+        self.power_worker.start()
+        show_updates()
+
     def dial_modem(self):
         if self.transfer_active():
             self.status.set('请先结束数据传输。')
@@ -903,6 +962,8 @@ class Station:
         self.root.after(400, self.tick)
 
     def close(self):
+        if self.power_worker is not None:
+            return
         if self.transfer_active():
             self.transfer_window.stop.set()
             self.root.after(100, self.close)
