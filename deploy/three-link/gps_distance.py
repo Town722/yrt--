@@ -101,10 +101,9 @@ class GpsReader:
 class GroundGpsLog:
     def __init__(self, serial_number=GROUND_GPS_SERIAL):
         self.serial_number = serial_number
-        self.lock = threading.Lock()
-        self.file = None
+        self.position = None
         self.error = None
-        self.reader = GpsReader(self.find_port, self.record)
+        self.reader = GpsReader(self.find_port)
 
     def find_port(self):
         for port in list_ports.comports():
@@ -112,42 +111,26 @@ class GroundGpsLog:
                 return port.device
         raise OSError('ground GPS unavailable')
 
+    def fix_position(self):
+        fix = self.reader.at(time.monotonic_ns())
+        if fix is not None:
+            self.position = {key: fix[key] for key in ('utc_ns', 'lat', 'lon')}
+        return fix
+
     def begin(self, path):
-        with self.lock:
-            self.error = None
-            try:
-                self.file = path.open('a', encoding='utf-8', buffering=1)
-                fix = self.reader.at(time.monotonic_ns())
-                if fix is not None:
-                    self.write(fix)
-            except OSError as error:
-                self.error = str(error)
-            return self.error
-
-    def write(self, fix):
-        self.file.write(json.dumps(fix, separators=(',', ':')) + '\n')
-
-    def record(self, fix):
-        with self.lock:
-            if self.file is not None:
-                try:
-                    self.write(fix)
-                except OSError as error:
-                    self.error = str(error)
+        self.error = None
+        try:
+            with path.open('x', encoding='utf-8') as file:
+                file.write(json.dumps({'fixed_position': self.position}) + '\n')
+        except OSError as error:
+            self.error = str(error)
+        return self.error
 
     def end(self):
-        with self.lock:
-            if self.file is not None:
-                file, self.file = self.file, None
-                try:
-                    file.close()
-                except OSError as error:
-                    self.error = str(error)
-            return self.error
+        return self.error
 
     def close(self):
         self.reader.close()
-        self.end()
 
 
 def ground_track(path):
@@ -157,25 +140,29 @@ def ground_track(path):
             for line in file:
                 try:
                     fix = json.loads(line)
+                    if 'fixed_position' in fix:
+                        return [], {}, fix['fixed_position']
                     if isinstance(fix['utc_ns'], int):
                         samples[fix['utc_ns']] = fix
                 except (ValueError, KeyError, TypeError):
                     continue
-    return sorted(samples), samples
+    return sorted(samples), samples, None
 
 
 def distance_at(vehicle, track):
-    times, samples = track
+    times, samples, fixed_position = track
     try:
         age = vehicle['age_ns']
         utc = vehicle['utc_ns']
         if not isinstance(utc, int) or not isinstance(age, int) or not 0 <= age <= MAX_FIX_AGE_NS:
             return None
-        arrival = utc + age
-        index = bisect_right(times, arrival) - 1
-        if index < 0 or arrival - times[index] > MAX_FIX_AGE_NS:
-            return None
-        ground = samples[times[index]]
+        ground = fixed_position
+        if ground is None:
+            arrival = utc + age
+            index = bisect_right(times, arrival) - 1
+            if index < 0 or arrival - times[index] > MAX_FIX_AGE_NS:
+                return None
+            ground = samples[times[index]]
         lat1, lon1, lat2, lon2 = (ground['lat'], ground['lon'], vehicle['lat'], vehicle['lon'])
         if not all(math.isfinite(value) and abs(value) <= limit
                    for value, limit in zip((lat1, lon1, lat2, lon2), (90, 180, 90, 180))):

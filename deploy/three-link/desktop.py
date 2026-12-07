@@ -226,8 +226,6 @@ class Station:
         ttk.Button(actions, text='自定义发包', command=lambda: self.open_transfer(file=False)).pack(side='right')
 
         self.tx_table = self.table(controls, ('链路', '已提交', '提交失败', '最近一次失败'), (110, 85, 85, 460), 3)
-        ttk.Label(controls, text='已提交表示交给本机接口。车端是否收到，以接收日志为准。',
-                  style='Muted.TLabel').pack(anchor='w', pady=(5, 0))
 
         received = ttk.Frame(body, style='Card.TFrame', padding=(14, 12))
         received.pack(fill='both', expand=True, pady=(10, 0))
@@ -245,8 +243,7 @@ class Station:
         arrivals, replay = ttk.Frame(tabs, padding=8, style='Card.TFrame'), ttk.Frame(tabs, padding=8, style='Card.TFrame')
         tabs.add(arrivals, text='接收明细')
         tabs.add(replay, text='回放')
-        ttk.Label(arrivals, text='相对首达差由车端单调时钟计算；发送→接收差经 SSH 校准，不依赖系统日期。低于校时精度的估计不显示为有效时延，CSV 保留原始值。',
-                   style='Muted.TLabel').pack(anchor='w', pady=(0, 7))
+        self.make_ground_position_row(tabs)
         self.arrivals_table = self.table(arrivals, ('到达顺序', '指令序号', '链路', '指令值', '车端处理', '相对首达 ms', '发送提交→接收 ms', '距离 m'),
                                          (78, 78, 99, 63, 81, 102, 112, 100), 5, scroll=True)
         for outcome, (background, foreground) in OUTCOME_COLORS.items():
@@ -260,6 +257,48 @@ class Station:
         self.replay_table = self.table(replay, ('回放范围', '有效更新', '最长更新空档', '采用来源'), (230, 90, 145, 340), 2)
         ttk.Separator(body).pack(fill='x', pady=(10, 6))
         ttk.Label(body, textvariable=self.status, wraplength=720).pack(fill='x', anchor='w')
+
+    def make_ground_position_row(self, tabs):
+        row = ttk.Frame(tabs, style='Card.TFrame')
+        self.ground_position_text = tk.StringVar(value='地面站位置未记录')
+        ttk.Button(row, text='记录当前地面站位置', command=self.record_ground_position).pack(side='left', fill='y')
+        ttk.Label(row, textvariable=self.ground_position_text,
+                  style='Muted.TLabel').pack(side='left', padx=(8, 0))
+
+        def align():
+            selected = tabs.select()
+            if not selected:
+                return
+            height = tabs.nametowidget(selected).winfo_y()
+            if height <= 1:
+                return
+            # The notebook has no tab margins. Find the end of its contiguous tab strip.
+            left, right = 0, tabs.winfo_width()
+            while left < right:
+                x = (left + right) // 2
+                try:
+                    tabs.index(f'@{x},{height // 2}')
+                except tk.TclError:
+                    right = x
+                else:
+                    left = x + 1
+            row.place(x=left + 8, y=0, height=height)
+            row.lift()
+
+        tabs.bind('<Configure>', lambda _: tabs.after_idle(align), add='+')
+        tabs.bind('<<NotebookTabChanged>>', lambda _: tabs.after_idle(align), add='+')
+        tabs.after_idle(align)
+
+    def record_ground_position(self):
+        if self.worker is not None:
+            self.status.set('请结束当前实验，再记录新的地面站位置。')
+            return
+        fix = self.ground_gps.fix_position()
+        if fix is None:
+            self.status.set('电脑 GPS 没有最新的有效定位，请定位后再点击。')
+            return
+        self.ground_position_text.set(f"已固定  {fix['lat']:.6f}, {fix['lon']:.6f}")
+        self.status.set('已记录地面站位置，后续实验将使用此坐标计算距离。')
 
     def open_video(self):
         if self.video_window is None or not self.video_window.winfo_exists():
