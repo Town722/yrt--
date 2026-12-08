@@ -12,7 +12,5 @@
   "gateway_url": "",
   "gateway_token": "",
   "vehicle_mode": "bridge",
-  "logs": "logs",
-  "lora_baud": 38400,
-  "lora_rssi_suffix": true
+  "logs": "logs"
 }

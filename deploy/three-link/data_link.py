@@ -25,22 +25,6 @@ MAX_NAME = 180
 FILE_SIZE = struct.Struct('!I')
 CONTROL_SAMPLE = struct.Struct('!8sB4h2B')
 CONTROL_MAX_AGE = 0.35
-HELLO_PIPELINED = b'2'     # HELLO 载荷带版本字节即为新协议；空载荷保持老协议
-COMPACT = struct.Struct('!2sB3s4s11s')      # YD + 'I' + 序号3B + 凭证4B + 输入11B = 21 字节
-COMPACT_MARKER = ord('I')
-
-
-def input_token(key, transfer, sequence):
-    """控制帧的通行凭证：双方用配对密钥按 (transfer, sequence) 现场推导，不用交换。"""
-    message = b'lora-input' + transfer.to_bytes(8, 'big') + sequence.to_bytes(4, 'big')
-    return hmac.digest(key, message, 'sha256')
-
-
-def encode_compact(key, transfer, sequence, payload):
-    """输入帧的瘦身版：21 字节，比完整帧省一半空口时间。"""
-    return COMPACT.pack(MAGIC, COMPACT_MARKER, sequence.to_bytes(3, 'big'),
-                        input_token(key, transfer, sequence)[:4], payload)
-
 CONTROL_SOCKET = '/run/yrt-remote-control/lora.sock'
 START, BLOCK, FINISH, ABORT, ACK = range(1, 6)
 HELLO, INPUT, CONTROL_ACK = range(6, 9)
@@ -83,12 +67,6 @@ def decode(key, wire, maximum=MAX_PAYLOAD):
 
 def take(buffer, key, maximum):
     """Consume one candidate frame. An incomplete frame stays in the buffer."""
-    if len(buffer) >= 3 and bytes(buffer[:2]) == MAGIC and buffer[2] == COMPACT_MARKER:
-        if len(buffer) < COMPACT.size:
-            return False, None
-        _, _, sequence, token, body = COMPACT.unpack_from(buffer)
-        del buffer[:COMPACT.size]
-        return True, (INPUT, None, int.from_bytes(sequence, 'big'), token + body)
     if len(buffer) < HEADER.size:
         return False, None
     length = HEADER.unpack_from(buffer)[1]
@@ -101,6 +79,7 @@ def take(buffer, key, maximum):
     message = decode(key, buffer[:size], maximum)
     del buffer[:size if message is not None else 1]
     return True, message
+
 
 class ReplyChannel:
     def __init__(self, conn, link, key):
@@ -292,92 +271,44 @@ class Incoming:
 
 
 class LoRaControl:
-    """Validate control frames before forwarding them to the local control service.
+    """Issue one-time challenges before forwarding input to the local control service."""
 
-    老协议（空载荷 HELLO，v57 及以前）：一问一答，每帧带上一回执的随机挑战、序号 +1。
-    半双工电台一个来回 170 ms，摇杆只有 6~9 Hz 采样。
-
-    新协议（HELLO 载荷 b'2'）：凭证由配对密钥按 (transfer, sequence) 现场推导，
-    地面站单向连发、不等回执；序号严格递增，旧帧重放一律被丢。
-    回执负载：b'2' + 数量(1B，恒为 0) + 车端已接受序号(4B) + 状态 ascii
-    """
-
-    def __init__(self, key=None):
-        self.key = key
+    def __init__(self):
         self.transfer = None
         self.session = None
         self.sequence = 0
         self.challenge = b''
         self.issued = 0.0
-        self.pipelined = False
-
-    def reply(self, state):
-        return (HELLO_PIPELINED + b'\x00' + struct.pack('!I', self.sequence)
-                + state.encode('ascii'))
-
-    def report(self, frame, now):
-        try:
-            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
-                connection.settimeout(0.06)
-                connection.connect(CONTROL_SOCKET)
-                request = {'deadline': now + CONTROL_MAX_AGE, 'frame': frame}
-                connection.sendall(json.dumps(request).encode('ascii') + b'\n')
-                with connection.makefile('rb') as stream:
-                    return json.loads(stream.readline(256))['state']
-        except (OSError, ValueError, KeyError):
-            return 'offline'
 
     def handle(self, kind, transfer, sequence, payload):
         now = time.monotonic()
-        if kind == HELLO and not sequence and payload in (b'', HELLO_PIPELINED):
+        frame = None
+        if kind == HELLO and not payload and not sequence:
             if transfer != self.transfer:
                 self.session = secrets.token_hex(16)
                 self.sequence = 0
                 self.transfer = transfer
-            self.pipelined = payload == HELLO_PIPELINED
-            self.challenge = b''
-            state = self.report(None, now)
-            if self.pipelined:
-                return self.reply(state)
-            self.challenge = secrets.token_bytes(8)
-            self.issued = time.monotonic()
-            return self.challenge + state.encode('ascii')
-        if kind != INPUT:
-            return None
-        if transfer is not None and transfer != self.transfer:
-            return None
-        if self.pipelined:
-            if len(payload) == CONTROL_SAMPLE.size:
-                token, body = payload[:8], payload[8:]
-            elif len(payload) == 15:
-                token, body = payload[:4], payload[4:]
-            else:
+        elif (kind == INPUT and transfer == self.transfer and sequence == self.sequence + 1
+              and len(payload) == CONTROL_SAMPLE.size and now < self.issued + CONTROL_MAX_AGE):
+            challenge, flags, *values = CONTROL_SAMPLE.unpack(payload)
+            if not hmac.compare_digest(challenge, self.challenge) or flags > 3:
                 return None
+            self.sequence = sequence
+            frame = {'session': self.session, 'seq': sequence, 'connected': bool(flags & 1),
+                     'unlock': bool(flags & 2), 'input': values}
         else:
-            token, body = payload[:8], payload[8:]
-            if len(body) != CONTROL_SAMPLE.size - 8:
-                return None
-        if sequence <= self.sequence:
             return None
-        challenge, flags, *values = CONTROL_SAMPLE.unpack(token.ljust(8, b'\x00') + body)
-        if flags > 3:
-            return None
-        if self.pipelined:
-            if self.key is None:
-                return None
-            expected = input_token(self.key, self.transfer, sequence)[:len(token)]
-            if not hmac.compare_digest(token, expected):
-                return None
-        elif not (sequence == self.sequence + 1 and now < self.issued + CONTROL_MAX_AGE
-                  and hmac.compare_digest(token, self.challenge)):
-            return None
-        self.sequence = sequence
         self.challenge = b''
-        state = self.report({'session': self.session, 'seq': sequence,
-                             'connected': bool(flags & 1), 'unlock': bool(flags & 2),
-                             'input': values}, now)
-        if self.pipelined:
-            return None           # 连发期间不回执，避免半双工互撞；状态靠地面定期查询
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
+                connection.settimeout(0.06)
+                connection.connect(CONTROL_SOCKET)
+                request = {'deadline': self.issued + CONTROL_MAX_AGE, 'frame': frame}
+                connection.sendall(json.dumps(request).encode('ascii') + b'\n')
+                with connection.makefile('rb') as stream:
+                    state = json.loads(stream.readline(256))['state']
+        except (OSError, ValueError, KeyError):
+            state = 'offline'
         self.challenge = secrets.token_bytes(8)
         self.issued = time.monotonic()
         return self.challenge + state.encode('ascii')

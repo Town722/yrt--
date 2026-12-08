@@ -9,10 +9,11 @@ from tempfile import TemporaryFile
 import threading
 import time
 import tkinter as tk
-from tkinter import ttk
+from tkinter import filedialog, ttk
 
 from PIL import Image, ImageOps, ImageTk
 
+from frame_sampler import FrameSampler
 from remote_control import RemoteControl
 from video_transport import VideoHTTPS, jpeg_frames, video_frames
 
@@ -20,6 +21,7 @@ from video_transport import VideoHTTPS, jpeg_frames, video_frames
 BRIDGE = 'Wi-Fi 网桥'
 LTE = '4G 低延迟'
 LORA = 'LoRa'
+NX = 'NX 转发'
 
 
 class Preview:
@@ -259,14 +261,18 @@ class VideoWindow(tk.Toplevel):
         self.stop_button = ttk.Button(controls, text='停止预览', command=self.stop, state='disabled',
                                       **button_size)
         self.stop_button.pack(side='left')
+        self.frame_sampler = None
+        self.sample_button = ttk.Button(controls, text='开始采集样本', command=self.toggle_sampling)
+        self.sample_button.pack(side='left', padx=(10, 0))
         self.status = tk.StringVar(value='已停止')
         ttk.Label(self, textvariable=self.status, padding=(14, 8), wraplength=650).pack(side='bottom', fill='x')
+        self.sample_status = tk.StringVar(value='')
         operator = ttk.Frame(self, padding=(14, 0, 14, 8))
         operator.pack(fill='x')
         ttk.Label(operator, text='遥控链路').pack(side='left', padx=(0, 8))
         self.control_mode = tk.StringVar(value=BRIDGE)
         self.control_selector = ttk.Combobox(
-            operator, textvariable=self.control_mode, values=(BRIDGE, LTE, LORA), width=15, state='readonly')
+            operator, textvariable=self.control_mode, values=(BRIDGE, LTE, LORA, NX), width=15, state='readonly')
         self.control_selector.pack(side='left', padx=(0, 10))
         self.control_start = ttk.Button(operator, text='开始遥控', command=self.start_control,
                                         state='disabled', **button_size)
@@ -278,6 +284,7 @@ class VideoWindow(tk.Toplevel):
         ttk.Label(operator, textvariable=self.control_status, wraplength=335).pack(side='left', fill='x', expand=True)
         self.canvas = tk.Canvas(self, bg=palette['navy'], highlightthickness=0)
         self.canvas.pack(fill='both', expand=True, padx=14)
+        ttk.Label(self, textvariable=self.sample_status, padding=(14, 2), wraplength=650).pack(fill='x')
         self.canvas.bind('<Configure>', self.resize)
         self.message = self.canvas.create_text(0, 0, text='选择视频链路后开始预览', fill=palette['soft_blue'])
         self.picture = self.canvas.create_image(0, 0)
@@ -297,6 +304,7 @@ class VideoWindow(tk.Toplevel):
 
     def switch(self, _):
         if self.session or self.closing_session:
+            self.stop_sampling()
             self.start()
 
     def start(self):
@@ -338,6 +346,7 @@ class VideoWindow(tk.Toplevel):
         self.stop_button.configure(state='normal')
 
     def stop(self):
+        self.stop_sampling()
         self.start_generation += 1
         previous = self.session or self.closing_session
         self.session = None
@@ -349,6 +358,22 @@ class VideoWindow(tk.Toplevel):
         self.start_button.configure(state='normal')
         self.stop_button.configure(state='disabled')
 
+    def toggle_sampling(self):
+        if self.frame_sampler is not None:
+            self.stop_sampling()
+            return
+        directory = filedialog.askdirectory(parent=self, title='选择样本保存目录', mustexist=True)
+        if directory:
+            self.frame_sampler = FrameSampler(directory)
+            self.sample_button.configure(text='停止采集样本')
+
+    def stop_sampling(self):
+        sampler, self.frame_sampler = self.frame_sampler, None
+        if sampler is not None:
+            sampler.close()
+            self.sample_button.configure(text='开始采集样本')
+            self.sample_status.set('{} · {}'.format(sampler.status, sampler.directory))
+
     def has_live_picture(self):
         sample = self.session.frame if self.session else None
         limit = 0.55 if self.mode.get() == LTE else 1.0
@@ -356,7 +381,7 @@ class VideoWindow(tk.Toplevel):
 
     def start_control(self):
         if self.remote is None:
-            route = {BRIDGE: 'bridge', LTE: 'lte', LORA: 'lora'}[self.control_mode.get()]
+            route = {BRIDGE: 'bridge', LTE: 'lte', LORA: 'lora', NX: 'nx'}[self.control_mode.get()]
             if route == 'lora' and not self.lora_available():
                 self.control_status.set('请先结束发包实验或数据传输。')
                 return
@@ -409,6 +434,12 @@ class VideoWindow(tk.Toplevel):
                         self.photo = ImageTk.PhotoImage(image, master=self)
                         if image is not source:
                             image.close()
+                        if self.frame_sampler is not None:
+                            try:
+                                self.frame_sampler.offer(source, sample[0])
+                            except (OSError, ValueError) as error:
+                                self.frame_sampler.status = '旁路采集失败：{}'.format(error)
+                                self.stop_sampling()
                     self.canvas.itemconfigure(self.picture, image=self.photo)
                     self.canvas.itemconfigure(self.message, state='hidden')
                 except (OSError, ValueError) as error:
@@ -416,6 +447,8 @@ class VideoWindow(tk.Toplevel):
             self.status.set(state)
         else:
             self.canvas.itemconfigure(self.message, text='选择视频链路后开始预览')
+        if self.frame_sampler is not None:
+            self.sample_status.set(self.frame_sampler.status)
         if self.remote:
             if not self.remote.thread.is_alive():
                 self.stop_control(self.remote.status)

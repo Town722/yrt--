@@ -1022,17 +1022,6 @@ class Station:
         self.root.destroy()
 
 
-def maximize(root):
-    """开屏即铺满屏幕：Windows 用 zoomed，取不到时退回整屏尺寸。"""
-    try:
-        root.state('zoomed')
-        return
-    except tk.TclError:
-        pass
-    width, height = root.winfo_screenwidth(), root.winfo_screenheight()
-    root.geometry(f'{width}x{height}+0+0')
-
-
 def main():
     root = tk.Tk()
     try:
@@ -1041,7 +1030,6 @@ def main():
         messagebox.showerror('地面站启动失败', str(error), parent=root)
         root.destroy()
         return
-    maximize(root)
     root.mainloop()
 
 

@@ -6,7 +6,7 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| YRT-ThreeLink-Station-v64.exe | Windows 地面站，见 GitHub Release `yrt-2026-12-07` |
+| YRT-ThreeLink-Station-v64.exe | Windows 地面站 |
 | YRT-Install-Vehicle-Power.pyz | 安装两块车载板的关机功能并执行预检 |
 | YRT-4G-Video-Rollback-1203.pyz | 使用 RK3588 上已知版本的备份恢复图传参数 |
 
