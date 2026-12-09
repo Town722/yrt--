@@ -1,14 +1,17 @@
 """Serve the chassis USB port on NX using expiring reports from RK3588."""
 
+import json
 import os
 from pathlib import Path
 import select
 import signal
+import socket
 import struct
 import subprocess
 import threading
 import time
 
+import auto_drive
 from usb_receiver_probe import CONFIGFS, NEUTRAL, end_probe, run
 
 
@@ -18,30 +21,47 @@ HELLO = b'YRT1'
 LINK_TIMEOUT = 0.06
 KEY = Path('/etc/yrt-remote-control/nx-link.key')
 KNOWN = Path('/etc/yrt-remote-control/rk.known_hosts')
+AUTO_SOCKET = Path('/run/yrt-nx-chassis/auto.sock')
 
 
 class UsbReports:
     def __init__(self):
         self.lock = threading.Lock()
+        self.auto_lock = threading.Lock()
+        self.auto = auto_drive.AutoDrive()
         self.generation = 0
         self.ready = False
         self.report, self.expires = NEUTRAL, 0
 
     def usb_connected(self):
+        with self.auto_lock:
+            self.auto.disarm()
         with self.lock:
             self.generation += 1
             self.ready = True
             self.report, self.expires = NEUTRAL, 0
 
     def disable(self):
+        with self.auto_lock:
+            self.auto.disarm()
         with self.lock:
             self.generation += 1
             self.ready = False
             self.report, self.expires = NEUTRAL, 0
 
     def get(self):
+        now = time.monotonic()
         with self.lock:
-            return self.report if self.ready and time.monotonic() < self.expires else NEUTRAL
+            fresh = self.ready and now < self.expires
+            human = self.report
+        with self.auto_lock:
+            self.auto.observe_human(human, fresh, now)
+            if fresh and not auto_drive.neutral(human):
+                return human
+            automatic = self.auto.report(now) if fresh else None
+        if automatic is not None:
+            return automatic
+        return human if fresh else NEUTRAL
 
 
 def read_exact(reader, size, timeout):
@@ -100,6 +120,52 @@ def exchange(drive, stop):
         stop.wait(0.25)
 
 
+def serve_auto(drive, stop):
+    """Accept armed automatic commands on a local socket, never from the network."""
+    try:
+        AUTO_SOCKET.parent.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        pass
+    try:
+        AUTO_SOCKET.unlink()
+    except OSError:
+        pass
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    try:
+        sock.bind(str(AUTO_SOCKET))
+        os.chmod(str(AUTO_SOCKET), 0o660)
+        sock.settimeout(0.25)
+        while not stop.is_set():
+            try:
+                payload = sock.recv(512)
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            try:
+                message = json.loads(payload.decode('utf-8'))
+            except (UnicodeDecodeError, ValueError):
+                continue
+            if not isinstance(message, dict):
+                continue
+            now = time.monotonic()
+            with drive.auto_lock:
+                if message.get('arm') is True:
+                    accepted = drive.auto.arm(message.get('session'), now)
+                    print('auto drive: {}'.format('armed' if accepted else 'refused'), flush=True)
+                elif message.get('arm') is False:
+                    drive.auto.disarm()
+                    print('auto drive: released', flush=True)
+                else:
+                    drive.auto.apply(message, now)
+    finally:
+        sock.close()
+        try:
+            AUTO_SOCKET.unlink()
+        except OSError:
+            pass
+
+
 def main():
     controller = Path('/sys/class/udc/3550000.xudc')
     stock = CONFIGFS / 'l4t' / 'UDC'
@@ -110,13 +176,17 @@ def main():
         raise OSError('NVIDIA USB device configuration is not bound to the expected controller')
     signal.signal(signal.SIGTERM, end_probe)
     signal.signal(signal.SIGHUP, end_probe)
+    drive = UsbReports()
+    stop = threading.Event()
+    threading.Thread(target=serve_auto, args=(drive, stop), daemon=True).start()
     try:
         subprocess.run(['systemctl', 'stop', service], check=True, timeout=12)
         if stock.parent.exists():
             raise OSError('NVIDIA USB device mode did not release its gadget')
-        run(0, hid=True, drive=UsbReports(), input_handler=exchange, log_reports=False,
+        run(0, hid=True, drive=drive, input_handler=exchange, log_reports=False,
             controller=controller, stock_gadget='l4t')
     finally:
+        stop.set()
         subprocess.run(['systemctl', 'start', service], check=True, timeout=12)
 
 

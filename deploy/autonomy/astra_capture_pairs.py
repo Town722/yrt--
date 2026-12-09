@@ -21,7 +21,7 @@ class Frame(c.Structure):
                 ('crop_x', c.c_int), ('crop_y', c.c_int), ('stride', c.c_int)]
 
 
-def collect(device_path, output, on_pair=None, seconds=25):
+def collect(device_path, output, on_pair=None, seconds=25, interval=0.25):
     sdk = c.CDLL('./libOpenNI2.so')
     sdk.oniGetExtendedError.restype = c.c_char_p
 
@@ -76,7 +76,7 @@ def collect(device_path, output, on_pair=None, seconds=25):
             try:
                 if stamp < next_sample:
                     continue
-                next_sample = stamp + .25
+                next_sample = stamp + interval if interval > 0 else stamp
                 error = pipeline.get_bus().pop_filtered(Gst.MessageType.ERROR)
                 if error is not None:
                     raise RuntimeError(str(error.parse_error()))

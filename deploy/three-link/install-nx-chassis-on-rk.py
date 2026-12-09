@@ -150,7 +150,8 @@ def install(nx, files, rk_password, nx_password):
     nx_stage = nx.run(['mktemp', '-d', '/tmp/yrt-nx-control-XXXXXXXX'])
     if not re.fullmatch(r'/tmp/yrt-nx-control-[a-zA-Z0-9]{8}', nx_stage):
         raise RuntimeError('NX returned an invalid staging path')
-    nx_files = {name: files[name] for name in ('nx_chassis_usb.py', 'usb_receiver_probe.py')}
+    nx_files = {name: files[name] for name in ('nx_chassis_usb.py', 'usb_receiver_probe.py',
+                                               'auto_drive.py')}
     nx_files[NX_SERVICE] = NX_UNIT
     try:
         nx.upload(nx_stage, nx_files)

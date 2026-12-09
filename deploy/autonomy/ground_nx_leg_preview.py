@@ -91,14 +91,27 @@ printf '%s\n' "$sudo_password" | sudo -Sk -p '' -- /usr/bin/env \
   LD_PRELOAD="$scratch/compat.so" OPENBLAS_CORETYPE=ARMV8 \
   OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
   /usr/bin/timeout --kill-after=5s 110s /usr/bin/python3 -u \
-  "$scratch/nx_leg_preview.py" "$1" "$engine" "$scratch"
+  "$scratch/nx_leg_preview.py" "$1" "$engine" "$scratch" __INTERVAL__ __DRIVE__
+"""
+
+PROBE_REPORT = r"""
+set -eu
+ulimit -c 0
+IFS= read -r sudo_password
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+tar -xmzf - -C "$scratch"
+printf '%s\n' "$sudo_password" | sudo -Sk -p '' -- /usr/bin/env PYTHONPATH="$scratch" \
+  /usr/bin/timeout --kill-after=5s 240s /usr/bin/python3 -u \
+  "$scratch/nx_stick_probe.py" --plan '__PLAN__' --turn __TURN__ --pause __PAUSE__
 """
 
 
 def package(sdk, calibration):
     folder = Path(__file__).resolve().parent
     files = ['nx_leg_engine.cpp', 'nx_leg_preview.py', 'astra_capture_pairs.py',
-             'astra_calibrate.py', 'leg_depth.py', 'astra_ep0_compat.c']
+             'astra_calibrate.py', 'leg_depth.py', 'astra_ep0_compat.c',
+             'auto_client.py', 'nx_stick_probe.py']
     payload = io.BytesIO()
     with tarfile.open(fileobj=payload, mode='w:gz') as archive:
         for name in files:
@@ -212,26 +225,48 @@ def show(process, output):
     return exit_code
 
 
+def stream(process):
+    for line in process.stdout:
+        print(line.decode('utf-8', errors='replace').rstrip(), flush=True)
+    return process.wait()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--calibration', type=Path, required=True)
+    parser.add_argument('--interval', type=float, default=0.12,
+                        help='seconds between RGB-D pairs on the NX (0 = every pair)')
+    parser.add_argument('--probe',
+                        help='run forward:seconds pulses instead of the preview, for example 0.10:3,0.15:3')
+    parser.add_argument('--turn', type=float, default=0.0)
+    parser.add_argument('--pause', type=float, default=2.0)
+    parser.add_argument('--drive', action='store_true',
+                        help='let the preview send its follow commands to the chassis')
     args = parser.parse_args()
     downloads = Path.home() / 'Downloads'
     archive = package(downloads / 'YRT-NX-Astra-Depth.tar.gz', args.calibration)
     previous = runpy.run_path(str(downloads / 'YRT-NX-Astra-Diagnostic.py'))['REMOTE']
     marker = 'password = sys.stdin.buffer.readline()'
-    relay = 'import errno, os, pty, select, sys, termios, tempfile, time\nreport = ' + repr(REPORT) + '\n'
+    if args.probe:
+        report = PROBE_REPORT.replace('__PLAN__', args.probe).replace(
+            '__TURN__', '{:.2f}'.format(args.turn)).replace('__PAUSE__', '{:.1f}'.format(args.pause))
+    else:
+        report = REPORT.replace('__INTERVAL__', '{:.3f}'.format(args.interval)).replace(
+            '__DRIVE__', 'drive' if args.drive else '')
+    relay = 'import errno, os, pty, select, sys, termios, tempfile, time\nreport = ' + repr(report) + '\n'
     relay += marker + previous.split(marker, 1)[1].replace('monotonic() + 70', 'monotonic() + 145')
     password = getpass.getpass('请输入 Xavier NX 的登录和 sudo 密码（不显示）：').encode() + b'\n'
     command = ['ssh', '-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5',
                'ztl@192.168.137.246', 'python3 -c ' + shlex.quote(relay)]
     with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
         try:
-            print('正在发送 NX 预览包（{:.1f} MB）…'.format(len(archive) / 1e6), flush=True)
+            print('正在发送 NX 包（{:.1f} MB）…'.format(len(archive) / 1e6), flush=True)
             try:
                 process.stdin.write(password * 2 + archive)
             finally:
                 process.stdin.close()
+            if args.probe:
+                return stream(process)
             return show(process, Path('D:/YRT/models/lower_leg/preview'))
         finally:
             if process.poll() is None:

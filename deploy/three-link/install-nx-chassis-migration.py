@@ -11,7 +11,8 @@ from zipfile import ZipFile
 
 
 FILES = ('control_receiver.py', 'control_protocol.py', 'data_link.py',
-         'usb_receiver_probe.py', 'nx_chassis_usb.py', 'install-nx-chassis-on-rk.py')
+         'usb_receiver_probe.py', 'nx_chassis_usb.py', 'auto_drive.py',
+         'install-nx-chassis-on-rk.py')
 
 
 def main():

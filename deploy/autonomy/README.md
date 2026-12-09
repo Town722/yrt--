@@ -43,3 +43,59 @@ python deploy/autonomy/person_replay.py --samples "C:\path\rgbd-samples" --regis
 ```sh
 gcc -shared -fPIC -O2 -Wall -Wextra -o astra_ep0_compat.so astra_ep0_compat.c -ldl
 ```
+
+## 低速跟随（影子阶段）
+
+只跟最近的一双腿，画面里其他人、背景腿一概不画不测。同一深度簇（相差 300 mm 内）的左右腿算同一个人，合并成一个目标；距离取该簇最近值，横向偏差取合并框中心的归一化值（−1 最左，+1 最右）。
+
+控制律用杆量表示，满杆对应的车速必须在台架实测后才写死：
+
+| 条件 | 前进杆量 | 转向杆量 |
+| --- | --- | --- |
+| 距离 > 2.2 m | 0.07–0.25，按误差线性给 | 偏差 > 0.06 时按 1.8 倍给，限 ±0.35 |
+| 1.7–2.2 m | 0 | 同上，允许先摆好转向 |
+| < 1.7 m | 0，不倒车 | 同上 |
+
+安全门：ROI 内出现比目标腿更近的 1.2 m 内物体立即停；目标连续丢 2 帧停，恢复后要连续 2 帧一致才重新给命令；任何杆量变化率限 1.2/s。阿克曼底盘静止时不能原地转，转向角要等车动起来才改变航向，所以“停着拐”实际表现为先摆角、起步后再转。
+
+采样间隔由 `--interval` 控制，跟随默认 0.12 s（约 8 Hz），预览仍是 0.25 s。当前版本只把杆量和状态画在预览画面顶部，**不写底盘**；接入前先在架空台架核对方向、杆量到车速的比例和停车距离。
+
+```powershell
+python deploy/autonomy/ground_nx_leg_preview.py --calibration "C:\path\astra-uvc-calibration.json" --interval 0.12
+```
+
+## 台架与场地标定（2026-12-09）
+
+自动通道在 `nx_chassis_usb.py` 里新增一个本机 Unix 数据报套接字 `/run/yrt-nx-chassis/auto.sock`，只接受已 arm 的会话。规则：人手中位时自动命令才生效；任何非中位手柄输入立即解除自动并锁定 1 s；自动命令 0.3 s 过期；RK3588 的手柄链路一旦不新鲜，自动也不输出（保证随时有人能接管）。前进量在编码时被钳到 0，物理上不会倒车。
+
+先部署带自动通道的底盘服务（会重启 `yrt-nx-chassis.service`，车要架空或断电轮）：
+
+```powershell
+python deploy/three-link/install-nx-chassis-migration.py
+```
+
+测速脉冲（每个段之间自动回中 `--pause` 秒，量完一段再量下一段）：
+
+```powershell
+python deploy/autonomy/ground_nx_leg_preview.py --calibration "C:\path\astra-uvc-calibration.json" --probe 0.10:3,0.15:3,0.20:3,0.25:3
+```
+
+测转弯（同一前进杆量下给固定转向，跑一圈以上）：
+
+```powershell
+python deploy/autonomy/ground_nx_leg_preview.py --calibration "C:\path\astra-uvc-calibration.json" --probe 0.15:8 --turn 0.30 --pause 3
+```
+
+记录表与算法：
+
+| 前进杆量 | 时间 s | 行驶距离 m | 平均速度 m/s | 备注 |
+| --- | --- | --- | --- | --- |
+| 0.10 | 3 |  |  |  |
+| 0.15 | 3 |  |  |  |
+| 0.20 | 3 |  |  |  |
+| 0.25 | 3 |  |  |  |
+
+平均速度 \(v=d/t\)；转弯半径 \(R=D/2\)（量整圈直径），横摆角速度 \(\omega=v/R\)，等效前轮转角 \(\delta=\arctan(L/R)\)（\(L\) 为轴距，实测）。人正常步行 1.2–1.4 m/s，跟随限速先取 1.0 m/s，找到能到 1.0 m/s 的杆量后把 `follow_control.MAX_FORWARD` 改成它；转弯先取半径 1.5–2.0 m 对应的转向杆量，写入 `MAX_TURN`。
+
+标定时人站在车旁、手握手柄，任何摇杆动作都会立刻夺回；车尾留出至少 3 m，随时可断电。
+
