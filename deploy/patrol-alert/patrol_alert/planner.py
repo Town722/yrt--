@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .config import Policy
+from .config import Policy, LINKS
 from .links import LinkMonitor
 from .wire import SIZE_SUMMARY
 
@@ -143,17 +143,35 @@ class MediaPlanner:
 
 
 class AlertPlanner:
-    def __init__(self, policy=None):
+    def __init__(self, policy=None, routing='fusion'):
         self.policy = policy or Policy()
+        self.routing = routing
         self.media = MediaPlanner(self.policy)
         self.plans = 0
+
+    def _targets(self, monitor: LinkMonitor, now):
+        """消融用：同一持久化/重传/补传下，只替换摘要选路策略。
+
+        fusion 保持多路冗余；fixed 按固定链路顺序选一条；v2 按 Path.rank()
+        选一条。三者仍共用 AlertSender 的队列、重试、恢复和证据逻辑。
+        """
+        if self.routing == 'fusion':
+            return monitor.summary_targets(now)
+        usable = monitor.usable(now)
+        if self.routing == 'fixed':
+            for link in LINKS:
+                if link in usable:
+                    return [link]
+            return [LINKS[0]]
+        ranked = monitor.ranked(now)
+        return [ranked[0]] if ranked else []
 
     def plan(self, item, monitor: LinkMonitor, lora, now, *, alert_pending, has_media):
         event = item.event
         actions = []
         notes = []
         stale = monitor.stale(now)
-        targets = monitor.summary_targets(now)
+        targets = self._targets(monitor, now)
         if not targets:
             notes.append(REASON_LABEL['all_down'])
             self.plans += 1

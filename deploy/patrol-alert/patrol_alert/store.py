@@ -283,7 +283,7 @@ class Outbox:
         return sum(job.total_bytes for job in item.media) + 128
 
     # ------------------------------------------------------------------ 确认
-    def ack(self, device_id, event_id, version, link, now=None):
+    def ack(self, device_id, event_id, version, link, now=None, at_wall_ns=None):
         now = self.clock.monotonic() if now is None else now
         item = self.items.get((device_id, event_id, version))
         if item is None:
@@ -291,7 +291,7 @@ class Outbox:
             return False
         if link in item.acked:
             return True
-        at_wall_ns = self.clock.wall_ns()
+        at_wall_ns = self.clock.wall_ns() if at_wall_ns is None else int(at_wall_ns)
         durable = self._write(dict(op='ack', at_wall_ns=at_wall_ns, device_id=device_id,
                                    event_id=event_id, version=version, link=link))
         if not durable:

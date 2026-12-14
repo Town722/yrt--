@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""巡查告警融合通信 V1.1 基准：公平、可复现的纯模拟对比。
+"""巡查告警融合通信 V1.2 基准：公平、可复现的纯模拟对比。
 
 原则：
 - 同一 seed 下，所有策略看到完全相同的故障轨迹、业务负载、发送预算和 ACK 观测；
@@ -160,6 +160,20 @@ def apply_dynamic_faults(net, scenario, now, seed):
         net.configure('wifi', up=not (15.0 <= now < 22.0))
 
 
+def full_outage_on_time_bound(scenario):
+    """全断场景按期率上界：恢复前 2 s 内提交的事件物理上不可能按期。
+
+    这是检测统计口径的护栏，不是算法结果。没有 restore 的场景返回 None。
+    """
+    restore = scenario.get('restore')
+    events = scenario.get('events', [])
+    if restore is None or not events:
+        return None
+    possible = sum(1 for event in events
+                   if event['at'] + DEADLINE >= restore)
+    return 100.0 * possible / len(events)
+
+
 # --------------------------------------------------------------------- 基线
 class BaselineSender:
     """固定优先级 / 简化 V2 / 真实 V2 的公平基线。
@@ -207,7 +221,7 @@ class BaselineSender:
         key = event.key + (event.version,)
         self.items[key] = dict(event=event, created=self.clock.monotonic(),
                                next_due=self.clock.monotonic(), acked=None,
-                               link=None, attempts=0)
+                               link=None, first_link=None, attempts=0)
         if event.media_ref:
             self.media.append(dict(kind='image', event=event, cursor=0,
                                    total=max(1, -(-IMAGE_BYTES // CHUNK['wifi']))))
@@ -283,6 +297,8 @@ class BaselineSender:
             if item['acked'] is not None or now < item['next_due']:
                 continue
             links = self._choose(item, now)
+            if links and item['first_link'] is None:
+                item['first_link'] = links[0]
             sent_any = False
             for link in links:
                 if link == 'lora':
@@ -396,7 +412,10 @@ class BaselineSender:
             return
         item['acked'] = now
         item['confirmed_link'] = link
-        item['latency_s'] = age
+        # 端到端确认延迟必须从事件产生算起；age 只是这次重发的 RTT，
+        # 仅用于链路估计，不能当作“按期率”的延迟。
+        item['last_rtt_s'] = age
+        item['latency_s'] = round(now - item['created'], 4)
         for (other_key, other_link), other in list(self.inflight.items()):
             if other_key == key:
                 del self.inflight[(other_key, other_link)]
@@ -411,7 +430,10 @@ class BaselineSender:
             rows.append(dict(device_id=event.device_id, event_id=event.event_id,
                              version=event.version, state=event.state,
                              confirmed=item['acked'] is not None,
-                             latency_s=item.get('latency_s'), link=item.get('confirmed_link')))
+                             latency_s=item.get('latency_s'),
+                             link=item.get('first_link') or item.get('confirmed_link'),
+                             confirmed_link=item.get('confirmed_link'),
+                             first_link=item.get('first_link')))
         return rows
 
     def close(self):
@@ -431,9 +453,11 @@ class Run:
         self.net = SimNetwork(self.clock, seed=seed)
         self.receiver = GroundReceiver(os.path.join(root, 'ground'), policy, fsync=False,
                                        store_media=False)
-        if strategy == 'fusion':
+        if strategy in ('fusion', 'fusion-fixed', 'fusion-v2'):
+            routing = {'fusion': 'fusion', 'fusion-fixed': 'fixed',
+                       'fusion-v2': 'v2'}[strategy]
             self.sender = AlertSender(os.path.join(root, 'vehicle'), self.clock, self.net,
-                                      policy, fsync=False)
+                                      policy, fsync=False, routing=routing)
         else:
             self.sender = BaselineSender(strategy, os.path.join(root, 'vehicle'),
                                          self.clock, self.net, policy, seed=seed)
@@ -493,14 +517,22 @@ class Run:
         samples = len(self.submitted)
         confirmed_rows = [row for row in rows if row['confirmed']]
         for row in confirmed_rows:
-            if 'link' not in row:
+            if not row.get('link'):
                 row['link'] = (row.get('acked_links') or [None])[0]
         latencies = sorted(row['latency_s'] for row in confirmed_rows
                            if row['latency_s'] is not None)
         confirmed = len(confirmed_rows)
         on_time = sum(1 for value in latencies if value <= DEADLINE)
+        bound = full_outage_on_time_bound(self.scenario)
+        actual_on_time_rate = 100.0 * on_time / samples if samples else 0.0
+        if bound is not None and actual_on_time_rate > bound + 1e-6:
+            raise AssertionError(
+                f'{self.strategy}/{self.scenario_name}: 按期率 {actual_on_time_rate:.1f}% '
+                f'超过全断理论上界 {bound:.1f}%，检查延迟统计口径')
         by_event = {}
-        for row in confirmed_rows:
+        for row in rows:
+            if not row.get('link'):
+                continue
             by_event.setdefault((row['device_id'], row['event_id']), []).append(row)
         switches = 0
         for pairs in by_event.values():
@@ -526,6 +558,7 @@ class Run:
                 recovery = max(0.0, max(self._created_at(row) + row['latency_s']
                                        for row in before) - restore)
         return dict(samples=samples, confirmed=confirmed, on_time=on_time,
+                    on_time_upper_bound=bound,
                     latencies=latencies, unconfirmed=samples - confirmed,
                     switches=switches, redundant_bytes=redundant,
                     lora_bytes=lora_bytes, lora_frames=lora_frames,
@@ -561,9 +594,12 @@ def summarize(strategy, scenario_name, runs):
     confirmed = sum(run['confirmed'] for run in runs)
     unconfirmed = sum(run['unconfirmed'] for run in runs)
     recoveries = [run['recovery_s'] for run in runs if run['recovery_s'] is not None]
+    bounds = [run['on_time_upper_bound'] for run in runs
+              if run.get('on_time_upper_bound') is not None]
     return dict(
         strategy=strategy, scenario=scenario_name, runs=len(runs), samples=samples,
         on_time_rate=100 * on_time / samples if samples else 0.0,
+        on_time_upper_bound=(statistics.mean(bounds) if bounds else None),
         final_rate=100 * confirmed / samples if samples else 0.0,
         p50=percentile(latencies, 50), p95=percentile(latencies, 95),
         p99=percentile(latencies, 99), confirmed=confirmed, unconfirmed=unconfirmed,
@@ -579,11 +615,11 @@ def fmt(value, digits=2):
 
 
 def table(rows):
-    print(f'{"场景":<18}{"策略":<9}{"样本":>6}{"按期%":>7}{"送达%":>7}'
+    print(f'{"场景":<22}{"策略":<13}{"样本":>6}{"按期%":>7}{"送达%":>7}'
           f'{"P50":>7}{"P95":>7}{"P99":>7}{"未确认":>6}{"冗余KB":>8}'
           f'{"切换":>6}{"LoRa%":>7}{"恢复s":>7}')
     for row in rows:
-        print(f'{row["scenario"]:<18}{row["strategy"]:<9}{row["samples"]:>6}'
+        print(f'{row["scenario"]:<22}{row["strategy"]:<13}{row["samples"]:>6}'
               f'{row["on_time_rate"]:>6.1f}%{row["final_rate"]:>6.1f}%'
               f'{fmt(row["p50"]):>7}{fmt(row["p95"]):>7}{fmt(row["p99"]):>7}'
               f'{row["unconfirmed"]:>6}{row["redundant_bytes"] / 1024:>8.1f}'
@@ -592,10 +628,11 @@ def table(rows):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description='巡查告警融合通信 V1.1 公平基准')
+    parser = argparse.ArgumentParser(description='巡查告警融合通信 V1.2 公平基准')
     parser.add_argument('--seeds', type=int, default=30)
     parser.add_argument('--scenarios', default=','.join(SCENARIO_ORDER))
-    parser.add_argument('--strategies', default='fixed,v2-simple,v2-real,fusion')
+    parser.add_argument('--strategies',
+                        default='fixed,v2-simple,v2-real,fusion,fusion-fixed,fusion-v2')
     parser.add_argument('--root', default=default_root())
     parser.add_argument('--json', default=None)
     args = parser.parse_args(argv)
@@ -607,7 +644,8 @@ def main(argv=None):
         if name not in SCENARIOS:
             parser.error(f'未知场景 {name}')
     for name in strategies:
-        if name not in ('fixed', 'v2-simple', 'v2-real', 'fusion'):
+        if name not in ('fixed', 'v2-simple', 'v2-real', 'fusion',
+                        'fusion-fixed', 'fusion-v2'):
             parser.error(f'未知策略 {name}')
 
     results = []
@@ -626,12 +664,16 @@ def main(argv=None):
                     run.close()
             results.append(summarize(strategy, scenario_name, runs))
 
-    print(f'巡查告警融合通信 V1.1 基准（纯模拟，{args.seeds} seeds/场景）')
+    print(f'巡查告警融合通信 V1.2 基准（纯模拟，{args.seeds} seeds/场景）')
     print('公平性：同一 seed 下故障轨迹/业务负载/发送预算/ACK 观测相同；'
           'fixed 只看自己的 ACK 历史，不读仿真通断真值。')
+    print('消融：fusion-fixed/fusion-v2 与 fusion 共用队列、重传、恢复补传，'
+          '仅替换摘要选路；用于区分持久化补传与调度算法的贡献。')
     table(results)
     print('\n注：按期率=首次持久化确认≤2 s 的样本/全部提交样本；送达率=最终确认/全部提交；'
           'P50/P95/P99 仅统计已确认样本；恢复=恢复时刻到恢复前全部版本确认的中位时间。')
+    print('全断场景按期率受理论恢复时刻约束（Run.collect 内校验上界）；'
+          '切换=同一事件相邻版本实际首个调度链路的变化次数。')
     print('V2-real 使用 vendor Scheduler 默认 1 s 周期；V2-simple 保留简化选路；'
           '两者都通过 ACK 回显 seq 关联。所有数据均为模拟，不含实测。')
 

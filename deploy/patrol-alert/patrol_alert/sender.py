@@ -20,7 +20,7 @@ from .planner import AlertPlanner
 
 class AlertSender:
     def __init__(self, root, clock, transport, policy=DEFAULTS, links=LINKS,
-                 on_alarm=None, fsync=True):
+                 on_alarm=None, fsync=True, routing='fusion'):
         self.root = root
         self.clock = clock
         self.transport = transport
@@ -40,7 +40,7 @@ class AlertSender:
 
         self.monitor = LinkMonitor(policy, self.links)
         self.lora = LoraBudget(policy.lora)
-        self.planner = AlertPlanner(policy)
+        self.planner = AlertPlanner(policy, routing=routing)
         self.seq = 0
         # seq -> 发送记录。ACK 必须按 seq 关联，不能再用 (event, version, link)
         # 猜是哪一次发送；超时记录在有界 recent 里保留一段时间，供迟到 ACK 对账。
@@ -245,6 +245,9 @@ class AlertSender:
             self.media_inflight.pop(key, None)
 
     def _send_summary(self, item, link, now, *, reason, backfill):
+        if getattr(item, 'first_link', None) is None:
+            # 切换次数看实际调度决策，而不是事后排序的 ACK 链路。
+            item.first_link = link
         composite = item.event.key + (item.event.version, link)
         if composite in self.inflight_index:
             item.next_due = max(item.next_due, now + min(self.policy.queue.retry_backoff_s))
@@ -500,6 +503,10 @@ class AlertSender:
         if message['kind'] == 'ack':
             if not message['persisted']:
                 return dict(result='not_persisted')
+            # ACK 的墙钟也要用包实际到达时刻，而不是当前 tick；否则跨重启
+            # 的首次确认延迟会和端点 RTT 混在一起，产生 0.1 s 级偏差。
+            arrival_wall_ns = (self.clock.wall_ns()
+                               + int(round((now - self.clock.monotonic()) * 1e9)))
             seq = message['seq']
             record = self.recent.get(seq)
             if record is None or record.get('kind') != 'summary':
@@ -515,7 +522,8 @@ class AlertSender:
                 # 不重新打开重试。它仍是这次发送自己的样本，可以按实际
                 # 往返时间更新该链路，但不能被算到别的新重试头上。
                 if not self.outbox.ack(message['device_id'], message['event_id'],
-                                       message['version'], link, now):
+                                       message['version'], link, now,
+                                       at_wall_ns=arrival_wall_ns):
                     return dict(result='late_ack_storage_failed', seq=seq,
                                 version=message['version'])
                 age = now - record['sent']
@@ -532,7 +540,8 @@ class AlertSender:
                 # 超时只说明"没在 RTO 内回来"，不等于地面站没落库。迟到确认仍要
                 # 结算事件，但不能拿它给下一次发送估 RTT。
                 if not self.outbox.ack(message['device_id'], message['event_id'],
-                                       message['version'], link, now):
+                                       message['version'], link, now,
+                                       at_wall_ns=arrival_wall_ns):
                     return dict(result='late_ack_storage_failed', seq=seq,
                                 version=message['version'])
                 self.monitor.observe_late_ack(link, now)
@@ -547,7 +556,8 @@ class AlertSender:
             if state != 'pending' or seq not in self.inflight:
                 return dict(result='unknown_ack', seq=seq, version=message['version'])
             if not self.outbox.ack(message['device_id'], message['event_id'],
-                                   message['version'], link, now):
+                                   message['version'], link, now,
+                                   at_wall_ns=arrival_wall_ns):
                 return dict(result='ack_storage_failed', seq=seq, version=message['version'])
             self.inflight.pop(seq, None)
             self.inflight_index.pop(record['composite'], None)
@@ -634,6 +644,11 @@ class AlertSender:
                              acked_links=sorted(item.acked),
                              confirmed=bool(item.acked),
                              latency_s=latency,
+                             link=(getattr(item, 'first_link', None)
+                                   or (sorted(item.acked)[0] if item.acked else None)),
+                             first_link=getattr(item, 'first_link', None),
+                             confirmed_link=(sorted(item.acked)[0]
+                                             if item.acked else None),
                              expires_in_s=round(item.deadline_mono - self.clock.monotonic(), 2),
                              durable=item.durable))
         return rows

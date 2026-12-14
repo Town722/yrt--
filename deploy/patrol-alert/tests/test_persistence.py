@@ -41,6 +41,14 @@ class PersistenceTests(unittest.TestCase):
         self.assertEqual(result['result'], 'acked')
         self.assertTrue(self.h.confirmations()[0]['confirmed'])
 
+    def test_ack_wall_timestamp_can_follow_packet_arrival(self):
+        item = self.h.sender.outbox.items[self.event.key + (1,)]
+        arrival_wall = item.created_wall_ns + 500_000_000
+        self.assertTrue(self.h.sender.outbox.ack(
+            self.event.device_id, self.event.event_id, 1, 'wifi',
+            self.h.clock.monotonic(), at_wall_ns=arrival_wall))
+        self.assertEqual(item.acked_wall['wifi'], arrival_wall)
+
     def test_ttl_expiry_runs_without_new_events(self):
         self.h.close()
         fresh = tempfile.TemporaryDirectory()
