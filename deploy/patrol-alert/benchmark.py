@@ -98,7 +98,6 @@ class BaselineSender:
         self.inflight = {}
         self.media_queue = []
         self.media_cursor = {}
-        self.media_sent = 0
         self.log = []
         self.paths = {name: new_path(name, period_s=policy.link.period_s,
                                      ack_rto_s=policy.link.ack_rto_s,
@@ -106,7 +105,6 @@ class BaselineSender:
                                      hold_cycles=policy.link.hold_cycles)
                       for name in LINKS}
         self.seq = dict.fromkeys(LINKS, 0)
-        self.seed = 1
 
     def submit(self, event):
         self.items[(event.device_id, event.event_id, event.version)] = dict(
@@ -185,7 +183,6 @@ class BaselineSender:
                                       total_chunks, data, last=index == total_chunks - 1)
             self.net.send(link, frame)
             self.media_cursor[key] = index + 1
-            self.media_sent += len(frame)
             actions.append(dict(kind='media', link=link, result='sent',
                                 version=event.version, bytes=len(frame), at=now))
         return actions
@@ -296,7 +293,8 @@ class Run:
         else:
             lora_bytes = net['bytes_up'].get('lora', 0)
             lora_frames = lora_bytes // max(1, SUMMARY_BYTES)
-        airtime = lora_bytes * self.policy.lora.bits_per_byte / self.policy.lora.baud \
+        airtime = (lora_bytes + self.policy.lora.ack_bytes * lora_frames) \
+            * self.policy.lora.bits_per_byte / self.policy.lora.baud \
             + lora_frames * self.policy.lora.fixed_overhead_s
         restore = self.scenario.get('restore')
         clear = None
