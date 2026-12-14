@@ -1,0 +1,6 @@
+# 统一按 LF 入库，避免 Windows checkout 改变源码字节与 vendor 哈希。
+*.py text eol=lf
+*.md text eol=lf
+*.json text eol=lf
+*.jsonl text eol=lf
+vendor/adaptive_fusion_v2.py -text

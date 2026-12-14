@@ -1,0 +1,6 @@
+{
+  "note": "合成链路参数，仅用于本机回环；不是外场实测，不代表任何真实设备。",
+  "wifi": {"up": true, "delay_s": 0.025, "jitter_s": 0.005, "loss": 0.01, "bandwidth_bps": 2000000},
+  "4g": {"up": true, "delay_s": 0.08, "jitter_s": 0.02, "loss": 0.03, "bandwidth_bps": 300000},
+  "lora": {"up": true, "delay_s": 0.18, "jitter_s": 0.02, "loss": 0.02, "bandwidth_bps": 960}
+}
