@@ -78,7 +78,8 @@ class EventStore:
 class MediaJob:
     """分块媒体。内容由事件派生，重启后可重建，不需要把视频本体塞进队列。"""
 
-    def __init__(self, kind, media_seq, total_bytes, chunk_bytes, *, acked=None):
+    def __init__(self, kind, media_seq, total_bytes, chunk_bytes, *, acked=None,
+                 retain=False):
         self.kind = kind
         self.media_seq = media_seq
         self.total_bytes = total_bytes
@@ -86,6 +87,13 @@ class MediaJob:
         self.total_chunks = max(1, -(-total_bytes // chunk_bytes))
         self.acked = set(acked or ())
         self.failed = set()
+        # 告警证据（活动告警产生的视频）不能因为一次降级就被静默放弃；
+        # 实时视频（例如解除后的巡检流）允许在降级时主动结束。
+        self.retain = retain
+        self.paused = False
+        self.abandoned = False
+        self.paused_until = 0.0
+        self.retry_count = 0
         self.link = None
         self.started = None
 
@@ -103,11 +111,11 @@ class MediaJob:
 
     @property
     def done(self):
-        return len(self.acked | self.failed) >= self.total_chunks
+        return (self.abandoned or len(self.acked | self.failed) >= self.total_chunks)
 
     @property
     def delivered(self):
-        return len(self.acked) >= self.total_chunks
+        return self.abandoned is False and len(self.acked) >= self.total_chunks
 
 
 class Item:
@@ -140,8 +148,9 @@ class Item:
         return (not self.confirmed and not self.expired and not self.dropped
                 and now >= self.next_due and now <= self.deadline_mono)
 
-    def add_media(self, kind, total_bytes, chunk_bytes):
-        job = MediaJob(kind, len(self.media) + 1, total_bytes, chunk_bytes)
+    def add_media(self, kind, total_bytes, chunk_bytes, *, retain=False):
+        job = MediaJob(kind, len(self.media) + 1, total_bytes, chunk_bytes,
+                       retain=retain)
         self.media.append(job)
         return job
 
@@ -203,24 +212,41 @@ class Outbox:
         self._enforce(now)
         return item
 
-    def add_media(self, item, kind, total_bytes, chunk_bytes):
-        job = item.add_media(kind, total_bytes, chunk_bytes)
+    def add_media(self, item, kind, total_bytes, chunk_bytes, *, retain=None):
+        if retain is None:
+            retain = item.event.state in ('suspected', 'review', 'escalate')
+        job = item.add_media(kind, total_bytes, chunk_bytes, retain=retain)
         ok = self._write(dict(op='media', at_wall_ns=self.clock.wall_ns(),
                               device_id=item.event.device_id, event_id=item.event.event_id,
                               version=item.event.version, kind=kind, media_seq=job.media_seq,
-                              total_bytes=total_bytes, chunk_bytes=chunk_bytes))
+                              total_bytes=total_bytes, chunk_bytes=chunk_bytes,
+                              retain=retain))
         if not ok:
             self._alarm('media_not_durable', f'{item.event.event_id:016x} v{item.event.version}')
         return job
+
+    def expire(self, now=None):
+        """推进 TTL：即使没有新事件，也要把过期项显式标记并落盘。"""
+        now = self.clock.monotonic() if now is None else now
+        self._enforce(now)
 
     def _enforce(self, now):
         """上限和过期：先清过期，再按"最旧、最低优先级"丢，解除消息最后丢。"""
         for item in list(self.items.values()):
             if not item.expired and now > item.deadline_mono and not item.confirmed:
-                item.expired = True
-                self._write(dict(op='expire', at_wall_ns=self.clock.wall_ns(),
-                                 device_id=item.event.device_id, event_id=item.event.event_id,
-                                 version=item.event.version))
+                record = dict(op='expire', at_wall_ns=self.clock.wall_ns(),
+                              device_id=item.event.device_id, event_id=item.event.event_id,
+                              version=item.event.version)
+                if self._write(record):
+                    item.expired = True
+                    if self._has_pending_evidence(item):
+                        self._alarm('evidence_expired',
+                                    f'{item.event.event_id:016x} v{item.event.version}')
+                else:
+                    # 落盘失败时不能把内存状态改成"已过期"：否则重启后队列会
+                    # 以为它还活着，而当前进程又不再重试，状态就分叉了。
+                    self._alarm('expire_not_durable',
+                                f'{item.event.event_id:016x} v{item.event.version}')
         live = [item for item in self.items.values() if not item.confirmed and not item.expired
                 and not item.dropped]
         total_bytes = sum(self._item_bytes(item) for item in live)
@@ -231,14 +257,26 @@ class Outbox:
         for item in order:
             if len(live) <= self.policy.max_items and total_bytes <= self.policy.max_bytes:
                 break
+            record = dict(op='drop', at_wall_ns=self.clock.wall_ns(),
+                          device_id=item.event.device_id, event_id=item.event.event_id,
+                          version=item.event.version, reason='queue_cap')
+            if not self._write(record):
+                self._alarm('drop_not_durable',
+                            f'{item.event.event_id:016x} v{item.event.version}')
+                continue
             item.dropped = True
             live.remove(item)
             self.dropped += 1
             total_bytes -= self._item_bytes(item)
-            self._write(dict(op='drop', at_wall_ns=self.clock.wall_ns(),
-                             device_id=item.event.device_id, event_id=item.event.event_id,
-                             version=item.event.version, reason='queue_cap'))
+            if self._has_pending_evidence(item):
+                self._alarm('evidence_dropped',
+                            f'{item.event.event_id:016x} v{item.event.version}')
             self._alarm('queue_drop', f'{item.event.event_id:016x} v{item.event.version}')
+
+    @staticmethod
+    def _has_pending_evidence(item):
+        return any(job.retain and not job.done and not job.delivered
+                   for job in item.media)
 
     @staticmethod
     def _item_bytes(item):
@@ -254,22 +292,35 @@ class Outbox:
         if link in item.acked:
             return True
         at_wall_ns = self.clock.wall_ns()
+        durable = self._write(dict(op='ack', at_wall_ns=at_wall_ns, device_id=device_id,
+                                   event_id=event_id, version=version, link=link))
+        if not durable:
+            self._alarm('ack_not_durable',
+                        f'{device_id}/{event_id:016x} v{version} {link}')
+            return False
         item.acked[link] = now
         item.acked_wall[link] = at_wall_ns
-        self._write(dict(op='ack', at_wall_ns=at_wall_ns, device_id=device_id,
-                         event_id=event_id, version=version, link=link))
         return True
 
     def media_ack(self, device_id, event_id, version, media_seq, chunk_index, now=None):
         item = self.items.get((device_id, event_id, version))
         if item is None:
+            self._alarm('media_ack_unknown',
+                        f'{device_id}/{event_id:016x} v{version} m{media_seq}/{chunk_index}')
             return False
         for job in item.media:
-            if job.media_seq == media_seq and chunk_index not in job.acked:
+            if job.media_seq == media_seq:
+                if chunk_index in job.acked:
+                    return True
+                durable = self._write(dict(op='media_ack', at_wall_ns=self.clock.wall_ns(),
+                                           device_id=device_id, event_id=event_id,
+                                           version=version, media_seq=media_seq,
+                                           chunk_index=chunk_index))
+                if not durable:
+                    self._alarm('media_ack_not_durable',
+                                f'{event_id:016x} v{version} m{media_seq}/{chunk_index}')
+                    return False
                 job.acked.add(chunk_index)
-                self._write(dict(op='media_ack', at_wall_ns=self.clock.wall_ns(),
-                                 device_id=device_id, event_id=event_id, version=version,
-                                 media_seq=media_seq, chunk_index=chunk_index))
                 return True
         return False
 
@@ -356,7 +407,9 @@ def recover(path, clock, policy=None, *, on_alarm=None, fsync=True):
             key = (row['device_id'], row['event_id'], row['version'])
             item = puts.get(key)
             if item:
-                item.add_media(row['kind'], int(row['total_bytes']), int(row['chunk_bytes']))
+                item.add_media(row['kind'], int(row['total_bytes']), int(row['chunk_bytes']),
+                               retain=bool(row.get(
+                                   'retain', item.event.state in ('suspected', 'review', 'escalate'))))
         elif op == 'media_ack':
             media_acks.append(row)
         elif op == 'expire':

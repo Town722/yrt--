@@ -67,6 +67,10 @@ class MediaPlanner:
     paused_until: float = 0.0
     last_alert_at: float = -1e9
     history: list = field(default_factory=list)
+    # 升档候选：只有候选档位和候选链路都持续满足条件，才累计 hold 时间。
+    candidate_tier: str | None = None
+    candidate_link: str | None = None
+    candidate_since: float | None = None
 
     _ORDER = {'none': 0, 'image': 1, 'video': 2}
 
@@ -74,10 +78,16 @@ class MediaPlanner:
         self.last_alert_at = now
         self.paused_until = now + self.policy.media.resume_after_alert_s
 
+    def _reset_candidate(self):
+        self.candidate_tier = None
+        self.candidate_link = None
+        self.candidate_since = None
+
     def decide(self, monitor: LinkMonitor, now, *, alert_pending):
         """返回 (tier, link, reason)。tier 只会按 视频→图片→摘要 逐级降。"""
         if alert_pending or now < self.paused_until:
             self._set('none', now, 'alert_preempts_media')
+            self._reset_candidate()
             return 'none', None, 'alert_preempts_media'
         video_link = monitor.media_link(self.policy.media.video_min_bps, now)
         image_link = monitor.media_link(self.policy.media.image_min_bps, now)
@@ -86,20 +96,43 @@ class MediaPlanner:
             probe = monitor.probe_link(now)
             if probe:
                 self._set('image', now, 'probe')
+                self._reset_candidate()
                 return 'image', probe, 'probe'
         desired, link = ('video', video_link) if video_link else (
             ('image', image_link) if image_link else ('none', None))
         current = self.tier
         if self._ORDER[desired] < self._ORDER[current]:
             self._set(desired, now, 'degrade')
+            self._reset_candidate()
             return desired, link, 'degrade'
         if self._ORDER[desired] > self._ORDER[current]:
-            if now - self.since >= self.policy.media.recover_hold_s:
+            if current == 'none' and desired == 'video' and image_link:
+                # 先回到图片档，视频档另行计时，避免"要么 4K 要么什么都没有"。
+                self._set('image', now, 'step_image')
+                self.candidate_tier = 'video'
+                self.candidate_link = video_link
+                self.candidate_since = now
+                return 'image', image_link, 'recover_hold'
+            if desired != 'video':
+                # 图片档是降级基线，不做 10 s 迟滞；这里只处理视频升档。
                 self._set(desired, now, 'recover')
+                self._reset_candidate()
                 return desired, link, 'recover'
-            return current, monitor.media_link(
-                self.policy.media.video_min_bps if current == 'video'
-                else self.policy.media.image_min_bps, now), 'recover_hold'
+            if (self.candidate_tier != 'video' or self.candidate_link != video_link
+                    or self.candidate_since is None):
+                # 候选链路变了或质量档刚刚变化，重新计时。
+                self.candidate_tier = 'video'
+                self.candidate_link = video_link
+                self.candidate_since = now
+                return current, monitor.media_link(
+                    self.policy.media.image_min_bps, now), 'recover_hold'
+            if now - self.candidate_since < self.policy.media.recover_hold_s:
+                return current, monitor.media_link(
+                    self.policy.media.image_min_bps, now), 'recover_hold'
+            self._set('video', now, 'recover')
+            self._reset_candidate()
+            return 'video', video_link, 'recover'
+        self._reset_candidate()
         return current, link, 'hold'
 
     def _set(self, tier, now, cause):

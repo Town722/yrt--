@@ -17,11 +17,12 @@ from .store import Journal, read_jsonl
 
 
 class GroundReceiver:
-    def __init__(self, root, policy=DEFAULTS, fsync=True, on_alarm=None):
+    def __init__(self, root, policy=DEFAULTS, fsync=True, on_alarm=None, store_media=True):
         self.root = root
         self.policy = policy
         self.fsync = fsync
         self.on_alarm = on_alarm
+        self.store_media = store_media
         os.makedirs(root, exist_ok=True)
         self.journal = Journal(os.path.join(root, 'ground-events.jsonl'), fsync=fsync)
         self.media_dir = os.path.join(root, 'media')
@@ -95,7 +96,8 @@ class GroundReceiver:
             self.records.append(dict(kind='duplicate', link=link, version=event.version,
                                      backfill=message['backfill'], at=now,
                                      event=event.key))
-            return self._ack(event, backfill=message['backfill'], acked_kind=acked_kind)
+            return self._ack(event, backfill=message['backfill'], acked_kind=acked_kind,
+                         seq=message['seq'])
 
         current = self.book.get(event.key)
         accepted, reason = self.book.accept(event)
@@ -123,7 +125,8 @@ class GroundReceiver:
             self.records[-1]['display'] = True
         elif current is not None and reason in ('stale_version', 'version_conflict'):
             self.records[-1]['display'] = False
-        return self._ack(event, backfill=message['backfill'], acked_kind=acked_kind)
+        return self._ack(event, backfill=message['backfill'], acked_kind=acked_kind,
+                         seq=message['seq'])
 
     def _detail(self, link, message, now):
         event = AlertEvent(device_id=message['device_id'], event_id=message['event_id'],
@@ -145,20 +148,21 @@ class GroundReceiver:
         if message['chunk_index'] in done:
             self.stats['duplicate'] += 1
             return self._media_ack(message, link)
-        name = (f'{message["event_id"]:016x}-v{message["version"]}'
-                f'-m{message["media_seq"]}-{message["chunk_index"]:03d}.bin')
-        path = os.path.join(self.media_dir, name)
-        temporary = path + '.tmp'
-        try:
-            with open(temporary, 'wb') as stream:
-                stream.write(message['data'])
-                stream.flush()
-                if self.fsync:
-                    os.fsync(stream.fileno())
-            os.replace(temporary, path)
-        except OSError as error:
-            self._alarm('media_storage_failure', error)
-            return None
+        if self.store_media:
+            name = (f'{message["event_id"]:016x}-v{message["version"]}'
+                    f'-m{message["media_seq"]}-{message["chunk_index"]:03d}.bin')
+            path = os.path.join(self.media_dir, name)
+            temporary = path + '.tmp'
+            try:
+                with open(temporary, 'wb') as stream:
+                    stream.write(message['data'])
+                    stream.flush()
+                    if self.fsync:
+                        os.fsync(stream.fileno())
+                os.replace(temporary, path)
+            except OSError as error:
+                self._alarm('media_storage_failure', error)
+                return None
         done.add(message['chunk_index'])
         self.stats['media_chunks'] += 1
         self.stats['media_bytes'] += len(message['data'])
@@ -169,15 +173,16 @@ class GroundReceiver:
                                  backfill=message['backfill']))
         return self._media_ack(message, link)
 
-    def _ack(self, event, *, backfill, acked_kind):
-        return wire.encode_ack(event, persisted=True, backfill=backfill,
+    def _ack(self, event, *, backfill, acked_kind, seq):
+        return wire.encode_ack(event, seq, persisted=True, backfill=backfill,
                                acked_kind=acked_kind)
 
     def _media_ack(self, message, link):
         event = AlertEvent(device_id=message['device_id'], event_id=message['event_id'],
                            version=message['version'], state='review', sampled_at_ns=1, location_valid=False)
         return wire.encode_media_ack(event, message['media_seq'], message['chunk_index'],
-                                     persisted=True, backfill=message['backfill'])
+                                     message['seq'], persisted=True,
+                                     backfill=message['backfill'])
 
     # ------------------------------------------------------------------ 展示
     def display(self):

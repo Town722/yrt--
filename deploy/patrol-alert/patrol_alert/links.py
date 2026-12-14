@@ -67,10 +67,14 @@ class LinkMonitor:
         }
         self.seq = dict.fromkeys(self.links, 0)
         self.last_feedback = -math.inf
+        # 每条链路自己的最近有效反馈；恢复判据不能用全局 last_feedback，
+        # 否则 WiFi 的 ACK 会把 4G/LoRa 也误判成“已恢复”。
+        self.last_ack = dict.fromkeys(self.links, -math.inf)
         self.first_send = None
         self.seen_feedback = False
         self.awaiting = 0
         self.observations = dict.fromkeys(self.links, 0)
+        self.last_probe = -math.inf
         self.media = {name: MediaStat() for name in self.links}
         self.trace = []
 
@@ -81,6 +85,7 @@ class LinkMonitor:
         self.paths[link].observe(self.seq[link], outcome, delay, now)
         if outcome in (OK, LATE):
             self.last_feedback = max(self.last_feedback, now)
+            self.last_ack[link] = max(self.last_ack[link], now)
             self.seen_feedback = True
         self.trace.append(dict(link=link, outcome=outcome, delay=delay, at=now))
 
@@ -93,6 +98,10 @@ class LinkMonitor:
         else:
             outcome = LOST
         self._observe(link, outcome, rtt_s, now)
+
+    def observe_late_ack(self, link, now):
+        """迟到确认只证明链路和地面站还活着，不提供可用的 RTT 样本。"""
+        self._observe(link, LATE, None, now)
 
     def observe_timeout(self, link, now):
         self._observe(link, UNKNOWN if self.stale(now) else LOST, None, now)
@@ -163,9 +172,16 @@ class LinkMonitor:
         if self.stale(now):
             return list(self.links)
         usable = self.usable(now)
-        if not usable and all(count == 0 for count in self.observations.values()):
+        if usable:
+            return usable
+        if all(count == 0 for count in self.observations.values()):
             return list(self.links)      # 冷启动还没有任何观测，先按保守档发
-        return usable
+        # 全部判死时不能永远停发：周期性向当前排名最好的链路打一发探针，
+        # 让路径状态机能靠真实 ACK 重新升到 up，而不是等一个永远不会来的恢复事件。
+        if now - self.last_probe >= self.policy.link.period_s:
+            self.last_probe = now
+            return [self.ranked(now)[0]]
+        return []
 
     def media_link(self, need_bps, now):
         """视频/图片只选一条宽带链路；LoRa 永不入选。"""

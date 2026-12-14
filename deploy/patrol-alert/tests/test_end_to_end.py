@@ -109,13 +109,16 @@ class EndToEndTests(unittest.TestCase):
     # ------------------------------------------------------------ ACK 语义
     def test_ack_loss_retries_until_confirmed(self):
         h = self.harness()
-        h.net.configure('wifi', ack_loss=0.5)
-        h.net.configure('4g', ack_loss=0.5)
+        for link in ('wifi', '4g', 'lora'):
+            h.net.configure(link, ack_loss=1.0)
         h.emit('suspected')
+        h.run(3.0)
+        timeouts = [a for a in h.actions if a.get('result') == 'timeout']
+        self.assertTrue(timeouts, '首轮 ACK 全丢必须超时重试')
+        for link in ('wifi', '4g', 'lora'):
+            h.net.configure(link, ack_loss=0.0)
         h.run(6)
         self.assertTrue(h.confirmations()[0]['confirmed'])
-        timeouts = [a for a in h.actions if a.get('result') == 'timeout']
-        self.assertTrue(timeouts)
 
     def test_old_ack_cannot_confirm_new_version(self):
         h = self.harness()
@@ -125,12 +128,16 @@ class EndToEndTests(unittest.TestCase):
         h.run(0.5)
         second, _ = h.emit('escalate')
         h.run(0.5)
-        result = h.sender.on_packet('wifi', wire.encode_ack(first))
-        self.assertIn(result['result'], ('acked', 'unmatched_ack'))
+        rec1 = next(r for r in h.sender.recent.values()
+                    if r['version'] == first.version and r['link'] == 'wifi')
+        result = h.sender.on_packet('wifi', wire.encode_ack(first, rec1['seq']))
+        self.assertEqual(result['result'], 'acked')
         rows = {row['version']: row for row in h.confirmations()}
         self.assertFalse(rows[2]['confirmed'], '旧版本的 ACK 不能确认新版本')
         # 新版本自己的 ACK 才能确认它
-        h.sender.on_packet('wifi', wire.encode_ack(second))
+        rec2 = next(r for r in h.sender.recent.values()
+                    if r['version'] == second.version and r['link'] == 'wifi')
+        h.sender.on_packet('wifi', wire.encode_ack(second, rec2['seq']))
         rows = {row['version']: row for row in h.confirmations()}
         self.assertTrue(rows[2]['confirmed'])
 
@@ -139,12 +146,14 @@ class EndToEndTests(unittest.TestCase):
         h.emit('suspected')
         h.run(2)
         event = h.display()[0]
+        record = next(r for r in h.sender.recent.values()
+                      if r['version'] == 1 and r['link'] == 'wifi')
         ack = wire.encode_ack(AlertEvent(device_id=event['device_id'],
                                          event_id=event['event_id'], version=1,
                                          state='suspected', sampled_at_ns=1,
-                                         location_valid=False))
-        self.assertEqual(h.sender.on_packet('wifi', ack)['result'], 'unmatched_ack')
-        self.assertEqual(h.sender.on_packet('wifi', ack)['result'], 'unmatched_ack')
+                                         location_valid=False), record['seq'])
+        self.assertEqual(h.sender.on_packet('wifi', ack)['result'], 'duplicate_ack')
+        self.assertEqual(h.sender.on_packet('wifi', ack)['result'], 'duplicate_ack')
 
     # ------------------------------------------------------------ 并发与重启
     def test_concurrent_events(self):

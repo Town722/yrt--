@@ -56,7 +56,7 @@ class LoraPolicy:
     reserve_ratio: float = 0.5       # 为遥控预留的份额；遥控停等超时 0.35 s/次，属模拟假设
     max_frame_bytes: int = 96        # 单帧上限，留出余量；摘要帧 60 B
     allow_media: bool = False        # 明确禁止在 LoRa 上发媒体
-    ack_bytes: int = 35              # ACK 帧长，计入占用
+    ack_bytes: int = 39              # ACK 帧长（含 seq 回显），计入占用
 
 
 @dataclass(frozen=True)

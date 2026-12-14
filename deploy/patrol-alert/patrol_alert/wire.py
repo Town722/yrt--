@@ -5,8 +5,9 @@
 - DETAIL 40+len：桥/4G 上的补充说明（传感器原文、媒体引用），LoRa 不发。
 - MEDIA 46+len：媒体分块，只在宽带链路，LoRa 由策略层硬性禁止。
 
-ACK 是 35 B，携带 device/event/version 和被确认的载荷类型。版本号必须原样回显，
-所以旧 ACK 不可能确认新版本。
+ACK 是 39 B，携带 device/event/version、被确认的载荷类型，以及被确认帧的发送序号
+（seq）。版本号原样回显，seq 让发送端能把确认精确关联到某一次发送；旧 ACK 既
+不能确认新版本，也不能用旧 RTT 去更新新一次重试的估计。
 """
 from __future__ import annotations
 
@@ -38,9 +39,9 @@ MAX_MEDIA_CHUNK = 1200
 
 _SUMMARY = struct.Struct('!2sBBI16sQHBQiiHbBB')       # 56 + CRC
 _DETAIL_HEAD = struct.Struct('!2sBBI16sQHH')          # 36 + payload + CRC
-_ACK = struct.Struct('!2sBB16sQHB')                    # 31 + CRC
+_ACK = struct.Struct('!2sBB16sQHBI')                   # 35 + CRC
 _MEDIA_HEAD = struct.Struct('!2sBBI16sQHHHHH')         # 42 + payload + CRC
-_MEDIA_ACK = struct.Struct('!2sBB16sQHHH')              # 34 + CRC
+_MEDIA_ACK = struct.Struct('!2sBB16sQHHHI')             # 38 + CRC
 
 SIZE_SUMMARY = _SUMMARY.size + 4
 SIZE_ACK = _ACK.size + 4
@@ -98,10 +99,10 @@ def encode_detail(event, seq, payload, *, backfill=False):
     return _seal(head + raw)
 
 
-def encode_ack(event, *, persisted=True, backfill=False, acked_kind=KIND_SUMMARY):
+def encode_ack(event, seq, *, persisted=True, backfill=False, acked_kind=KIND_SUMMARY):
     flags = (FLAG_PERSISTED if persisted else 0) | (FLAG_BACKFILL if backfill else 0)
     body = _ACK.pack(MAGIC, KIND_ACK, flags, _device_bytes(event.device_id),
-                     event.event_id, event.version, acked_kind)
+                     event.event_id, event.version, acked_kind, seq & 0xFFFFFFFF)
     return _seal(body)
 
 
@@ -119,10 +120,11 @@ def encode_media(event, seq, media_seq, chunk_index, total, data, *, last=False,
     return _seal(head + data)
 
 
-def encode_media_ack(event, media_seq, chunk_index, *, persisted=True, backfill=False):
+def encode_media_ack(event, media_seq, chunk_index, seq, *, persisted=True, backfill=False):
     flags = (FLAG_PERSISTED if persisted else 0) | (FLAG_BACKFILL if backfill else 0)
     body = _MEDIA_ACK.pack(MAGIC, KIND_MEDIA_ACK, flags, _device_bytes(event.device_id),
-                           event.event_id, event.version, media_seq, chunk_index)
+                           event.event_id, event.version, media_seq, chunk_index,
+                           seq & 0xFFFFFFFF)
     return _seal(body)
 
 
@@ -207,8 +209,8 @@ def decode(data):
         fields = _unpack(_ACK, data)
         if not fields:
             return None
-        _, _, flags, device, event_id, version, acked_kind = fields
-        return dict(kind='ack', flags=flags, device_id=_device_text(device),
+        _, _, flags, device, event_id, version, acked_kind, seq = fields
+        return dict(kind='ack', flags=flags, seq=seq, device_id=_device_text(device),
                     event_id=event_id, version=version, acked_kind=acked_kind,
                     persisted=bool(flags & FLAG_PERSISTED),
                     backfill=bool(flags & FLAG_BACKFILL))
@@ -216,8 +218,8 @@ def decode(data):
         fields = _unpack(_MEDIA_ACK, data)
         if not fields:
             return None
-        _, _, flags, device, event_id, version, media_seq, chunk_index = fields
-        return dict(kind='media_ack', flags=flags, device_id=_device_text(device),
+        _, _, flags, device, event_id, version, media_seq, chunk_index, seq = fields
+        return dict(kind='media_ack', flags=flags, seq=seq, device_id=_device_text(device),
                     event_id=event_id, version=version, media_seq=media_seq,
                     chunk_index=chunk_index, persisted=bool(flags & FLAG_PERSISTED),
                     backfill=bool(flags & FLAG_BACKFILL))

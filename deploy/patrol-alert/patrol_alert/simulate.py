@@ -29,7 +29,6 @@ class SimNetwork:
     profiles: dict = field(default_factory=dict)
 
     def __post_init__(self):
-        self.rng = random.Random(self.seed)
         self.queue = []
         self.counter = 0
         self.busy_up = {}
@@ -59,6 +58,9 @@ class SimNetwork:
     # ------------------------------------------------------------------ 发送
     def send(self, link, data):
         profile = self.profiles[link]
+        if not profile.up:
+            self.dropped += 1
+            return False
         if profile.local_error:
             self.local_errors += 1
             return False
@@ -68,6 +70,9 @@ class SimNetwork:
 
     def send_back(self, link, data):
         profile = self.profiles[link]
+        if not profile.up or not profile.ack_up:
+            self.dropped += 1
+            return False
         if profile.local_error:
             self.local_errors += 1
             return False
@@ -87,14 +92,17 @@ class SimNetwork:
                 self.dropped += 1
                 return
             loss, busy = profile.ack_loss, self.busy_down
-        if self.rng.random() < loss:
+        # 丢包/抖动由 seed + 链路 + 方向 + 时间决定，不依赖某个策略发了多少包。
+        # 这样同一时刻的外部故障轨迹对所有策略一致，策略差异只来自决策。
+        fault = random.Random(f'{self.seed}|{link}|{direction}|{now:.6f}')
+        if fault.random() < loss:
             self.dropped += 1
             return
         start = max(now, busy.get(link, now))
         serial = len(data) * 8 / max(1.0, profile.bandwidth_bps)
         finish = start + profile.delay_s + serial
         if profile.jitter_s:
-            finish += self.rng.uniform(0, profile.jitter_s)
+            finish += fault.uniform(0, profile.jitter_s)
         busy[link] = finish
         self.counter += 1
         heapq.heappush(self.queue, (finish, self.counter, direction, link, data))

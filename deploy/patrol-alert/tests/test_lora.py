@@ -8,8 +8,8 @@ class BudgetTests(unittest.TestCase):
         self.budget = LoraBudget()
 
     def test_airtime_matches_uart_plus_overhead(self):
-        # 60 B 摘要 + 35 B ACK = 95 B → 95*10/9600 = 98.96 ms，加 120 ms 固定开销
-        self.assertAlmostEqual(self.budget.airtime_s(60), 0.218958, places=5)
+        # 60 B 摘要 + 39 B ACK = 99 B → 99*10/9600 = 103.125 ms，加 120 ms 固定开销
+        self.assertAlmostEqual(self.budget.airtime_s(60), 0.223125, places=5)
 
     def test_rate_limit(self):
         ok, _ = self.budget.can_send(0.0, 60)

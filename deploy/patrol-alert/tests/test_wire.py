@@ -56,19 +56,21 @@ class SummaryTests(unittest.TestCase):
 
 
 class AckTests(unittest.TestCase):
-    def test_ack_carries_exact_version(self):
+    def test_ack_carries_exact_version_and_seq(self):
         event = sample(version=4)
-        decoded = wire.decode(wire.encode_ack(event))
+        decoded = wire.decode(wire.encode_ack(event, 77))
         self.assertEqual(decoded['version'], 4)
+        self.assertEqual(decoded['seq'], 77)
         self.assertTrue(decoded['persisted'])
-        self.assertEqual(len(wire.encode_ack(event)), wire.SIZE_ACK)
+        self.assertEqual(len(wire.encode_ack(event, 77)), wire.SIZE_ACK)
 
     def test_media_ack(self):
         event = sample()
-        decoded = wire.decode(wire.encode_media_ack(event, 2, 5))
+        decoded = wire.decode(wire.encode_media_ack(event, 2, 5, 88))
         self.assertEqual(decoded['media_seq'], 2)
         self.assertEqual(decoded['chunk_index'], 5)
-        self.assertEqual(len(wire.encode_media_ack(event, 2, 5)), wire.SIZE_MEDIA_ACK)
+        self.assertEqual(decoded['seq'], 88)
+        self.assertEqual(len(wire.encode_media_ack(event, 2, 5, 88)), wire.SIZE_MEDIA_ACK)
 
 
 class MediaTests(unittest.TestCase):
