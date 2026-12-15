@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>山林巡检 · 地图导航与仿真</title>
+  <link rel="icon" href="icons.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+<header>
+  <span class="brand" data-icon="mountain-snow"></span>
+  <h1>山林巡检</h1><span class="divider"></span><strong class="sub">地图导航与仿真</strong>
+  <span class="version">V1.0</span>
+  <span class="spacer"></span>
+  <span class="offline"><i></i>离线模式</span>
+  <input type="file" id="csvFile" accept=".csv" hidden>
+  <button id="replay" data-icon="activity" title="定位 CSV 回放"><span>定位回放</span></button>
+  <input type="file" id="file" accept=".json" hidden>
+  <button id="import" data-icon="upload" title="导入路网 JSON">导入路网</button>
+  <div class="dropdown">
+    <button class="primary" id="export" data-icon="download">导出<span data-icon="chevron-down"></span></button>
+    <div class="pop" id="exports" hidden>
+      <button id="task" data-icon="file-json">任务 JSON</button>
+      <button id="directions" data-icon="list-checks">路口指令 CSV</button>
+      <button id="log" data-icon="table-2">运行记录 CSV</button>
+      <button id="network" data-icon="map">路网 JSON</button>
+      <button id="report" data-icon="activity">仿真报告 JSON</button>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="workspace">
+    <div id="map">
+      <canvas id="terrain"></canvas>
+      <canvas id="roads" aria-label="巡检路网"></canvas>
+      <div class="maptop">
+        <label class="scene float" data-icon="trees">
+          <select id="scene" aria-label="演示路网">
+            <option value="forest">青岭山路</option>
+            <option value="example">闭环与支路</option>
+            <option value="external" hidden>导入路网</option>
+          </select>
+        </label>
+        <div class="tools float">
+          <button id="pan" class="active" data-icon="mouse-pointer-2" title="平移与查看"></button>
+          <button id="draw" data-icon="pentagon" title="圈选巡检区域">圈选区域</button>
+          <button id="pick" data-icon="map-pin" title="选择起点">设起点</button>
+          <button id="clear" data-icon="trash-2" title="清空圈选" disabled></button>
+        </div>
+      </div>
+      <div id="editing" class="float" hidden>
+        <span id="rule">整段入圈，触边排除</span>
+        <button id="undo" title="撤销顶点" data-icon="undo-2"></button>
+        <button id="finish" class="primary" data-icon="check">完成</button>
+        <button id="cancel" title="取消" data-icon="x"></button>
+      </div>
+      <div class="north">N<span></span></div>
+      <div class="zoom float">
+        <button id="in" data-icon="plus" title="放大"></button>
+        <button id="out" data-icon="minus" title="缩小"></button>
+        <button id="fit" data-icon="scan" title="适应路网"></button>
+        <button id="follow" data-icon="locate-fixed" title="定位车辆"></button>
+      </div>
+      <div class="legend float">
+        <span><b></b>未巡</span><span><b></b>已巡</span><span><b></b>重复</span><span><b></b>封闭</span>
+        <span id="boundary" hidden><b></b>触边排除</span>
+      </div>
+      <div class="credit"><span id="scale"></span><span id="source">合成演示，非校园实测</span></div>
+      <div id="message" role="status" hidden></div>
+    </div>
+    <footer>
+      <div class="playback">
+        <button id="play" class="primary" title="播放" data-icon="play"></button>
+        <button id="step" title="步进 1 秒" data-icon="step-forward"></button>
+        <button id="reset" title="重置仿真" data-icon="rotate-ccw"></button>
+        <span id="elapsed">00:00</span>
+        <input type="range" min="0" value="0" step="any" id="timeline" aria-label="仿真时间">
+        <span id="duration">00:00</span>
+        <select id="rate" aria-label="播放倍速">
+          <option value="1">1×</option><option value="5">5×</option><option value="20">20×</option>
+          <option value="60">60×</option><option value="120">120×</option><option value="300">300×</option>
+        </select>
+      </div>
+      <div class="telemetry">
+        <span id="status"><i></i>就绪</span><span>车速 <b>0.5 m/s</b></span>
+        <span>当前路段 <b id="current"></b></span><span>下一路口 <b id="next"></b></span>
+        <span>已行驶 <b id="distance"></b></span>
+      </div>
+    </footer>
+  </div>
+  <aside>
+    <nav>
+      <button class="selected" data-tab="overview">任务概览</button>
+      <button data-tab="turns">路口指令</button>
+      <button data-tab="manage">道路管理</button>
+    </nav>
+    <div class="scroll">
+      <div id="overview">
+        <section>
+          <h2 data-icon="route">巡检规划 <span class="spacer"></span><small id="algorithm"></small></h2>
+          <div class="summary">
+            <div id="ring"><div><strong id="percent"></strong><span>规划覆盖率</span></div></div>
+            <div class="stats">
+              <label>目标道路<b id="target"></b></label>
+              <label>规划里程<b id="planned"></b></label>
+              <label>重复里程<b id="repeat"></b></label>
+              <label>预计耗时<b id="eta"></b></label>
+            </div>
+          </div>
+          <div class="line"><label>巡检起点<select id="start" aria-label="巡检起点"></select></label>
+            <button id="plan" class="primary" data-icon="waypoints">重新规划</button></div>
+          <div id="counts"></div>
+          <div id="warning"></div>
+        </section>
+        <section>
+          <h2 data-icon="layers">轨迹图层</h2>
+          <label class="layer"><b></b>真值轨迹<input id="truth" type="checkbox" checked></label>
+          <label class="layer"><b></b>模拟 GNSS<input id="gnss" type="checkbox" checked></label>
+          <label class="layer"><b></b>模拟里程推算<input id="dr" type="checkbox" checked></label>
+        </section>
+        <section>
+          <h2 data-icon="satellite-dish">定位异常注入 <span class="spacer"></span><small id="signal"></small></h2>
+          <div class="faults">
+            <button id="loss">失锁 30 秒</button>
+            <button id="east" title="持续 12 秒">东偏 50 m · 12 秒</button>
+          </div>
+          <div class="seed">随机种子 <b>20261215</b><span class="spacer"></span><span id="eventCount"></span></div>
+        </section>
+      </div>
+      <div id="turns" hidden>
+        <section>
+          <h2 data-icon="triangle-alert">路口异常模拟</h2>
+          <div class="line">
+            <select id="issue" aria-label="模拟异常">
+              <option>路口漏检</option><option>重复检测</option><option>误转</option>
+              <option>定位无效</option><option>候选路段冲突</option><option>路线中断</option>
+            </select>
+            <button id="simulate">模拟异常</button>
+          </div>
+        </section>
+        <section><h2 data-icon="navigation">行程指令</h2><div id="turnList"></div></section>
+      </div>
+      <div id="manage" hidden>
+        <section><h2 data-icon="waypoints">道路通行状态</h2>
+          <p>仅巡检圈内整段已确认道路，触边排除。封路保留原目标。</p>
+          <div id="roadList"></div>
+        </section>
+      </div>
+    </div>
+    <div class="notice">计划轨迹回放 · 未接实车 · LOCAL ENU (m)</div>
+  </aside>
+</main>
+<dialog id="confirm">
+  <h2 data-icon="triangle-alert">模拟异常 · 待确认</h2>
+  <p id="problem"></p>
+  <button class="primary" id="ack">确认并保持暂停</button>
+</dialog>
+<dialog id="viewer">
+  <h2 data-icon="activity">定位回放<span class="spacer"></span><button id="close" data-icon="x" title="关闭"></button></h2>
+  <div id="metadata"></div>
+  <canvas id="track" width="900" height="480"></canvas>
+  <div class="playback">
+    <button id="csvPlay" class="primary" data-icon="play" title="播放或暂停"></button>
+    <input id="csvTime" type="range" min="0" value="0" aria-label="定位样本">
+    <output id="csvStatus"></output>
+  </div>
+</dialog>
+</body>
+</html>

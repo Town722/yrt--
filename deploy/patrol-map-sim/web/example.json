@@ -1,0 +1,5 @@
+{
+  "schema_version":"1.0","source":"synthetic","map_id":"loop-160","crs":"LOCAL_ENU_M","start":"A",
+  "nodes":[{"id":"A","e":0,"n":0},{"id":"B","e":40,"n":0},{"id":"C","e":40,"n":30},{"id":"D","e":0,"n":30},{"id":"E","e":60,"n":0}],
+  "edges":[{"id":"AB","u":"A","v":"B"},{"id":"BC","u":"B","v":"C"},{"id":"CD","u":"C","v":"D"},{"id":"DA","u":"D","v":"A"},{"id":"BE","u":"B","v":"E","turnaround_required":true}]
+}
