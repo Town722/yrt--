@@ -59,6 +59,9 @@ def call(action, data):
         if not (119 < x < 122 and 35 < y < 38):
             raise ValueError('仅支持青岛附近坐标')
         return f'{x:.6f},{y:.6f}'
+    if action == 'station':
+        from campus_roads import convert
+        return dict(position=convert([tuple(map(float,point('a').split(',')))])[0])
     if action == 'search':
         path = 'v3/place/text'
         q = dict(keywords=str(data['q'])[:60], city='370200', citylimit='true', offset=8)
@@ -73,6 +76,9 @@ def call(action, data):
     raw = query(path,q)
     code = raw.get("infocode")
     result = dict(code=code)
+    if action == 'station':
+        from campus_roads import convert
+        return dict(position=convert([tuple(map(float,point('a').split(',')))])[0])
     if action == 'search':
         result['places'] = [[p['name'], list(map(float,p['location'].split(',')))] for p in raw['pois'] if p.get('location')]
     elif action == 'check':

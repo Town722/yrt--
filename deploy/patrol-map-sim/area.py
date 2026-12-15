@@ -1,6 +1,6 @@
 """Area patrol preview. All coordinates here are GCJ-02, longitude first."""
 from collections import defaultdict
-from itertools import pairwise, permutations
+from itertools import pairwise
 from math import hypot
 from shapely import LineString, Point, Polygon, get_parts
 from shapely.ops import unary_union
@@ -39,7 +39,7 @@ def forks(lines):
     return [p for p,ns in adj.items() if len(ns) >= 3]
 
 
-def owned(poly, data, start):
+def owned(poly, data, start, station=None):
     require(data['crs']=='GCJ-02' and data['source']=='owned', '仅支持自有 GCJ-02 路网')
     lines = data['lines']
     require(0 < len(lines) <= 500 and sum(map(len,lines)) <= 5000, '请使用 500 条、5000 点以内的路网')
@@ -48,13 +48,19 @@ def owned(poly, data, start):
         require(len(line)>=2, '道路至少需要两个点')
         cuts.extend(g for g in get_parts(LineString([point(p) for p in line]).intersection(poly))
                     if g.geom_type=='LineString' and g.length>0)
-    require(cuts,'区域内没有自有道路')
+    require(cuts,'框内没有已收录道路，请补录或导入路网')
     # Only enable geometric noding for explicitly confirmed at-grade inputs.
     if data.get('at_grade') is True:
         cuts = get_parts(unary_union(cuts))
     edges, ids, seen = {}, {}, set()
     for cut in cuts:
-        for a,b in pairwise(cut.coords):
+        vertices=list(cut.coords)
+        if station and cut.distance(Point(station))<1e-10 and station not in vertices:
+            for i,(a,b) in enumerate(pairwise(vertices)):
+                if LineString([a,b]).distance(Point(station))<1e-10:
+                    vertices.insert(i+1,station)
+                    break
+        for a,b in pairwise(vertices):
             key=tuple(sorted((a,b)))
             if key in seen or meters(a,b)<0.01:
                 continue
@@ -64,94 +70,117 @@ def owned(poly, data, start):
             edges[len(edges)] = dict(u=u,v=v,length=meters(a,b),line=[a,b])
             require(len(edges)<=3000,'区域内路段过多，请缩小范围')
     require(edges,'范围内无有效路段')
-    root=min(ids,key=lambda p:meters(p,start))
-    walk,method=traverse(ids[root],edges)
-    # End patrol immediately after the last first-time traversal.
-    used=set()
-    cut=0
-    for i,(key,_,_) in enumerate(walk):
-        if key not in used:
-            used.add(key)
-            cut=i+1
-    walk=walk[:cut]
     graph=nx.Graph()
-    for key,e in edges.items():
-        graph.add_edge(e['u'],e['v'],weight=e['length'],key_id=key)
-    path=nx.dijkstra_path(graph,walk[-1][2],ids[root],weight='weight')
-    back=[(graph[a][b]['key_id'],a,b) for a,b in pairwise(path)]
-    walk.extend(back)
-    route=[edges[k]['line'][::1 if edges[k]['u']==u else -1] for k,u,_ in walk]
-    missing=[e['line'] for k,e in edges.items() if k not in used]
-    return dict(mode='owned',method=method,route=route,missing=missing,
-                return_index=cut,return_m=sum(edges[k]['length'] for k,a,b in back),
-                junctions=forks([e['line'] for e in edges.values()]),
-                total=sum(e['length'] for e in edges.values()),
-                covered=sum(edges[k]['length'] for k in used),
-                distance=sum(edges[k]['length'] for k,_,_ in walk),
-                stops=[['起点 / 返航',root]],closed=True)
+    for e in edges.values():
+        graph.add_edge(e['u'],e['v'],weight=e['length'])
+    coords=list(ids)
+    groups=sorted(nx.connected_components(graph),key=lambda g:min(meters(coords[i],start) for i in g))
+    trips=[]
+    for group in groups:
+        root=min(group,key=lambda i:meters(coords[i],start))
+        subset={k:e for k,e in edges.items() if e['u'] in group}
+        walk,method=traverse(root,subset)
+        used=set()
+        for i,(key,_,_) in enumerate(walk):
+            if key not in used:
+                used.add(key)
+                cut=i+1
+        require(len(used)==len(subset),'部分路段未纳入规划')
+        route=[[coords[u],coords[v]] for k,u,v in walk[:cut]]
+        trips.append(dict(route=route,covered=sum(edges[k]['length'] for k in used),
+                          count=len(used),method=method))
+    main=trips[0]
+    route=main['route'].copy()
+    cut=len(route)
+    end=route[-1][-1]
+    reason='未取得地面站位置，暂不规划返航'
+    back=[]
+    if station:
+        reason=''
+        if station in ids and ids[station] in groups[0]:
+            path=nx.dijkstra_path(graph,ids[end],ids[station],weight='weight')
+            back=[[coords[a],coords[b]] for a,b in pairwise(path)]
+        else:
+            try:
+                line=api.call('walk',dict(a=end,b=station))['line']
+                if len(line)<2:
+                    reason='地面站没有可用返航路径'
+                else:
+                    gap=meters(end,line[0])
+                    offset=meters(station,line[-1])
+                    if gap>2 or offset>2:
+                        reason=f'返航未接通，起点差 {gap:.1f} 米，距地面站 {offset:.1f} 米'
+                    else:
+                        line[0],line[-1]=end,station
+                    back=[line]
+            except (OSError,ValueError,KeyError,IndexError,TypeError):
+                reason='地面站返航查询失败，请检查网络和定位'
+    route.extend(back)
+    missing=[e['line'] for e in edges.values() if e['u'] not in groups[0]]
+    length=lambda paths:sum(meters(a,b) for line in paths for a,b in pairwise(line))
+    return dict(mode='owned',method=main['method'],route=route,missing=missing,
+                return_index=cut,return_m=length(back),station=station,reason=reason,
+                junctions=forks([e['line'] for e in edges.values()]),count=len(edges),
+                total=sum(e['length'] for e in edges.values()),covered=main['covered'],
+                distance=length(route),trips=trips,closed=not reason,complete=not missing)
 
 
-def destinations(poly):
-    x,y,X,Y=poly.bounds
-    raw=api.query('v5/place/polygon',dict(polygon=f'{x},{Y}|{X},{y}',
-        types='140000|090000|080000|120000|050000|060000|150000|190000',page_size=25))
-    stops=[]
-    for item in raw['pois']:
-        if not item.get('location') or item.get('typecode')=='190302':
-            continue
-        p=point(list(map(float,item['location'].split(','))))
-        if poly.covers(Point(p)) and all(meters(p,q)>35 for _,q in stops):
-            stops.append((item['name'],p))
-    return stops
+def join_roads(lines, additions):
+    """Snap explicitly drawn endpoints to a nearby edge, never arbitrary crossings."""
+    result=[[point(p) for p in line] for line in lines]
+    require(len(additions)<=100 and sum(map(len,additions))<=1500,'补录道路过多')
+    require(sum(map(len,result))<=5000,'路网过大')
+    for raw in additions:
+        line=list(map(point,raw))
+        require(len(line)>1,'补录道路至少两个点')
+        for end in (0,-1):
+            x,y=line[end]
+            best=None
+            limit=3.0
+            for path in result:
+                for i,(a,b) in enumerate(pairwise(path)):
+                    dx,dy=(b[0]-a[0])*90400,(b[1]-a[1])*111000
+                    if dx==dy==0:
+                        continue
+                    t=max(0,min(1,((x-a[0])*90400*dx+(y-a[1])*111000*dy)/(dx*dx+dy*dy)))
+                    q=(a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1]))
+                    if meters(q,a)<.1:
+                        q=a
+                    elif meters(q,b)<.1:
+                        q=b
+                    gap=meters(q,(x,y))
+                    if gap<limit:
+                        limit=gap
+                        best=path,i,q
+            if best:
+                path,i,q=best
+                line[end]=q
+                if q not in path[i:i+2]:
+                    path.insert(i+1,q)
+        result.append(line)
+    return result
+
+
 
 
 def patrol(data):
     poly=zone(data['polygon'])
-    start=point(data.get('start') or data['polygon'][0])
-    if data.get('network'):
-        return owned(poly,data['network'],start)
-    manual=data.get('stops',[])
-    require(len(manual)<=6,'最多六个自选巡查点')
-    pool=[(f'巡查点 {i+1}',point(p)) for i,p in enumerate(manual)] if manual else destinations(poly)
-    require(all(poly.covers(Point(p)) for _,p in pool),'自选点必须在范围内')
-    require(len(pool)>=2,'范围内不足两个可用地点，请扩大范围、补选巡查点或导入自有路网')
-    first=min(pool,key=lambda s:meters(s[1],start))
-    chosen=[first]
-    while len(chosen)<min(len(pool),6):
-        chosen.append(max((s for s in pool if s not in chosen),
-                          key=lambda s:min(meters(s[1],t[1]) for t in chosen)))
-    def cost(order):
-        return sum(meters(a[1],b[1]) for a,b in pairwise((first,*order,first)))
-    stops=[first,*min(permutations(chosen[1:]),key=cost)]
-    route=[]
-    for a,b in pairwise(stops):
-        line=api.call('walk',dict(a=a[1],b=b[1]))['line']
-        require(len(line)>=2,'部分巡查点没有步行路径，请调整范围或自选点')
-        route.append(line)
-    # Use the actual snapped endpoints, not the POI centres, for the return.
-    if route[-1][-1]!=route[0][0]:
-        back=api.call('walk',dict(a=route[-1][-1],b=route[0][0]))['line']
-        require(len(back)>=2,'无可用的点到点返航路线')
-    else:
-        back=[route[-1][-1],route[0][0]]
-    route.append(back)
-    gaps=[meters(a[-1],b[0]) for a,b in pairwise(route+[route[0]])]
-    # Collapse small numerical differences at route transitions only inside the fence.
-    for a,b,g in zip(route,route[1:]+route[:1],gaps):
-        if g<=2 and poly.covers(LineString([a[-2],b[0]])):
-            a[-1]=b[0]
-    vertices=[]
-    def cluster(p):
-        for q in vertices:
-            if meters(p,q)<2:
-                return q
-        vertices.append(p)
-        return p
-    branches=forks([[cluster(p) for p in line] for line in route])
-    outside=[line for line in route if not poly.covers(LineString(line))]
-    return dict(mode='poi',route=route,stops=stops,available=len(pool),
-                return_index=len(route)-1,return_m=sum(meters(a,b) for a,b in pairwise(route[-1])),
-                distance=sum(meters(a,b) for line in route for a,b in pairwise(line)),
-                junctions=[p for p in branches if poly.covers(Point(p))],
-                outside=outside,gap=max(gaps),closed=not outside and all(a[-1]==b[0] for a,b in pairwise(route+[route[0]])),
-                offsets=[round(meters(s[1],line[0])) for s,line in zip(stops,route)])
+    station=point(data['station']) if data.get('station') is not None else None
+    start=point(data.get('start') or station or data['polygon'][0])
+    network=data.get('network')
+    additions=data.get('additions',[])
+    degraded=False
+    if network is None:
+        from campus_roads import campus
+        try:
+            lines=campus(poly)
+        except (OSError,ValueError):
+            if not additions:
+                raise
+            degraded=True
+            lines=[]
+        require(lines or additions,'开放路网未收录此处道路，请导入或补录')
+        network=dict(source='owned',crs='GCJ-02',lines=lines)
+    if additions:
+        network=dict(network,lines=join_roads(network['lines'],additions))
+    return dict(owned(poly,network,start,station),degraded=degraded)
