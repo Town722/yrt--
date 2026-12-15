@@ -25,6 +25,31 @@ def get(path, params):
     with urllib.request.build_opener(NoRedirect).open(url, timeout=8) as r:
         return r.read(2000000)
 
+query_lock=threading.Lock()
+requests_at=[]
+
+def query(path,q):
+    key=config()[2]
+    if not key:
+        raise ValueError('请配置 Web 服务 Key')
+    with query_lock:
+        for attempt in range(2):
+            now=time.monotonic()
+            requests_at[:]=[t for t in requests_at if t>now-60]
+            if len(requests_at)>=30:
+                raise ValueError("高德错误 本机每分钟限 30 次，请稍后再试")
+            if requests_at and path.endswith("walking"):
+                time.sleep(max(0,0.65+requests_at[-1]-now))
+            requests_at.append(time.monotonic())
+            raw=json.loads(get(path,dict(q,key=key)))
+            if str(raw.get("infocode"))!="10021" or attempt:
+                break
+            time.sleep(1.2)
+    if raw.get('status')!='1':
+        raise ValueError('高德错误 '+str(raw.get('infocode'))[:8])
+    return raw
+
+
 def call(action, data):
     key = config()[2]
     if not key:
@@ -45,15 +70,14 @@ def call(action, data):
         q = dict(origin=point('a'), destination=point('b'))
     else:
         raise ValueError('操作无效')
-    raw = json.loads(get(path, dict(q,key=key)))
-    code = raw.get('infocode')
-    if raw.get('status') != '1':
-        raise ValueError('高德错误 ' + str(code)[:8])
+    raw = query(path,q)
+    code = raw.get("infocode")
     result = dict(code=code)
     if action == 'search':
         result['places'] = [[p['name'], list(map(float,p['location'].split(',')))] for p in raw['pois'] if p.get('location')]
     elif action == 'check':
         r = raw['regeocode']
+        result['locations'] = [list(map(float,i['location'].split(','))) for i in (r.get('roadinters') or []) if i.get('location')]
         result.update(address=r['formatted_address'], roads=len(r.get('roads') or []), roadinters=len(r.get('roadinters') or []))
     else:
         paths = raw['route'].get('paths') or []

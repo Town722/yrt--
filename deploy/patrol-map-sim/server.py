@@ -9,6 +9,8 @@ from urllib.parse import urlsplit
 
 from planner import plan
 import amap_api
+import threading
+area_lock = threading.Lock()
 
 WEB = Path(__file__).parent / "web"
 TYPES = {".html": "text/html", ".css": "text/css", ".mjs": "text/javascript",
@@ -59,13 +61,29 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(path.read_bytes(), mime=TYPES[path.suffix])
 
     def do_POST(self):
-        if self.path not in ("/plan", "/replay") or self.headers.get_content_type() != "application/json":
+        if self.path not in ("/plan", "/replay", "/area") or self.headers.get_content_type() != "application/json":
             return self.reply({}, 400)
         try:
             size = int(self.headers["Content-Length"])
             if not 0 < size <= 2_000_000:
                 raise ValueError("文件过大")
             request = json.loads(self.rfile.read(size))
+            if self.path == "/area":
+                host = '127.0.0.1:' + str(self.server.server_port)
+                if (self.headers.get("Host") != host or self.headers.get("Origin") != "http://"+host
+                        or self.headers.get("X-Patrol") != "campus"):
+                    return self.reply({},403)
+                if not area_lock.acquire(blocking=False):
+                    return self.reply(dict(error="上次规划还在进行，请稍后再试"),429)
+                try:
+                    from area import patrol
+                    return self.reply(patrol(request))
+                except ImportError:
+                    return self.reply(dict(error="请安装 requirements.txt 中的依赖"),503)
+                except OSError:
+                    return self.reply(dict(error="高德连接失败，请重试"),502)
+                finally:
+                    area_lock.release()
             if self.path == "/replay":
                 return self.reply(parse_csv(request["text"]))
             self.reply(plan(request["map"], request.get("polygon"), request.get("retained")))

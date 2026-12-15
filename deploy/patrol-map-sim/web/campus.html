@@ -1,29 +1,36 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>古镇口校区 · 巡逻核验</title>
+<title>古镇口校区 · 区域巡逻</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font:14px/1.55 "Microsoft YaHei",sans-serif;color:#153c37;background:#f5f8f7;display:grid;grid-template-columns:334px 1fr;height:100dvh}
-aside{padding:22px;overflow:auto;background:white;box-shadow:1px 0 12px #112c2514;z-index:2}
-h1{font-size:23px;margin:15px 0 2px}a{color:#07755d;text-decoration:none}small,p{color:#58736f}section{border-top:1px solid #dce7e5;margin-top:16px;padding-top:14px}
-button,input,select{border:1px solid #cededb;border-radius:7px;background:#fff;padding:9px;color:inherit;font:inherit;max-width:100%;margin:4px 0}
-button{cursor:pointer}button:hover,button.active{background:#08765e;color:white}input,select{width:100%}
+*{box-sizing:border-box}body{margin:0;font:14px/1.55 "Microsoft YaHei",sans-serif;color:#163c39;background:#f5f8f7;display:grid;grid-template-columns:355px 1fr;height:100dvh}
+aside{padding:20px;overflow:auto;background:white;box-shadow:1px 0 12px #112c2514;z-index:2}
+h1{font-size:23px;margin:12px 0 4px}a{color:#07755d;text-decoration:none}small,p{color:#58736f}section,details{border-top:1px solid #dce7e5;margin-top:14px;padding-top:12px}
+button,input,select{border:1px solid #cededb;border-radius:7px;background:#fff;padding:8px;color:inherit;font:inherit;max-width:100%;margin:4px 0}
+button,summary{cursor:pointer}button:hover,#plan{background:#08765e;color:white}input,select,#plan{width:100%}#plan{font-weight:bold;padding:11px}button:disabled{opacity:.5}
 #status{background:#e3f5ef;padding:12px;border-radius:8px;white-space:pre-line}#places button{text-align:left;width:100%}
-#map{min-width:0;height:100%} @media(max-width:720px){body{grid-template-columns:1fr;grid-template-rows:48dvh 52dvh}#map{grid-row:1}aside{padding:14px}}
+#map{min-width:0;height:100%}#result{white-space:pre-line;font-size:13px}.tag{color:white;background:#125aba;padding:2px 6px;border:2px solid white;border-radius:16px;white-space:nowrap;font:bold 13px/18px Arial}
+@media(max-width:720px){body{grid-template-columns:1fr;grid-template-rows:48dvh 52dvh}#map{grid-row:1}aside{padding:14px}}
 </style>
 <aside>
 <a href="/">← 离线规划与仿真</a>
-<h1>古镇口校区</h1><small>山林巡检　/　高德在线核验 · GCJ-02</small>
-<p id="status" role="status">正在连接本机服务…</p>
+<h1>古镇口 · 区域巡逻</h1>
 <button id="east">东区</button> <button id="west">西区</button> <button id="reset">重新定位</button>
-<form id="find"><input id="q" aria-label="青岛地点" placeholder="搜索青岛地点，回车确认" required></form>
-<div id="places"></div>
-<section><b>地图点选</b>
-<select id="mode"><option value="walk">步行参考 · 选起点和终点</option><option value="zone">圈选范围 · 至少三个点</option><option value="line">标注折线</option></select>
+<details><summary>搜索青岛地点</summary>
+<form id="find"><input id="q" aria-label="青岛地点" placeholder="输入地点，回车确认" required></form><div id="places"></div></details>
+<p id="status" role="status">正在连接本机服务…</p>
+<b>1　划定巡逻范围</b>
+<select id="mode"><option value="rect">矩形框选 · 点击两个对角</option><option value="zone">多边形 · 依次点击顶点</option><option value="start">指定起点 · 吸附至最近节点</option><option value="stops">自选巡查点 · 2 至 6 个</option><option value="check">单点核查 · 高德路口记录</option></select>
 <div id="points"></div>
-<button id="undo">撤销一点</button> <button id="clear">清空标注</button>
-<br><button id="check">查末点路口</button> <button id="walk">查步行路线</button>
-<p id="detail">步行路线仅供核验，不代表车辆可通行。路口返回零条也可能是数据缺失。</p></section>
-<section><b>自有路网 · GCJ-02</b><input type="file" id="roads" accept=".json,.geojson" aria-label="导入自有道路">
-<small>仅显示已授权的 GCJ-02 折线。米制路网请返回离线规划。</small><div id="count"></div></section>
-</aside>
+<button id="undo">撤销</button> <button id="clear">重新框选</button> <button id="demo">西区示例框</button>
+<section><b>2　覆盖巡逻与返航</b>
+<p id="source">高德地点巡查 · 自动选取最多 6 处，按步行路线预览。无法保证覆盖全部道路。</p>
+<button id="plan">生成区域巡逻路线</button>
+<div id="result"></div>
+<p id="detail">蓝线为巡逻路线，橙点为分岔候选，紫点为高德路口。红线表示越界或未覆盖。</p>
+<button id="play" hidden>播放巡逻</button></section>
+<details><summary>导入自有路网 · 全路段覆盖</summary>
+<input type="file" id="roads" accept=".json" aria-label="导入自有道路">
+<small>仅限自有 GCJ-02 双向道路。按框裁剪，沿连通道路覆盖后回到起点。</small><br>
+<button id="remove">移除路网</button></details>
+<p><small>仅供仿真 · 不下发车辆指令</small></p></aside>
 <div id="map"></div><script type="module" src="campus.mjs"></script></html>
