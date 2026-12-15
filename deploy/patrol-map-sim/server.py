@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from planner import plan
+import amap_api
 
 WEB = Path(__file__).parent / "web"
 TYPES = {".html": "text/html", ".css": "text/css", ".mjs": "text/javascript",
@@ -41,11 +42,16 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+        if urlsplit(self.path).path == "/campus.html":
+            self.send_header("Content-Security-Policy", "default-src 'self' https://*.amap.com https://*.autonavi.com blob: data:; script-src 'self' https://*.amap.com 'unsafe-eval' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline' https://*.amap.com; frame-ancestors 'none'")
+        else:
+            self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.path.startswith(("/amap/", "/_AMapService/")):
+            return amap_api.handle(self)
         name = urlsplit(self.path).path.lstrip("/") or "index.html"
         if name not in {p.name for p in WEB.iterdir() if p.suffix in TYPES}:
             return self.reply({}, 404)

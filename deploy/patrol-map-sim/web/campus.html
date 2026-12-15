@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>古镇口校区 · 巡逻核验</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.55 "Microsoft YaHei",sans-serif;color:#153c37;background:#f5f8f7;display:grid;grid-template-columns:334px 1fr;height:100dvh}
+aside{padding:22px;overflow:auto;background:white;box-shadow:1px 0 12px #112c2514;z-index:2}
+h1{font-size:23px;margin:15px 0 2px}a{color:#07755d;text-decoration:none}small,p{color:#58736f}section{border-top:1px solid #dce7e5;margin-top:16px;padding-top:14px}
+button,input,select{border:1px solid #cededb;border-radius:7px;background:#fff;padding:9px;color:inherit;font:inherit;max-width:100%;margin:4px 0}
+button{cursor:pointer}button:hover,button.active{background:#08765e;color:white}input,select{width:100%}
+#status{background:#e3f5ef;padding:12px;border-radius:8px;white-space:pre-line}#places button{text-align:left;width:100%}
+#map{min-width:0;height:100%} @media(max-width:720px){body{grid-template-columns:1fr;grid-template-rows:48dvh 52dvh}#map{grid-row:1}aside{padding:14px}}
+</style>
+<aside>
+<a href="/">← 离线规划与仿真</a>
+<h1>古镇口校区</h1><small>山林巡检　/　高德在线核验 · GCJ-02</small>
+<p id="status" role="status">正在连接本机服务…</p>
+<button id="east">东区</button> <button id="west">西区</button> <button id="reset">重新定位</button>
+<form id="find"><input id="q" aria-label="青岛地点" placeholder="搜索青岛地点，回车确认" required></form>
+<div id="places"></div>
+<section><b>地图点选</b>
+<select id="mode"><option value="walk">步行参考 · 选起点和终点</option><option value="zone">圈选范围 · 至少三个点</option><option value="line">标注折线</option></select>
+<div id="points"></div>
+<button id="undo">撤销一点</button> <button id="clear">清空标注</button>
+<br><button id="check">查末点路口</button> <button id="walk">查步行路线</button>
+<p id="detail">步行路线仅供核验，不代表车辆可通行。路口返回零条也可能是数据缺失。</p></section>
+<section><b>自有路网 · GCJ-02</b><input type="file" id="roads" accept=".json,.geojson" aria-label="导入自有道路">
+<small>仅显示已授权的 GCJ-02 折线。米制路网请返回离线规划。</small><div id="count"></div></section>
+</aside>
+<div id="map"></div><script type="module" src="campus.mjs"></script></html>
