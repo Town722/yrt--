@@ -1,8 +1,12 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-if [ ! -x .venv/bin/python ]; then
-    python3 -m venv .venv
-    .venv/bin/python -m pip install -r requirements-runtime.txt
+if [ ! -x .venv-runtime/bin/python ]; then
+    python3 -m venv .venv-runtime
 fi
-exec .venv/bin/python demo.py --input "${1:-samples/demo.mp4}" --mode "${2:-moving}" --model "${3:-baseline}" --out "${4:-runs/playback}"
+if [ ! -f .venv-runtime/ready ]; then
+    .venv-runtime/bin/python -m pip install -r requirements-runtime.txt
+    touch .venv-runtime/ready
+fi
+.venv-runtime/bin/python environment.py "${3:-baseline}"
+exec .venv-runtime/bin/python demo.py --input "${1:-samples/demo.mp4}" --mode "${2:-moving}" --model "${3:-baseline}" --out "${4:-runs/playback}"

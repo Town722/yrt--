@@ -121,6 +121,9 @@ def test_real_alert_event():
     scope = {"__name__":__name__}
     exec(compile(src,ref,"exec"),scope)
     event = scope["AlertEvent"](**record())
+    import json
+    assert scope["AlertEvent"].from_record(json.loads(json.dumps(event.record())))==event
+    assert event.smoke_pct==0 and 'smoke_pct' not in record()
     book = scope["EventBook"]()
     assert book.accept(event)==(True,"new")
     assert book.accept(event)==(False,"duplicate")

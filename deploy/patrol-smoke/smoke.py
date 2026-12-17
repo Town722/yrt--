@@ -1,13 +1,14 @@
 """Offline-only BGR frame API. No hardware or network dependencies."""
-from dataclasses import dataclass
+from collections import deque
+from dataclasses import dataclass, field
 from pathlib import Path
 import hashlib
 import math
 import secrets
 import time
+from environment import ort
 import cv2
 import numpy as np
-import onnxruntime as ort
 
 STATES = ("suspected","review","escalate","cleared")
 MODES = ("moving","stopped","unknown")
@@ -57,33 +58,75 @@ def affinity(a,b,moving):
 class Track:
     box:list
     score:float
-    first:int
     last:int
-    hits:int=1
     eid:int=0
     version:int=0
     missing:int=0
     state:str="candidate"
+    history:deque=field(default_factory=deque)
+    support:int=0
+    stats:dict=field(default_factory=dict)
 
 
 class Tracker:
-    def __init__(self,device="sim01",enter=.6,review=2.,escalate=5.,exit_s=3.,gap=1.,cooldown=1.):
+    def __init__(self,device="sim01",enter=.6,review=2.,escalate=5.,exit_s=3.,gap=1.,cooldown=1.,
+                 window=2.,min_ratio=.65,max_miss=.45,frame_cap=.8,min_affinity=.25,min_hits=3):
         if not 1<=len(device.encode("ascii"))<=16 or not 0<enter<review<escalate or min(exit_s,gap,cooldown)<=0:
             raise ValueError("invalid tracker settings")
         self.device = device
         self.durations = [round(t*NS) for t in (enter,review,escalate)]
         self.exit,self.gap,self.cooldown = [round(t*NS) for t in (exit_s,gap,cooldown)]
+        if not (0<min_ratio<=1 and 0<=min_affinity<=1 and min_hits>=2 and min(window,max_miss,frame_cap)>0):
+            raise ValueError("invalid evidence window")
+        self.window,self.max_miss,self.cap = [round(t*NS) for t in (window,max_miss,frame_cap)]
+        self.min_ratio,self.min_affinity,self.min_hits = min_ratio,min_affinity,min_hits
+        self.available = False
         self.tracks = []
         self.recent = []
         self.prev = 0
         self.book = Book()
         self.next_id = secrets.randbits(61)+1
 
+    def observe(self,t,ts,strong,quality=0.):
+        h = t.history
+        # Credit only adjacent strong observations. Clear frames never add evidence.
+        if h and strong and h[-1][1]:
+            t.support += min(ts-h[-1][0],self.cap)
+        if not strong and ts-t.last>self.max_miss or strong and h and not h[-1][1] and ts-t.last>self.max_miss:
+            t.support = 0
+        if strong:
+            t.last = ts
+        h.append((ts,strong,t.score if strong else 0.,quality))
+        while h[0][0]<ts-self.window:
+            h.popleft()
+        scores,similarity = [],[]
+        start = None
+        longest = 0
+        for at,hit,score,q in h:
+            if not hit and start is None:
+                start = at
+            if start is not None:
+                longest = max(longest,at-start)
+            if hit:
+                start = None
+                scores.append(score)
+                similarity.append(q)
+        n = len(scores)
+        spatial = sum(similarity)/max(n,1)
+        qualified = n/len(h)>=self.min_ratio and longest<=self.max_miss and spatial>=self.min_affinity
+        if not qualified:
+            t.support = 0
+        t.stats = dict(observations=len(h),strong=n,ratio=n/len(h),max_miss_s=longest/NS,
+                       mean_score=sum(scores)/max(n,1),affinity=spatial,supported_s=t.support/NS,
+                       qualified=qualified and n>=self.min_hits)
+        return strong and t.stats["qualified"] and t.version<3 and t.support>=self.durations[t.version]
+
     def update(self,ts,boxes,shape,mode,valid=True):
         if type(ts) is not int or ts<=self.prev or mode not in MODES:
             raise ValueError("strictly increasing positive ns and valid mode required")
         interrupted = self.prev and ts-self.prev>self.gap
         self.prev = ts
+        self.available = bool(valid)
         changes = []
         def emit(tr,state,reason):
             if not tr.eid:
@@ -95,18 +138,19 @@ class Tracker:
                           sampled_at_ns=ts,location_valid=False,confidence_pct=round(100*tr.score),
                           media_ref=f"evidence/{tr.eid}-{tr.version}.jpg")
             if self.book.accept(record):
-                changes.append(dict(event=record,reason=reason,normalized_box=tr.box))
+                changes.append(dict(event=record,reason=reason,normalized_box=tr.box,evidence=tr.stats))
         if not valid or interrupted:
             self.tracks = [t for t in self.tracks if t.eid]
             for t in self.tracks:
-                t.missing = t.hits = 0
-                t.first = ts
+                t.missing = t.support = 0
+                t.history.clear()
+                t.stats = {}
             if not valid:
                 return changes
         self.recent = [(b,end) for b,end in self.recent if end>ts]
         h,w = shape[:2]
         pending = self.tracks.copy()
-        for det in sorted(boxes,key=lambda d:-d["score"]):
+        for det in sorted(boxes,key=lambda d:(bool(d.get("weak")),-d["score"])):
             b = [v/s for v,s in zip(det["xyxy"],[w,h,w,h])]
             pairs = [(affinity(b,t.box,mode!="stopped"),i) for i,t in enumerate(pending)]
             quality,i = max(pairs,default=(0,-1))
@@ -115,17 +159,23 @@ class Tracker:
                     continue
                 if det.get("weak"):
                     continue
-                t = Track(b,det["score"],ts,ts)
+                # Do not open a second track for a cropped view inside a full-frame plume.
+                if any(iou(b,t.box)>.28 and det.get("roi") for t in self.tracks):
+                    continue
+                t = Track(b,det["score"],ts)
+                self.observe(t,ts,True,1.)
                 self.tracks.append(t)
                 continue
+            if det.get("weak"):
+                if ts-pending[i].last<=self.max_miss:
+                    pending[i].box = b
+                continue
             t = pending.pop(i)
-            if ts-t.last>self.gap or not t.hits:
-                t.first,t.hits = ts,0
-            t.box,t.last,t.score,t.missing = b,ts,det["score"],0
-            t.hits += 1
-            if not det.get("weak") and t.hits>=3 and t.version<3 and ts-t.first>=self.durations[t.version]:
+            t.box,t.score,t.missing = b,det["score"],0
+            if self.observe(t,ts,True,quality):
                 emit(t,STATES[t.version],"persistent_visual_evidence")
         for t in pending:
+            self.observe(t,ts,False)
             if not t.eid:
                 if ts-t.last>self.gap:
                     self.tracks.remove(t)
@@ -243,11 +293,13 @@ class Detector:
         for d in sorted(boxes,key=lambda d:-d["score"]):
             if not any(iou(d["xyxy"],e["xyxy"])>.45 for e in merged):
                 merged.append(d)
-        interrupted = self.tracker.prev and sampled_at_ns-self.tracker.prev>self.tracker.gap
+        interrupted = self.tracker.prev and (not self.tracker.available or sampled_at_ns-self.tracker.prev>self.tracker.gap)
         changes = self.tracker.update(sampled_at_ns,merged,bgr.shape if valid else (),mode,valid)
         active = [dict(event_id=t.eid,state=t.state) for t in self.tracker.tracks if t.eid]
         return dict(frame_no=frame_no,sampled_at_ns=sampled_at_ns,mode=mode,available=bool(valid),
-                    reason="occlusion_or_bad_frame" if not valid else "reconnected" if interrupted else "sample",
+                    reason=("occluded" if occluded else "stream_lost" if bgr is None else "invalid_frame"
+                            if not valid else "reconnected" if interrupted else "sample"),
+                    tracking=[dict(event_id=t.eid,box=t.box,**t.stats) for t in self.tracker.tracks],
                     state="unavailable" if not valid else max((r["state"] for r in active),key=STATES.index,default="candidate" if merged else "clear"),
                     active=active,model=self.model,sha256=self.ids.copy(),boxes=merged,stages=stages,changes=changes,
                     elapsed_ms=(time.perf_counter()-start)*1000)

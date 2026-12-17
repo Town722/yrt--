@@ -6,9 +6,20 @@ from pathlib import Path
 import queue
 import threading
 import time
+from smoke import Detector, MODES, NS
 import av
 import cv2
-from smoke import Detector, MODES, NS
+import numpy as np
+
+
+def save_evidence(path,image):
+    ok,data = cv2.imencode(".jpg",image)
+    if not ok:
+        raise IOError(f"JPEG encoding failed: {path}")
+    path.write_bytes(data.tobytes())
+    raw = path.read_bytes()
+    if raw!=data.tobytes() or cv2.imdecode(np.frombuffer(raw,np.uint8),cv2.IMREAD_COLOR) is None:
+        raise IOError(f"evidence verification failed: {path}")
 
 
 def frames(path,base,rate=0):
@@ -17,7 +28,7 @@ def frames(path,base,rate=0):
     if not Path(path).is_file():
         raise FileNotFoundError(path)
     if Path(path).suffix.lower() in (".jpg",".png",".jpeg",".bmp"):
-        yield 0,base,cv2.imread(str(path))
+        yield 0,base,cv2.imdecode(np.frombuffer(Path(path).read_bytes(),np.uint8),cv2.IMREAD_COLOR)
         return
     with av.open(str(path)) as source:
         stream = source.streams.video[0]
@@ -117,17 +128,19 @@ def replay(path,out,mode="moving",model="baseline",base=NS,rate=0,speed=0,thresh
             for index,ts,im in items:
                 row = det.process(im,index,ts,mode)
                 previous = ts
-                print(json.dumps(row),file=detections)
                 stats["processed"] += 1
                 if im is None:
                     raise ValueError("bad image")
                 drawn = annotate(im,row)
                 for change in row["changes"]:
                     event = change["event"]
-                    if not cv2.imwrite(str(root/event["media_ref"]),drawn):
-                        raise IOError("evidence write failed")
+                    save_evidence(root/event["media_ref"],drawn)
+                print(json.dumps(row),file=detections)
+                for change in row["changes"]:
+                    event = change["event"]
                     print(json.dumps(event),file=events,flush=True)
                     stats["events"] += 1
+                    stats[event["state"]] = stats.get(event["state"],0)+1
                 if not video:
                     continue
                 if stream is None:
