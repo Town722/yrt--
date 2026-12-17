@@ -1,0 +1,16 @@
+{
+  "encoder_10rev_forward_back": {"cpr":36000,"after_forward":359999,"net":0,"abs":719998,"abs_rev":19.9999,"max_step_delta":3600,"pass":true},
+  "encoder_single_wheel": {"rail_left_abs_count":55244,"lifted_right_abs_count":0,"lifted_right_grounded":false,"pass":true},
+  "straight": {"launch_dist_m":1.046,"launch_enc_l_m":1.102,"launch_slip_pct":5.39,"steady_speed_mps":1.030,"steady_dist_m":3.110,"steady_enc_l_m":3.138,"steady_enc_r_m":3.138,"steady_enc_error_pct":0.91,"rolling_radius_est_m":0.1259,"brake_dist_m":0.092,"total_dist_m":4.247,"total_enc_l_m":4.323,"total_enc_r_m":4.323,"total_enc_error_pct":1.78,"max_lat_dev_m":0.0000,"final_speed":0.0000,"pass":true},
+  "skidpad_left": {"radius_fit_m":1.264,"radius_yaw_m":1.250,"radius_kinematic_m":1.423,"front_left_deg":25.00,"front_right_deg":16.97,"mean_slip_mps":0.1860,"pass":true},
+  "skidpad_right": {"radius_fit_m":1.264,"radius_yaw_m":1.250,"radius_kinematic_m":1.423,"front_left_deg":16.97,"front_right_deg":25.00,"mean_slip_mps":0.1860,"pass":true},
+  "skidpad_symmetry": {"left_radius":1.264,"right_radius":1.264,"relative_diff":0.0000},
+  "sturn": {"max_lat_offset_m":1.221,"max_yaw_abs_deg":46.49,"pass":true},
+  "reverse": {"final_speed":-0.505,"forward_dot_displacement_m":-1.475,"encoder_rev_delta":-1.8715,"pass":true},
+  "emergency_brake": {"speed_before":1.006,"stop_time_s":0.16,"stop_distance_m":0.080,"max_decel_mps2":6.23,"pass":true},
+  "low_friction": {"fwd_stiffness":0.45,"side_stiffness":0.55,"mean_slip_mps":0.3662,"max_slip_mps":1.7182,"final_speed":0.711,"pass":true},
+  "wheel_lift_rl": {"saw_lifted":true,"enc_l_delta":68235,"enc_r_delta":56053,"max_rpm_rl":57.8,"min_rpm_rr":46.0,"pass":true},
+  "slope_10deg": {"settle_pitch_deg":-10.00,"max_abs_pitch_deg":-10.00,"mean_speed_up_mps":0.500,"pass":true},
+  "profile": "TOP_AKM_DL",
+  "badge": "仿真参数·待标定"
+}

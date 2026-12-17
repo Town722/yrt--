@@ -1,0 +1,17 @@
+{
+  "duration_s": 12.00,
+  "mean_fps": 9948.14,
+  "init": "reset=1 nativeSize=3608 managedSize=3608 ver=2",
+  "init_ok": true,
+  "capture_count": 169,
+  "native_error_count": 0,
+  "avg_vision_latency_ms": 5.74,
+  "occlusion_stop_delay_s": 0.05,
+  "occlusion_saw_stop": true,
+  "occlusion_recovered": true,
+  "occlusion_recover_time_s": 0.05,
+  "dropframes_stop_delay_s": 0.32,
+  "frozen_dir": "D:/融合通信项目/07-开发/PatrolForestV2/Build/Frozen/frame_20261217_135445_015",
+  "final_plan_valid": true,
+  "final_plan_stop": false
+}

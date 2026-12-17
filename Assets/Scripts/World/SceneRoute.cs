@@ -157,6 +157,9 @@ namespace PatrolV2
             // Branch polyline: perpendicular exit starting at road center, then gently curving away.
             Vector3[] local =
             {
+                // V2.1: keep the original narrow junction mouth / approach geometry (the main-route
+                // road fit near the junction is sensitive to a wide merge apron), and only widen
+                // the branch interior well beyond the junction mouth.
                 new Vector3(0f, 0f, 0f),
                 new Vector3(1.8f, 0f, 0.15f),
                 new Vector3(4.0f, 0f, 0.6f),
@@ -168,10 +171,11 @@ namespace PatrolV2
             };
             Vector3[] pts = new Vector3[local.Length];
             float[] wds = new float[local.Length];
+            float[] profile = { 1.00f, 1.00f, 1.12f, 1.28f, 1.34f, 1.34f, 1.28f, 1.20f };
             for (int i = 0; i < local.Length; i++)
             {
                 pts[i] = origin + sideDir * local[i].x + fwd * local[i].z;
-                wds[i] = Mathf.Lerp(width, width * 0.72f, i / (float)(local.Length - 1));
+                wds[i] = width * profile[i];
             }
             return new RouteBranchData { name = name, side = side, startS = s, width = width, points = pts, widths = wds, junctionIndex = ji };
         }

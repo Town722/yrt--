@@ -222,20 +222,21 @@ namespace PatrolV2.EditorTools
                     new Vector2(0, v0), new Vector2(1, v0), new Vector2(1, v1), new Vector2(0, v1));
                 if (addShoulders)
                 {
-                    float sw = shoulderWidth;
-                    Color sc = new Color(0.95f, 0.98f, 0.90f, 1f);
-                    // left shoulder
-                    Vector3 sa = p0 - r0 * (hw0 + sw) + Vector3.down * 0.026f;
-                    Vector3 sb = p0 - r0 * hw0 + Vector3.down * 0.024f;
-                    Vector3 sc2 = p1 - r1 * hw1 + Vector3.down * 0.024f;
-                    Vector3 sd = p1 - r1 * (hw1 + sw) + Vector3.down * 0.026f;
+                    float sw = shoulderWidth * (0.62f + 0.38f * (0.5f + 0.5f * Mathf.Sin(cum[i] * 0.63f + 1.7f)));
+                    float sw1 = shoulderWidth * (0.62f + 0.38f * (0.5f + 0.5f * Mathf.Sin(cum[i + 1] * 0.63f + 1.7f)));
+                    Color sc = new Color(0.56f, 0.54f, 0.44f, 1f);
+                    // left shoulder (irregular width, dirt/gravel material, blended into terrain)
+                    Vector3 sa = p0 - r0 * (hw0 + sw) + Vector3.down * 0.038f;
+                    Vector3 sb = p0 - r0 * (hw0 - 0.02f) + Vector3.down * 0.022f;
+                    Vector3 sc2 = p1 - r1 * (hw1 - 0.02f) + Vector3.down * 0.022f;
+                    Vector3 sd = p1 - r1 * (hw1 + sw1) + Vector3.down * 0.038f;
                     mb.AddQuad(1, sa, sb, sc2, sd, sc, Vector3.up,
                         new Vector2(0, v0), new Vector2(1, v0), new Vector2(1, v1), new Vector2(0, v1));
                     // right shoulder
-                    Vector3 ea = p0 + r0 * hw0 + Vector3.down * 0.024f;
-                    Vector3 eb = p0 + r0 * (hw0 + sw) + Vector3.down * 0.026f;
-                    Vector3 ec = p1 + r1 * (hw1 + sw) + Vector3.down * 0.026f;
-                    Vector3 ed = p1 + r1 * hw1 + Vector3.down * 0.024f;
+                    Vector3 ea = p0 + r0 * (hw0 - 0.02f) + Vector3.down * 0.022f;
+                    Vector3 eb = p0 + r0 * (hw0 + sw) + Vector3.down * 0.038f;
+                    Vector3 ec = p1 + r1 * (hw1 + sw1) + Vector3.down * 0.038f;
+                    Vector3 ed = p1 + r1 * (hw1 - 0.02f) + Vector3.down * 0.022f;
                     mb.AddQuad(1, ea, eb, ec, ed, sc, Vector3.up,
                         new Vector2(0, v0), new Vector2(1, v0), new Vector2(1, v1), new Vector2(0, v1));
                 }
@@ -748,36 +749,45 @@ namespace PatrolV2.EditorTools
             int gx = 4, gz = 5;
             var grassMB = new MB[gx * gz];
             for (int i = 0; i < grassMB.Length; i++) grassMB[i] = new MB(1);
-            for (int attempt = 0; attempt < 24000; attempt++)
+            for (int attempt = 0; attempt < 36000; attempt++)
             {
                 float x = Mathf.Lerp(TerrainXMin + 1f, TerrainXMax - 1f, (float)rnd.NextDouble());
                 float z = Mathf.Lerp(TerrainZMin + 1f, TerrainZMax - 1f, (float)rnd.NextDouble());
                 float cd, ed, ry, _; Vector3 tan; RouteSample near;
                 Nearest(x, z, out cd, out ed, out _, out tan, out near);
-                if (ed < 0.78f || ed > 6.5f) continue;
+                if (ed < 0.55f || ed > 4.2f) continue;
                 // density falls with distance from road edge
-                if (rnd.NextDouble() > Mathf.Lerp(0.85f, 0.12f, Mathf.Clamp01((ed - 0.78f) / 5.7f))) continue;
+                if (rnd.NextDouble() > Mathf.Lerp(0.88f, 0.10f, Mathf.Clamp01((ed - 0.55f) / 3.65f))) continue;
                 int cx = Mathf.Clamp((int)((x - TerrainXMin) / (TerrainXMax - TerrainXMin) * gx), 0, gx - 1);
                 int cz = Mathf.Clamp((int)((z - TerrainZMin) / (TerrainZMax - TerrainZMin) * gz), 0, gz - 1);
                 var gmb = grassMB[cz * gx + cx];
-                float y = terrain.Height(x, z) - 0.025f;
-                float h = 0.09f + (float)rnd.NextDouble() * 0.15f;
-                float w = 0.06f + (float)rnd.NextDouble() * 0.09f;
-                float yaw = (float)rnd.NextDouble() * Mathf.PI;
-                Color baseC = new Color(0.50f, 0.58f, 0.44f, 1f);
-                Color tipC = new Color(0.86f, 0.95f, 0.72f, 1f);
-                float uvx = (float)rnd.NextDouble(), uvy = (float)rnd.NextDouble();
-                for (int q = 0; q < 3; q++)
+                float y = terrain.Height(x, z) - 0.012f;
+                float yaw0 = (float)rnd.NextDouble() * Mathf.PI;
+                Color baseC = new Color(0.52f, 0.60f, 0.40f, 1f);
+                Color tipC = new Color(0.93f, 1.0f, 0.74f, 1f);
+                // Tapered blades, not rectangular paper cards.
+                for (int q = 0; q < 4; q++)
                 {
-                    float a = yaw + q * Mathf.PI / 3f;
-                    Vector3 dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (w * 0.5f);
-                    Vector3 b0 = new Vector3(x, y, z) - dir, b1 = new Vector3(x, y, z) + dir;
-                    Vector3 t0 = b0 + Vector3.up * h + dir * (0.12f * (q - 1));
-                    Vector3 t1 = b1 + Vector3.up * h + dir * (0.12f * (q - 1));
-                    gmb.AddQuad(0, b0, b1, t1, t0, Color.white, Vector3.up,
-                        new Vector2(uvx, uvy), new Vector2(uvx + 0.22f, uvy), new Vector2(uvx + 0.22f, uvy + 0.30f), new Vector2(uvx, uvy + 0.30f));
+                    float a = yaw0 + q * Mathf.PI / 4f + ((float)rnd.NextDouble() - 0.5f) * 0.4f;
+                    float h = 0.055f + (float)rnd.NextDouble() * 0.13f;
+                    float w = 0.012f + (float)rnd.NextDouble() * 0.020f;
+                    Vector3 dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                    Vector3 off = new Vector3(-dir.z, 0f, dir.x) * ((float)rnd.NextDouble() - 0.5f) * 0.10f;
+                    Vector3 b0 = new Vector3(x, y, z) + off - dir * w, b1 = new Vector3(x, y, z) + off + dir * w;
+                    Vector3 bend = dir * (((float)rnd.NextDouble() - 0.3f) * 0.055f);
+                    Vector3 mid0 = Vector3.Lerp(b0, b1, 0.28f) + Vector3.up * h * 0.55f + bend * 0.45f;
+                    Vector3 mid1 = Vector3.Lerp(b0, b1, 0.72f) + Vector3.up * h * 0.55f + bend * 0.45f;
+                    Vector3 tip = new Vector3(x, y, z) + off + Vector3.up * h + bend;
+                    float u0 = (float)rnd.NextDouble(), v0 = (float)rnd.NextDouble();
+                    float u1 = Mathf.Min(0.98f, u0 + 0.10f), v1 = Mathf.Min(0.98f, v0 + 0.24f);
+                    gmb.AddQuad(0, b0, b1, mid1, mid0, Color.white, Vector3.up,
+                        new Vector2(u0, v0), new Vector2(u1, v0), new Vector2(u1, Mathf.Lerp(v0, v1, 0.55f)), new Vector2(u0, Mathf.Lerp(v0, v1, 0.55f)));
                     int vi = gmb.verts.Count - 4;
-                    gmb.colors[vi] = baseC; gmb.colors[vi + 1] = baseC; gmb.colors[vi + 2] = tipC; gmb.colors[vi + 3] = tipC;
+                    gmb.colors[vi] = baseC; gmb.colors[vi + 1] = baseC; gmb.colors[vi + 2] = Color.Lerp(baseC, tipC, 0.6f); gmb.colors[vi + 3] = Color.Lerp(baseC, tipC, 0.6f);
+                    gmb.AddTri(0, mid0, mid1, tip, Color.white, Vector3.up,
+                        new Vector2(u0, Mathf.Lerp(v0, v1, 0.55f)), new Vector2(u1, Mathf.Lerp(v0, v1, 0.55f)), new Vector2((u0 + u1) * 0.5f, v1));
+                    int ti2 = gmb.verts.Count - 3;
+                    gmb.colors[ti2] = Color.Lerp(baseC, tipC, 0.6f); gmb.colors[ti2 + 1] = Color.Lerp(baseC, tipC, 0.6f); gmb.colors[ti2 + 2] = tipC;
                 }
             }
             for (int i = 0; i < grassMB.Length; i++)

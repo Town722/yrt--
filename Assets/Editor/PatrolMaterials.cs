@@ -248,7 +248,9 @@ namespace PatrolV2.EditorTools
             lib.conifer = MakeVeg(veg, "Mat_FoliageConifer", lib.leafT, lib.leafN, new Color(0.115f, 0.235f, 0.145f), 0.05f, 0.035f, 1.1f);
             lib.broadleaf = MakeVeg(veg, "Mat_FoliageBroadleaf", lib.leafT, lib.leafN, new Color(0.17f, 0.33f, 0.115f), 0.08f, 0.075f, 1.5f);
             lib.shrub = MakeVeg(veg, "Mat_FoliageShrub", lib.leafT, lib.leafN, new Color(0.21f, 0.36f, 0.14f), 0.08f, 0.06f, 1.8f);
-            lib.grass = MakeVeg(veg, "Mat_Grass", lib.leafT, lib.leafN, new Color(0.27f, 0.40f, 0.16f), 0.06f, 0.10f, 2.2f);
+            // V2.1: opaque lit grass-blade material with brighter tint; old opaque veg shader sampled
+            // dark sub-UV blocks and rendered near-black cards under the forest lighting.
+            lib.grass = MakeStd(std, "Mat_Grass", lib.leafT, lib.leafN, new Color(0.52f, 0.66f, 0.30f), 0.04f, 0f, 0.7f);
 
             // ---------------- Vehicle materials ----------------
             lib.carPaint = GetOrCreate("Mat_CarPaint", std);

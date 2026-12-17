@@ -46,6 +46,22 @@ namespace PatrolV2
         private int lastProcessedSeq = -1;
         private int lastFrameSeq = -1;
         private float lastVisionTime = -999f;
+        // V2.1 bounded branch blind-continuation: after a target branch has been visually
+        // confirmed, a sharp 90-degree turn briefly leaves the low camera's FOV. The last
+        // vision-only plan is dead-reckoned with wheel speed + yaw rate for at most 2.5 s / 2 m.
+        private bool branchLocked;
+        private int branchLockedTarget;
+        private float branchLockedTime = -999f;
+        private List<Vector2> lastGoodPath = new List<Vector2>();
+        private bool blindActive;
+        private float blindStartTime;
+        private float blindDist;
+        private List<Vector2> blindPath = new List<Vector2>();
+        // V2.1 explicit low-confidence crawl budget (status==2 only):
+        // max 6.0 s AND max 2.0 m cumulative (target speed <= 0.30 m/s), reset only after >=1.0 s of continuous OK frames.
+        private float lowConfElapsed;
+        private float lowConfDist;
+        private float okSince = -1f;
 
         public void Reset()
         {
@@ -53,14 +69,26 @@ namespace PatrolV2
             lastProcessedSeq = -1;
             lastFrameSeq = -1;
             lastVisionTime = -999f;
+            branchLocked = false;
+            branchLockedTarget = 0;
+            branchLockedTime = -999f;
+            lastGoodPath.Clear();
+            blindActive = false;
+            blindStartTime = 0f;
+            blindDist = 0f;
+            blindPath.Clear();
+            lowConfElapsed = 0f;
+            lowConfDist = 0f;
+            okSince = -1f;
         }
 
         public PlannerResult Build(PerceptionFrame frame, float ageSeconds, float currentSpeed,
-            int targetBranch, float cruiseSpeed, VehicleProfile profile, out float planLatencyMs)
+            int targetBranch, float cruiseSpeed, VehicleProfile profile, out float planLatencyMs, float yawRate = 0f)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var res = new PlannerResult();
             res.branchTarget = targetBranch;
+            if (targetBranch == 0 || targetBranch != branchLockedTarget) { branchLocked = false; blindActive = false; }
             res.confidence = frame != null ? frame.confidence : 0f;
             res.visionAge = ageSeconds;
             res.lateralDev = frame != null ? frame.lateralDev : 0f;
@@ -76,38 +104,55 @@ namespace PatrolV2
                     res.targetSpeed = 0f;
                     res.planLatencyMs = (float)sw.Elapsed.TotalMilliseconds;
                     planLatencyMs = res.planLatencyMs;
+                    blindActive = false;
                     return res;
                 }
             }
             UpdateTracker(frame);
             AdvanceTrackedJunctions(currentSpeed, frame.seq);
 
-            // status==2 (low road confidence, 0.30–0.35) is recoverable: keep slow visual crawl on a fitted metric road instead of latching a permanent stop.
+            // V2.1: status==2 (LOW_CONF) is a perception-fault state, never a licence to crawl.
+            // The only exception is the bounded, target-branch blind continuation declared above.
+            bool statusOk = frame.status == 1 && frame.fitted && frame.metricValid && frame.confidence >= 0.30f;
+            if (statusOk)
+            {
+                if (okSince < 0f) okSince = Time.time;
+                if (Time.time - okSince >= 1.0f) { lowConfElapsed = 0f; lowConfDist = 0f; }
+            }
+            else okSince = -1f;
             bool lowConfCrawl = false;
-            if (frame.status == 2 && frame.fitted && frame.metricValid)
+            if (!statusOk)
             {
-                lowConfCrawl = true;
+                if (TryContinueBranchBlind(frame, currentSpeed, targetBranch, cruiseSpeed, profile, yawRate, res))
+                {
+                    res.planLatencyMs = (float)sw.Elapsed.TotalMilliseconds;
+                    planLatencyMs = res.planLatencyMs;
+                    return res;
+                }
+                // Bounded low-confidence crawl: only status==2 with valid fit/calibration,
+                // and only while BOTH the 6.0 s and 2.0 m budgets are unspent. It never
+                // applies to status==3, stale/occluded frames, confidence<0.25 or invalid fit.
+                bool lowConfEligible = frame.status == 2 && frame.fitted && frame.metricValid && frame.confidence >= 0.25f;
+                if (lowConfEligible && lowConfElapsed < 6.0f && lowConfDist < 2.0f)
+                {
+                    float dtL = Mathf.Clamp(Time.deltaTime, 0.001f, 0.05f);
+                    lowConfElapsed += dtL;
+                    lowConfDist += Mathf.Abs(currentSpeed) * dtL;
+                    lowConfCrawl = true;
+                }
+                else
+                {
+                    blindActive = false;
+                    res.valid = false;
+                    res.stop = true;
+                    res.stopReason = frame.status == 2 ? "道路置信度低（慢行预算耗尽或不可拟合）" : (frame.status == 3 ? "未检测到有效道路" : (frame.status != 1 ? "感知状态异常" : "视觉拟合/标定不可用"));
+                    res.targetSpeed = 0f;
+                    res.planLatencyMs = (float)sw.Elapsed.TotalMilliseconds;
+                    planLatencyMs = res.planLatencyMs;
+                    return res;
+                }
             }
-            else if (frame.status != 1)
-            {
-                res.valid = false;
-                res.stop = true;
-                res.stopReason = frame.status == 2 ? "道路置信度低" : (frame.status == 3 ? "未检测到有效道路" : "感知状态异常");
-                res.targetSpeed = 0f;
-                res.planLatencyMs = (float)sw.Elapsed.TotalMilliseconds;
-                planLatencyMs = res.planLatencyMs;
-                return res;
-            }
-            if (!frame.fitted || !frame.metricValid || (!lowConfCrawl && frame.confidence < 0.30f))
-            {
-                res.valid = false;
-                res.stop = true;
-                res.stopReason = "视觉拟合/标定不可用";
-                res.targetSpeed = 0f;
-                res.planLatencyMs = (float)sw.Elapsed.TotalMilliseconds;
-                planLatencyMs = res.planLatencyMs;
-                return res;
-            }
+            if (!lowConfCrawl) blindActive = false;
 
             // ---- Base path from vision center curve ----
             List<Vector2> basePts = ExtractCenter(frame);
@@ -139,7 +184,11 @@ namespace PatrolV2
             res.junctionInRange = junc != null && junc.xStart <= 6.2f;
             float cruise = Mathf.Clamp(cruiseSpeed, 0.25f, profile.maxSpeed);
             float targetSpeed = cruise;
-            if (lowConfCrawl) targetSpeed = Mathf.Min(targetSpeed, 0.30f);
+            if (lowConfCrawl)
+            {
+                targetSpeed = Mathf.Min(targetSpeed, 0.30f);
+                res.branchNote = "低置信度慢行 " + lowConfElapsed.ToString("F2") + "/6.00s " + lowConfDist.ToString("F2") + "/2.00m";
+            }
 
             // Confidence-based gentle slowdown.
             if (frame.confidence < 0.50f) targetSpeed = Mathf.Min(targetSpeed, 0.55f);
@@ -170,6 +219,9 @@ namespace PatrolV2
                     {
                         res.targetBranchAvailable = true;
                         useBranchArc = true;
+                        branchLocked = true;
+                        branchLockedTarget = targetBranch;
+                        branchLockedTime = Time.time;
                         buildArcParams(basePts, junc, left, frame, out arcStartX, out arcY0);
                         res.branchNote = left ? "视觉确认左分支" : "视觉确认右分支";
                         if (junc.xStart < 4.0f) targetSpeed = Mathf.Min(targetSpeed, 0.55f);
@@ -249,11 +301,81 @@ namespace PatrolV2
             // Creep floor: below ~0.15 m/s the wheel-collider drive cannot overcome tyre stiction,
             // which would deadlock the accel-ramp (target keeps resetting to 0.045 * currentSpeed=0).
             if (targetSpeed > 0f) targetSpeed = Mathf.Max(targetSpeed, 0.20f);
+            if (lowConfCrawl) targetSpeed = Mathf.Min(targetSpeed, 0.30f);
             res.valid = true;
             res.targetSpeed = Mathf.Clamp(targetSpeed, 0f, profile.maxSpeed);
+            if (!lowConfCrawl) lastGoodPath = new List<Vector2>(path);
+            if (branchLocked && targetBranch == branchLockedTarget) branchLockedTime = Time.time;
             res.planLatencyMs = (float)sw.Elapsed.TotalMilliseconds;
             planLatencyMs = res.planLatencyMs;
             return res;
+        }
+
+        private bool TryContinueBranchBlind(PerceptionFrame frame, float currentSpeed, int targetBranch,
+            float cruiseSpeed, VehicleProfile profile, float yawRate, PlannerResult res)
+        {
+            if (targetBranch != 1 && targetBranch != 2) return false;
+            if (!branchLocked || branchLockedTarget != targetBranch) return false;
+            if (lastGoodPath == null || lastGoodPath.Count < 3) return false;
+            float now = Time.time;
+            if (now - branchLockedTime > 3.5f) return false;
+            if (currentSpeed < 0.03f || currentSpeed > 1.0f) return false;
+            if (!blindActive)
+            {
+                blindActive = true; blindStartTime = now; blindDist = 0f;
+                blindPath = new List<Vector2>(lastGoodPath);
+            }
+            float dt = Mathf.Max(0.001f, Time.deltaTime);
+            float elapsed = now - blindStartTime;
+            if (elapsed > 2.5f || blindDist > 2.0f) return false;
+            float ds = Mathf.Max(0f, currentSpeed) * dt;
+            float dpsi = -yawRate * dt; // positive = left
+            float cs = Mathf.Cos(dpsi), sn = Mathf.Sin(dpsi);
+            var np = new List<Vector2>(blindPath.Count + 1);
+            np.Add(Vector2.zero);
+            for (int i = 0; i < blindPath.Count; i++)
+            {
+                Vector2 p = blindPath[i];
+                float rx = p.x - ds, ry = p.y;
+                Vector2 q = new Vector2(rx * cs + ry * sn, -rx * sn + ry * cs);
+                if (q.x < 0.10f) continue;
+                if (Vector2.Distance(np[np.Count - 1], q) > 0.025f) np.Add(q);
+            }
+            if (np.Count < 3) return false;
+            blindPath = np; blindDist += ds;
+            int n = blindPath.Count;
+            res.path = new List<Vector2>(blindPath);
+            res.curvature = new List<float>(n); res.speedLimit = new List<float>(n); res.sAlong = new List<float>(n);
+            float sAcc = 0f; res.sAlong.Add(0f);
+            for (int i = 1; i < n; i++) { sAcc += Vector2.Distance(blindPath[i - 1], blindPath[i]); res.sAlong.Add(sAcc); }
+            res.pathLength = sAcc;
+            const float latAccel = 0.85f;
+            for (int i = 0; i < n; i++)
+            {
+                float k = CurvatureAt(blindPath, i);
+                res.curvature.Add(k);
+                res.speedLimit.Add(Mathf.Min(cruiseSpeed, Mathf.Sqrt(latAccel / Mathf.Max(Mathf.Abs(k), 0.03f))));
+            }
+            float decel = 1.1f;
+            for (int i = n - 2; i >= 0; i--)
+            {
+                float dsg = Mathf.Max(0.01f, res.sAlong[i + 1] - res.sAlong[i]);
+                float vAllowed = Mathf.Sqrt(Mathf.Max(0f, res.speedLimit[i + 1] * res.speedLimit[i + 1] + 2f * decel * dsg));
+                res.speedLimit[i] = Mathf.Min(res.speedLimit[i], vAllowed);
+            }
+            float targetSpeed = Mathf.Min(Mathf.Min(cruiseSpeed, 0.55f), res.speedLimit[Mathf.Min(n - 1, 2)]);
+            targetSpeed = Mathf.Max(targetSpeed, currentSpeed - 1.6f * dt);
+            if (targetSpeed < 0.20f && elapsed < 2.2f) targetSpeed = 0.20f;
+            res.valid = true; res.stop = false; res.stopReason = "";
+            res.targetSpeed = Mathf.Clamp(targetSpeed, 0f, profile.maxSpeed);
+            res.branchTarget = targetBranch;
+            res.targetBranchAvailable = true;
+            res.branchNote = "视觉暂失：已确认支路轨迹盲行 " + elapsed.ToString("F1") + "s/" + blindDist.ToString("F2") + "m";
+            res.confidence = frame != null ? frame.confidence : 0f;
+            res.visionAge = 0f;
+            res.lateralDev = frame != null ? frame.lateralDev : 0f;
+            res.junctionInRange = false; res.activeJunction = null;
+            return true;
         }
 
         private bool HasNewFrame(PerceptionFrame frame, float age)

@@ -386,7 +386,7 @@ namespace PatrolV2
             }
             // Planner runs each physics step from the latest vision frame; no ground truth access.
             float lat;
-            currentPlan = planner.Build(vision.latest, vision.AgeSeconds, vehicle.actualSpeed, branchTarget, cruiseSpeed, vehicle.profile, out lat);
+            currentPlan = planner.Build(vision.latest, vision.AgeSeconds, vehicle.actualSpeed, branchTarget, cruiseSpeed, vehicle.profile, out lat, vehicle.actualYawRate);
             currentPlanLatencyMs = lat;
             if (currentPlan.stop) planStopDuration += dt; else planStopDuration = 0f;
             if (autoMode)

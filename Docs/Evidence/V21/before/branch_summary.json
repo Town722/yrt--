@@ -1,0 +1,16 @@
+{
+  "pose_s_m": 145.71,
+  "left_target": 1,
+  "right_target": 2,
+  "left_avail_time_s": 0.16,
+  "right_avail_time_s": 0.10,
+  "left_steer_cmd_min_deg": -0.28,
+  "left_steer_cmd_max_deg": 20.25,
+  "right_steer_cmd_min_deg": -20.25,
+  "right_steer_cmd_max_deg": 0.53,
+  "left_stop_samples": 275,
+  "right_stop_samples": 291,
+  "left_branch_note": "等待视觉路口候选",
+  "right_branch_note": "路口候选稳定中...",
+  "steer_signs_opposite": true
+}

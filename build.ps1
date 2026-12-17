@@ -15,5 +15,10 @@ while (-not $p.HasExited -and $sw.Elapsed.TotalSeconds -lt 300) { Start-Sleep -S
 if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force; throw 'Unity build timed out' }
 Select-String -Path $log -Pattern 'error CS|BuildPlayer result' | Select-Object -Last 4 | ForEach-Object { $_.Line }
 if ($p.ExitCode -ne 0) { throw "Unity build failed, exit=$($p.ExitCode), see $log" }
+$logText = Get-Content -LiteralPath $log -Raw -ErrorAction SilentlyContinue
+if ($logText -match 'error CS\d+') { throw "C# compile errors found in $log" }
+if ($logText -notmatch 'BuildPlayer result=Succeeded') { throw "BuildPlayer did not report Succeeded, see $log" }
 if (-not (Test-Path (Join-Path $root 'Build\Patrol.exe'))) { throw 'Build\Patrol.exe missing after build' }
+if (-not (Test-Path (Join-Path $root 'Build\Patrol_Data\Plugins\x86_64\PatrolRoad.dll'))) { throw 'PatrolRoad.dll missing in player build' }
+if (-not (Test-Path (Join-Path $root 'Build\Patrol_Data\Plugins\x86_64\opencv_world4100.dll'))) { throw 'opencv_world4100.dll missing in player build' }
 Write-Host "Build OK -> Build\Patrol.exe"

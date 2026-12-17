@@ -74,7 +74,7 @@ namespace PatrolV2
         public Camera algorithmCamera;
         public Camera displayCamera;
         public VehiclePhysicsController vehicle;
-        public float captureHz = 15f;
+        public float captureHz = 20f; // V2.1: target 20 Hz so measured update rate stays >=15 Hz under frame pacing
         public bool captureEnabled = true;
         public bool occludedForTest = false;
 
@@ -122,6 +122,8 @@ namespace PatrolV2
 
         public void Initialize(string streamingAssetsDir)
         {
+            // Prefab was serialized with the old 15 Hz target; enforce >=20 Hz at runtime.
+            if (captureHz < 19.5f) captureHz = 20f;
             if (initialized) return;
             initialized = true;
             try

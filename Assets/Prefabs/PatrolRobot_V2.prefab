@@ -1151,7 +1151,7 @@ MonoBehaviour:
   algorithmCamera: {fileID: 494657835013343509}
   displayCamera: {fileID: 2791980437460936225}
   vehicle: {fileID: 5710076300370691965}
-  captureHz: 15
+  captureHz: 20
   captureEnabled: 1
   occludedForTest: 0
 --- !u!1 &7278365065917046192

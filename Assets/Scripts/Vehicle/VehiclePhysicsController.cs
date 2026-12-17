@@ -174,7 +174,9 @@ namespace PatrolV2
                     wc.suspensionDistance = suspDist;
                     wc.forceAppPointDistance = 0.03f;
                     wc.mass = wheelMass;
-                    wc.wheelDampingRate = 0.25f;
+                    // V2.1: 0.25 damping produced ~2 N·m per wheel at 1 m/s (~63 N rolling drag = 2.6 m/s²),
+            // forcing ~8% longitudinal slip and inflating encoder distance. Small tyre rolling drag.
+                    wc.wheelDampingRate = 0.02f;
                     // Spring/damper sized for a 24 kg-class robot (critical-ish damping); the earlier 22k+ N/m values were car-scale and launched the chassis.
                     float staticLoad = (profile.mass + 4f * wheelMass) * 9.81f * 0.25f;
                     float springK = Mathf.Max(900f, staticLoad / (suspDist * targetPos) * 1.1f);
@@ -265,7 +267,7 @@ namespace PatrolV2
                 if (wheelColliders[i] != null)
                 {
                     wheelColliders[i].motorTorque = 0f;
-                    wheelColliders[i].brakeTorque = 30f;
+                    wheelColliders[i].brakeTorque = 7f;
                     wheelColliders[i].steerAngle = 0f;
                     if (colliderBasePos[i] != Vector3.zero) wheelColliders[i].transform.localPosition = colliderBasePos[i];
                 }
@@ -413,14 +415,16 @@ namespace PatrolV2
             float frontBrake = 0f, rearBrake = 0f;
             if (emergencyBrake)
             {
-                frontBrake = 26f;
-                rearBrake = 30f;
+                // Realistic braking: 24 kg, wheel radius 0.127 m. Requested torque is capped
+                // near the tyre friction limit instead of slamming the wheels with 30 N·m.
+                frontBrake = 4.5f;
+                rearBrake = 5.5f;
                 motorTorqueLeft = motorTorqueRight = 0f;
                 ineffectiveIntegral[RL] = ineffectiveIntegral[RR] = 0f;
             }
             else if (testMotorOverride)
             {
-                frontBrake = 8f;
+                frontBrake = 0f;
                 rearBrake = 0f;
                 motorTorqueLeft = overrideLeftTorque;
                 motorTorqueRight = overrideRightTorque;
@@ -428,9 +432,9 @@ namespace PatrolV2
             else if (Mathf.Abs(vCmd) < 0.01f)
             {
                 // Hold / park brake; avoid locking abruptly while still rolling fast.
-                float hold = Mathf.Lerp(20f, 12f, Mathf.Clamp01(Mathf.Abs(actualSpeed) / 0.8f));
-                if (!driveEnabled) hold = 26f;
-                frontBrake = Mathf.Min(hold, 18f);
+                float hold = Mathf.Lerp(7.0f, 4.0f, Mathf.Clamp01(Mathf.Abs(actualSpeed) / 0.8f));
+                if (!driveEnabled) hold = 7.0f;
+                frontBrake = Mathf.Min(hold, 4.5f);
                 rearBrake = hold;
                 motorTorqueLeft = 0f;
                 motorTorqueRight = 0f;
@@ -485,11 +489,21 @@ namespace PatrolV2
 
         private float ComputeRearTorque(int idx, float targetWheelSpeed, float currentOmega, float radius, float dt)
         {
-            float targetOmega = targetWheelSpeed / radius;
-            float err = targetOmega - currentOmega;
-            ineffectiveIntegral[idx] = Mathf.Clamp(ineffectiveIntegral[idx] + err * dt, -3f, 3f);
-            float t = KpSpeed * err + KiSpeed * ineffectiveIntegral[idx];
-            // If target is zero / opposite sign and wheel is already spinning that way, let brake handle it.
+            // V2.1: speed-tracking driver with a slip limiter. The old controller tracked wheel
+            // omega, so the tyre spun ~8% faster than the ground at steady state. Feedback now
+            // acts on chassis speed (targetWheelSpeed - actualSpeed), with an anti-slip torque
+            // reduction when the wheel surface speed exceeds ground speed.
+            float speedErr = targetWheelSpeed - actualSpeed;
+            ineffectiveIntegral[idx] = Mathf.Clamp(ineffectiveIntegral[idx] + speedErr * dt, -2f, 2f);
+            float t = (KpSpeed * 3.0f) * speedErr + (KiSpeed * 1.5f) * ineffectiveIntegral[idx];
+            float surface = currentOmega * radius;
+            float longSlip = surface - actualSpeed;
+            float dir = Mathf.Sign(targetWheelSpeed);
+            if (Mathf.Abs(targetWheelSpeed) > 1e-4f && dir * longSlip > 0.06f)
+            {
+                float fade = 1f - Mathf.Clamp01((dir * longSlip - 0.06f) / 0.12f);
+                t *= fade;
+            }
             return Mathf.Clamp(t, -profile.maxMotorTorque, profile.maxMotorTorque);
         }
 
