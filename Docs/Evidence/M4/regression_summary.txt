@@ -1,0 +1,13 @@
+physics.encoder_10rev_forward_back: PASS
+physics.encoder_single_wheel: PASS
+physics.straight: PASS
+physics.skidpad_left: PASS
+physics.skidpad_right: PASS
+physics.sturn: PASS
+physics.reverse: PASS
+physics.emergency_brake: PASS
+physics.low_friction: PASS
+physics.wheel_lift_rl: PASS
+physics.slope_10deg: PASS
+projection.max_error_px=0.7071 (PASS)
+vision.init_ok=True native_errors=0 occlusion_stop=True recover=True final_plan_valid=True final_plan_stop=False

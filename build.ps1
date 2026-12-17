@@ -1,0 +1,19 @@
+$ErrorActionPreference = 'Stop'
+$env:PATH = "$env:WINDIR\System32;$env:WINDIR;$env:WINDIR\System32\Wbem;$env:PATH"
+$root = $PSScriptRoot
+$unity = 'D:\G\ProfessionalSoftware\Editor\Unity.exe'
+if (-not (Test-Path $unity)) { throw "Unity editor not found: $unity" }
+$log = Join-Path $root 'Docs\Evidence\build_all.log'
+New-Item -ItemType Directory -Force -Path (Split-Path $log) | Out-Null
+$p = Start-Process -FilePath $unity -ArgumentList @(
+    '-batchmode', '-nographics', '-projectPath', $root,
+    '-executeMethod', 'PatrolV2.EditorTools.PatrolV2Builder.BuildAllAndPlayer',
+    '-quit', '-logFile', $log
+) -PassThru -WindowStyle Hidden
+$sw = [Diagnostics.Stopwatch]::StartNew()
+while (-not $p.HasExited -and $sw.Elapsed.TotalSeconds -lt 300) { Start-Sleep -Seconds 2 }
+if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force; throw 'Unity build timed out' }
+Select-String -Path $log -Pattern 'error CS|BuildPlayer result' | Select-Object -Last 4 | ForEach-Object { $_.Line }
+if ($p.ExitCode -ne 0) { throw "Unity build failed, exit=$($p.ExitCode), see $log" }
+if (-not (Test-Path (Join-Path $root 'Build\Patrol.exe'))) { throw 'Build\Patrol.exe missing after build' }
+Write-Host "Build OK -> Build\Patrol.exe"

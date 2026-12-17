@@ -1,0 +1,21 @@
+{
+  "route_length_m": 346.45,
+  "profile": "TOP_AKM_DL",
+  "weather": 0,
+  "elapsed_s": 473.72,
+  "s_final_m": 341.45,
+  "completed": true,
+  "max_lateral_dev_m": 0.164,
+  "mean_lateral_dev_m": 0.016,
+  "max_speed_mps": 0.742,
+  "max_abs_pitch_deg": 0.00,
+  "max_abs_roll_deg": 0.00,
+  "stop_time_s": 0.00,
+  "last_stop_reason": "",
+  "collision_count": 0,
+  "hard_collision_count": 0,
+  "min_confidence": 0.420,
+  "avg_vision_latency_ms": 3.30,
+  "avg_fps": 60.00,
+  "junction_events": 1552
+}

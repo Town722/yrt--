@@ -1,0 +1,532 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEditor;
+
+namespace PatrolV2.EditorTools
+{
+    public static class PatrolVehicleFactory
+    {
+        // Submesh / material indices for body: paint, graphite, metal, rubber, glass, light, accent, tail
+        private const int PAINT = 0, GRAPH = 1, METAL = 2, RUBBER = 3, GLASS = 4, LIGHT = 5, ACCENT = 6, TAIL = 7;
+        private const float R = 0.127f, T = 0.595f, L = 0.525f;
+
+        private static void Box(MB mb, int sub, float x, float y, float z, float sx, float sy, float sz, Quaternion? rot = null, float uv = 3f)
+        {
+            mb.AddBox(new Vector3(x, y, z), new Vector3(sx, sy, sz), Color.white, sub, rot, uv);
+        }
+
+        private static void Cyl(MB mb, int sub, Vector3 a, Vector3 b, float r0, float r1, int seg = 12, bool caps = true)
+        {
+            mb.AddCylinder(a, b, r0, r1, seg, Color.white, sub, caps, caps);
+        }
+
+        public static Mesh BuildWheelMesh(string assetPath)
+        {
+            var mb = new MB(4); // 0 rubber, 1 metal rim, 2 graphite hub/spoke, 3 paint accent
+            // Tire carcass: unit radius=1, unit width along X (-0.5..0.5).
+            mb.AddCylinder(new Vector3(-0.5f, 0, 0), new Vector3(0.5f, 0, 0), 1.0f, 1.0f, 28, Color.white, 0, false, false, 2f);
+            // Tire side walls (ring from inner rim 0.58 to tread 0.96).
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * 0.5f;
+                for (int i = 0; i < 28; i++)
+                {
+                    float a0 = i * Mathf.PI * 2f / 28f, a1 = (i + 1) * Mathf.PI * 2f / 28f;
+                    Vector3 dir0 = new Vector3(0, Mathf.Cos(a0), Mathf.Sin(a0));
+                    Vector3 dir1 = new Vector3(0, Mathf.Cos(a1), Mathf.Sin(a1));
+                    Vector3 pInner0 = new Vector3(x, 0, 0) + dir0 * 0.58f, pInner1 = new Vector3(x, 0, 0) + dir1 * 0.58f;
+                    Vector3 pOuter0 = new Vector3(x, 0, 0) + dir0 * 0.985f, pOuter1 = new Vector3(x, 0, 0) + dir1 * 0.985f;
+                    mb.AddQuad(0, pInner0, pOuter0, pOuter1, pInner1, Color.white, new Vector3(side, 0, 0),
+                        new Vector2(0.1f, i / 28f), new Vector2(0.22f, i / 28f), new Vector2(0.22f, (i + 1) / 28f), new Vector2(0.1f, (i + 1) / 28f));
+                }
+            }
+            // Tread lugs around circumference.
+            for (int i = 0; i < 20; i++)
+            {
+                float ang = i * Mathf.PI * 2f / 20f;
+                Vector3 pos = new Vector3(i % 2 == 0 ? 0.0f : 0.04f, Mathf.Cos(ang), Mathf.Sin(ang)) * 0.985f;
+                pos.x = 0f;
+                Quaternion q = Quaternion.AngleAxis(ang * Mathf.Rad2Deg, Vector3.right);
+                mb.AddBox(pos, new Vector3(0.96f, 0.05f, 0.10f), Color.white, 0, q, 2f);
+                // shoulder lugs alternating offsets
+                Vector3 p2 = new Vector3(0, Mathf.Cos(ang + 0.14f), Mathf.Sin(ang + 0.14f)) * 0.965f;
+                p2.x = (i % 2 == 0) ? -0.4f : 0.4f;
+                mb.AddBox(p2, new Vector3(0.16f, 0.045f, 0.08f), Color.white, 0, Quaternion.AngleAxis((ang + 0.14f) * Mathf.Rad2Deg, Vector3.right), 2f);
+            }
+            // Rim barrel & faces.
+            mb.AddCylinder(new Vector3(-0.44f, 0, 0), new Vector3(0.44f, 0, 0), 0.60f, 0.60f, 24, Color.white, 1, false, false, 2f);
+            mb.AddCylinder(new Vector3(0.40f, 0, 0), new Vector3(0.46f, 0, 0), 0.61f, 0.55f, 24, Color.white, 1, false, true, 2f);
+            mb.AddCylinder(new Vector3(-0.46f, 0, 0), new Vector3(-0.40f, 0, 0), 0.55f, 0.61f, 24, Color.white, 1, true, false, 2f);
+            // Spokes on both sides.
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float sx = side * 0.23f;
+                for (int s = 0; s < 5; s++)
+                {
+                    float deg = s * 72f + (side > 0 ? 0f : 36f);
+                    Vector3 radial = Quaternion.AngleAxis(deg, Vector3.right) * Vector3.up;
+                    Quaternion q = Quaternion.AngleAxis(deg, Vector3.right);
+                    mb.AddBox(new Vector3(sx, 0, 0) + radial * 0.39f, new Vector3(0.055f, 0.50f, 0.105f), Color.white, 2, q, 2f);
+                }
+                // Hub cap and bolts.
+                mb.AddCylinder(new Vector3(side * 0.20f, 0, 0), new Vector3(side * 0.30f, 0, 0), 0.17f, 0.14f, 16, Color.white, 2, true, true, 2f);
+                for (int b = 0; b < 5; b++)
+                {
+                    float deg = b * 72f;
+                    Vector3 radial = Quaternion.AngleAxis(deg, Vector3.right) * Vector3.up;
+                    mb.AddCylinder(new Vector3(side * 0.255f, 0, 0) + radial * 0.47f, new Vector3(side * 0.285f, 0, 0) + radial * 0.47f, 0.032f, 0.032f, 8, Color.white, 1, true, true, 2f);
+                }
+                // Orange rim accent ring (8 short segments).
+                for (int k = 0; k < 8; k++)
+                {
+                    float deg = k * 45f;
+                    Quaternion q = Quaternion.AngleAxis(deg, Vector3.right);
+                    Vector3 radial = q * Vector3.up;
+                    mb.AddBox(new Vector3(side * 0.265f, 0, 0) + radial * 0.68f, new Vector3(0.03f, 0.055f, 0.16f), Color.white, 3, q, 2f);
+                }
+            }
+            return SaveMesh(mb.ToMesh("Wheel_V2_Unit"), assetPath);
+        }
+
+        private static Mesh SaveMesh(Mesh mesh, string assetPath)
+        {
+            PatrolTexLib.EnsureDir(System.IO.Path.GetDirectoryName(assetPath).Replace("\\", "/"));
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(assetPath);
+            if (existing != null)
+            {
+                EditorUtility.CopySerialized(mesh, existing);
+                EditorUtility.SetDirty(existing);
+                Object.DestroyImmediate(mesh);
+                return existing;
+            }
+            AssetDatabase.CreateAsset(mesh, assetPath);
+            return mesh;
+        }
+
+        private static void AddFender(MB mb, float cx, float cz, float width, int sub, float arcDeg0 = 18f, float arcDeg1 = 162f, int seg = 7)
+        {
+            float rad = R + 0.055f;
+            float x0 = cx - width * 0.5f, x1 = cx + width * 0.5f;
+            for (int i = 0; i < seg; i++)
+            {
+                float d0 = Mathf.Lerp(arcDeg0, arcDeg1, i / (float)seg) * Mathf.Deg2Rad;
+                float d1 = Mathf.Lerp(arcDeg0, arcDeg1, (i + 1) / (float)seg) * Mathf.Deg2Rad;
+                Vector3 dir0 = new Vector3(0, Mathf.Sin(d0), Mathf.Cos(d0));
+                Vector3 dir1 = new Vector3(0, Mathf.Sin(d1), Mathf.Cos(d1));
+                Vector3 c = new Vector3(cx, R, cz);
+                Vector3 a = c + dir0 * rad + new Vector3(-width * 0.5f, 0, 0);
+                Vector3 b = c + dir0 * rad + new Vector3(width * 0.5f, 0, 0);
+                Vector3 cc = c + dir1 * rad + new Vector3(width * 0.5f, 0, 0);
+                Vector3 d = c + dir1 * rad + new Vector3(-width * 0.5f, 0, 0);
+                Vector3 hint = (dir0 + dir1) * 0.5f;
+                mb.AddQuad(sub, a, b, cc, d, Color.white, hint,
+                    new Vector2(0, i / (float)seg), new Vector2(1, i / (float)seg), new Vector2(1, (i + 1) / (float)seg), new Vector2(0, (i + 1) / (float)seg));
+                // side lip hanging down 0.025
+                Vector3 lipA = a + dir0 * 0.022f, lipB = d + dir1 * 0.022f;
+                mb.AddQuad(sub, a, lipA, lipB, d, Color.white, new Vector3(-1, 0, 0) + Vector3.down * 0.3f);
+                Vector3 lipC = b + dir0 * 0.022f, lipD = cc + dir1 * 0.022f;
+                mb.AddQuad(sub, b, cc, lipD, lipC, Color.white, new Vector3(1, 0, 0) + Vector3.down * 0.3f);
+            }
+            // fender bracket tubes to chassis
+            Cyl(mb, GRAPH, new Vector3(Mathf.Sign(cx) * 0.18f, 0.26f, cz), new Vector3(cx - Mathf.Sign(cx) * 0.07f, R + 0.06f, cz), 0.012f, 0.012f, 8);
+        }
+
+        private static void BuildSuspensionLOD0(MB mb, float sx, float sz)
+        {
+            float hx = Mathf.Sign(sx);
+            float xWheel = sx * (T * 0.5f), zWheel = sz * (L * 0.5f) * 1.0f;
+            // Actually wheelbase L is total; half = 0.2625; use L*0.5.
+            float halfL = L * 0.5f;
+            zWheel = sz * halfL;
+            // Lower A-arm tubes.
+            Cyl(mb, GRAPH, new Vector3(hx * 0.16f, 0.14f, zWheel - 0.08f), new Vector3(sx * 0.25f, 0.115f, zWheel), 0.013f, 0.013f, 8);
+            Cyl(mb, GRAPH, new Vector3(hx * 0.16f, 0.14f, zWheel + 0.08f), new Vector3(sx * 0.25f, 0.115f, zWheel), 0.013f, 0.013f, 8);
+            // Upper arm.
+            Cyl(mb, METAL, new Vector3(hx * 0.19f, 0.245f, zWheel - 0.05f), new Vector3(sx * 0.255f, 0.175f, zWheel), 0.011f, 0.011f, 8);
+            Cyl(mb, METAL, new Vector3(hx * 0.19f, 0.245f, zWheel + 0.05f), new Vector3(sx * 0.255f, 0.175f, zWheel), 0.011f, 0.011f, 8);
+            // Coilover: orange coil + metal damper.
+            Vector3 top = new Vector3(hx * 0.215f, 0.31f, zWheel);
+            Vector3 bot = new Vector3(sx * 0.255f, 0.135f, zWheel);
+            Vector3 midHi = Vector3.Lerp(top, bot, 0.18f), midLo = Vector3.Lerp(top, bot, 0.72f);
+            Cyl(mb, METAL, top, bot, 0.008f, 0.008f, 8);
+            Cyl(mb, PAINT, midHi, midLo, 0.026f, 0.026f, 12, true);
+            Cyl(mb, METAL, midHi + (midHi - midLo).normalized * 0.012f, midHi + (midHi - midLo).normalized * 0.028f, 0.034f, 0.034f, 12, true);
+            Cyl(mb, GRAPH, midLo, midLo + (bot - top).normalized * 0.045f, 0.022f, 0.022f, 12, true);
+            // Steering tie rod for front wheels.
+            if (sz > 0)
+            {
+                Cyl(mb, METAL, new Vector3(hx * 0.175f, 0.175f, zWheel - 0.03f), new Vector3(sx * 0.245f, 0.155f, zWheel - 0.03f), 0.009f, 0.009f, 8);
+                // hub carrier block
+                mb.AddBox(new Vector3(sx * 0.262f, R, zWheel), new Vector3(0.045f, 0.11f, 0.065f), Color.white, GRAPH, null, 3f);
+            }
+            else
+            {
+                // drive shaft to rear hub
+                Cyl(mb, METAL, new Vector3(hx * 0.16f, R, zWheel), new Vector3(sx * 0.252f, R, zWheel), 0.020f, 0.020f, 10);
+                mb.AddCylinder(new Vector3(sx * 0.258f, R, zWheel), new Vector3(sx * 0.272f, R, zWheel), 0.036f, 0.036f, 12, Color.white, METAL, true, true, 3f);
+            }
+        }
+
+        public static Mesh BuildBodyLOD0(string assetPath)
+        {
+            var mb = new MB(8);
+            float halfT = T * 0.5f, halfL = L * 0.5f;
+            // --- chassis frame ---
+            Box(mb, GRAPH, -0.165f, 0.155f, -0.01f, 0.052f, 0.058f, 0.86f);
+            Box(mb, GRAPH, 0.165f, 0.155f, -0.01f, 0.052f, 0.058f, 0.86f);
+            for (int i = 0; i < 4; i++)
+            {
+                float z = -0.36f + i * 0.23f;
+                Box(mb, GRAPH, 0, 0.155f, z, 0.38f, 0.045f, 0.055f);
+            }
+            // skid plate with ribs
+            Box(mb, GRAPH, 0, 0.088f, 0.02f, 0.36f, 0.026f, 0.62f);
+            Box(mb, METAL, -0.09f, 0.070f, 0.02f, 0.028f, 0.012f, 0.56f);
+            Box(mb, METAL, 0.09f, 0.070f, 0.02f, 0.028f, 0.012f, 0.56f);
+            Box(mb, GRAPH, 0, 0.105f, 0.41f, 0.34f, 0.028f, 0.14f, Quaternion.Euler(-18f, 0, 0));
+            // side rock sliders
+            Box(mb, GRAPH, -0.247f, 0.168f, -0.01f, 0.048f, 0.05f, 0.64f);
+            Box(mb, GRAPH, 0.247f, 0.168f, -0.01f, 0.048f, 0.05f, 0.64f);
+            Box(mb, METAL, -0.274f, 0.168f, -0.01f, 0.012f, 0.028f, 0.52f);
+            Box(mb, METAL, 0.274f, 0.168f, -0.01f, 0.012f, 0.028f, 0.52f);
+
+            // --- battery pack & straps ---
+            Box(mb, GRAPH, 0, 0.252f, -0.045f, 0.34f, 0.145f, 0.40f);
+            Box(mb, ACCENT, 0, 0.327f, 0.02f, 0.16f, 0.008f, 0.13f);
+            Box(mb, PAINT, 0, 0.329f, 0.02f, 0.09f, 0.006f, 0.07f);
+            Box(mb, METAL, -0.105f, 0.334f, -0.045f, 0.036f, 0.016f, 0.425f);
+            Box(mb, METAL, 0.105f, 0.334f, -0.045f, 0.036f, 0.016f, 0.425f);
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sz = -1; sz <= 1; sz += 2)
+                    mb.AddCylinder(new Vector3(sx * 0.15f, 0.330f, -0.045f + sz * 0.18f), new Vector3(sx * 0.15f, 0.342f, -0.045f + sz * 0.18f), 0.014f, 0.014f, 8, Color.white, METAL, true, true, 3f);
+            // cooling fins / electronics under deck (rear)
+            Box(mb, GRAPH, 0, 0.335f, -0.30f, 0.28f, 0.065f, 0.15f);
+            for (int i = 0; i < 5; i++) Box(mb, METAL, -0.10f + i * 0.05f, 0.372f, -0.30f, 0.014f, 0.02f, 0.13f);
+            // --- top deck ---
+            Box(mb, GRAPH, 0, 0.347f, 0.02f, 0.455f, 0.026f, 0.59f);
+            // orange side skirts with vents
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                Box(mb, PAINT, sx * 0.235f, 0.288f, -0.02f, 0.042f, 0.11f, 0.50f);
+                for (int i = 0; i < 4; i++)
+                    Box(mb, GRAPH, sx * 0.258f, 0.292f, -0.20f + i * 0.115f, 0.008f, 0.045f, 0.062f);
+                Box(mb, ACCENT, sx * 0.239f, 0.344f, -0.02f, 0.044f, 0.012f, 0.42f);
+            }
+            // front hood & rear cover panels (orange)
+            Box(mb, PAINT, 0, 0.378f, 0.355f, 0.40f, 0.038f, 0.20f, Quaternion.Euler(-4f, 0, 0));
+            Box(mb, GRAPH, 0, 0.360f, 0.232f, 0.40f, 0.02f, 0.06f);
+            Box(mb, PAINT, 0, 0.372f, -0.315f, 0.41f, 0.038f, 0.15f);
+            Box(mb, ACCENT, 0, 0.392f, 0.355f, 0.06f, 0.006f, 0.16f);
+            Box(mb, GRAPH, -0.16f, 0.398f, 0.355f, 0.04f, 0.008f, 0.14f);
+            Box(mb, GRAPH, 0.16f, 0.398f, 0.355f, 0.04f, 0.008f, 0.14f);
+            // --- front & rear bumpers ---
+            Box(mb, PAINT, 0, 0.205f, 0.475f, 0.47f, 0.065f, 0.085f);
+            Box(mb, GRAPH, 0, 0.252f, 0.48f, 0.34f, 0.035f, 0.075f);
+            Box(mb, PAINT, 0, 0.21f, -0.475f, 0.47f, 0.062f, 0.075f);
+            Box(mb, GRAPH, 0, 0.165f, 0.435f, 0.36f, 0.06f, 0.12f, Quaternion.Euler(-25f, 0, 0));
+            // front bull bar
+            Cyl(mb, METAL, new Vector3(-0.24f, 0.285f, 0.528f), new Vector3(0.24f, 0.285f, 0.528f), 0.016f, 0.016f, 10);
+            Cyl(mb, METAL, new Vector3(-0.20f, 0.19f, 0.528f), new Vector3(-0.20f, 0.285f, 0.528f), 0.014f, 0.014f, 10);
+            Cyl(mb, METAL, new Vector3(0.20f, 0.19f, 0.528f), new Vector3(0.20f, 0.285f, 0.528f), 0.014f, 0.014f, 10);
+            Cyl(mb, METAL, new Vector3(-0.20f, 0.19f, 0.528f), new Vector3(0, 0.19f, 0.528f), 0.014f, 0.014f, 10);
+            Cyl(mb, METAL, new Vector3(0, 0.19f, 0.528f), new Vector3(0.20f, 0.19f, 0.528f), 0.014f, 0.014f, 10);
+            // tow hook
+            Box(mb, PAINT, 0, 0.19f, 0.535f, 0.055f, 0.036f, 0.045f);
+            Cyl(mb, TAIL, new Vector3(-0.03f, 0.19f, 0.562f), new Vector3(0.03f, 0.19f, 0.562f), 0.011f, 0.011f, 8);
+            // rear tow hook
+            Box(mb, PAINT, 0, 0.185f, -0.525f, 0.05f, 0.032f, 0.035f);
+            // --- fenders ---
+            AddFender(mb, -halfT, halfL, 0.18f, PAINT);
+            AddFender(mb, halfT, halfL, 0.18f, PAINT);
+            AddFender(mb, -halfT, -halfL, 0.18f, PAINT);
+            AddFender(mb, halfT, -halfL, 0.18f, PAINT);
+
+            // --- camera mast & housing (camera optical center is root-local (0, 0.55, 0.70)) ---
+            mb.AddCylinder(new Vector3(0, 0.365f, 0.30f), new Vector3(0, 0.405f, 0.30f), 0.052f, 0.042f, 16, Color.white, METAL, true, true, 3f);
+            Cyl(mb, GRAPH, new Vector3(0, 0.405f, 0.30f), new Vector3(0, 0.70f, 0.30f), 0.018f, 0.016f, 12);
+            Cyl(mb, METAL, new Vector3(0, 0.70f, 0.30f), new Vector3(0, 0.592f, 0.668f), 0.015f, 0.013f, 12);
+            Cyl(mb, METAL, new Vector3(0, 0.70f, 0.30f), new Vector3(0, 0.67f, 0.24f), 0.011f, 0.011f, 8); // brace
+            // camera housing (top slightly above optical center at y=0.55)
+            Box(mb, GRAPH, 0, 0.552f, 0.70f, 0.086f, 0.064f, 0.072f);
+            Box(mb, GRAPH, 0, 0.587f, 0.70f, 0.10f, 0.012f, 0.082f); // sun shield
+            Box(mb, PAINT, 0, 0.552f, 0.662f, 0.09f, 0.044f, 0.012f); // orange rear cap
+            Cyl(mb, GRAPH, new Vector3(0, 0.55f, 0.735f), new Vector3(0, 0.55f, 0.752f), 0.026f, 0.027f, 16);
+            Cyl(mb, GLASS, new Vector3(0, 0.55f, 0.750f), new Vector3(0, 0.55f, 0.762f), 0.020f, 0.018f, 16);
+            // LED ring / indicator
+            Box(mb, LIGHT, 0.028f, 0.571f, 0.738f, 0.016f, 0.008f, 0.006f);
+            Box(mb, LIGHT, -0.012f, 0.571f, 0.738f, 0.008f, 0.008f, 0.006f);
+            // cable from mast to body
+            mb.AddTube(new[] { new Vector3(0.028f, 0.43f, 0.30f), new Vector3(0.06f, 0.40f, 0.24f), new Vector3(0.08f, 0.355f, 0.12f) }, 0.007f, 6, Color.white, RUBBER);
+
+            // --- headlights & taillights ---
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                Cyl(mb, GRAPH, new Vector3(sx * 0.145f, 0.375f, 0.445f), new Vector3(sx * 0.145f, 0.375f, 0.468f), 0.036f, 0.033f, 16);
+                Cyl(mb, LIGHT, new Vector3(sx * 0.145f, 0.375f, 0.466f), new Vector3(sx * 0.145f, 0.375f, 0.475f), 0.029f, 0.027f, 16);
+                Cyl(mb, GRAPH, new Vector3(sx * 0.15f, 0.36f, -0.388f), new Vector3(sx * 0.15f, 0.36f, -0.406f), 0.03f, 0.028f, 14);
+                Cyl(mb, TAIL, new Vector3(sx * 0.15f, 0.36f, -0.404f), new Vector3(sx * 0.15f, 0.36f, -0.412f), 0.023f, 0.021f, 14);
+            }
+            Box(mb, ACCENT, 0, 0.292f, -0.514f, 0.17f, 0.045f, 0.01f);
+            Box(mb, GRAPH, 0, 0.292f, -0.521f, 0.13f, 0.028f, 0.006f);
+            Box(mb, TAIL, 0, 0.31f, -0.393f, 0.26f, 0.012f, 0.01f);
+
+            // --- suspension & drive for 4 corners ---
+            BuildSuspensionLOD0(mb, -halfT, 1f);
+            BuildSuspensionLOD0(mb, halfT, 1f);
+            BuildSuspensionLOD0(mb, -halfT, -1f);
+            BuildSuspensionLOD0(mb, halfT, -1f);
+            // steering rack
+            Cyl(mb, GRAPH, new Vector3(-0.17f, 0.175f, 0.225f), new Vector3(0.17f, 0.175f, 0.225f), 0.020f, 0.020f, 10);
+            Box(mb, METAL, 0, 0.19f, 0.225f, 0.10f, 0.07f, 0.07f);
+            // rear motors & gearboxes
+            Cyl(mb, GRAPH, new Vector3(-0.21f, 0.19f, -0.21f), new Vector3(-0.08f, 0.19f, -0.21f), 0.048f, 0.048f, 16);
+            Cyl(mb, METAL, new Vector3(-0.075f, 0.19f, -0.21f), new Vector3(-0.01f, 0.19f, -0.21f), 0.042f, 0.035f, 16);
+            Cyl(mb, GRAPH, new Vector3(0.21f, 0.19f, -0.21f), new Vector3(0.08f, 0.19f, -0.21f), 0.048f, 0.048f, 16);
+            Cyl(mb, METAL, new Vector3(0.075f, 0.19f, -0.21f), new Vector3(0.01f, 0.19f, -0.21f), 0.042f, 0.035f, 16);
+            Box(mb, METAL, -0.155f, 0.172f, -0.24f, 0.075f, 0.115f, 0.125f);
+            Box(mb, METAL, 0.155f, 0.172f, -0.24f, 0.075f, 0.115f, 0.125f);
+            // cables
+            mb.AddTube(new[] { new Vector3(-0.14f, 0.25f, 0.14f), new Vector3(-0.19f, 0.22f, -0.04f), new Vector3(-0.16f, 0.205f, -0.17f) }, 0.009f, 6, Color.white, RUBBER);
+            mb.AddTube(new[] { new Vector3(0.14f, 0.25f, 0.14f), new Vector3(0.19f, 0.22f, -0.04f), new Vector3(0.16f, 0.205f, -0.17f) }, 0.009f, 6, Color.white, RUBBER);
+            mb.AddTube(new[] { new Vector3(0.0f, 0.25f, 0.14f), new Vector3(0.0f, 0.30f, 0.20f), new Vector3(0.0f, 0.35f, 0.26f) }, 0.010f, 6, Color.white, RUBBER);
+
+            // --- roof sensors ---
+            // lidar
+            Cyl(mb, METAL, new Vector3(0, 0.36f, -0.17f), new Vector3(0, 0.405f, -0.17f), 0.055f, 0.052f, 16);
+            Cyl(mb, GRAPH, new Vector3(0, 0.405f, -0.17f), new Vector3(0, 0.458f, -0.17f), 0.058f, 0.056f, 20);
+            Cyl(mb, PAINT, new Vector3(0, 0.458f, -0.17f), new Vector3(0, 0.468f, -0.17f), 0.058f, 0.052f, 20);
+            Cyl(mb, GLASS, new Vector3(0, 0.424f, -0.17f), new Vector3(0, 0.444f, -0.17f), 0.060f, 0.060f, 20, false);
+            // GPS dome
+            Cyl(mb, GRAPH, new Vector3(-0.15f, 0.36f, -0.30f), new Vector3(-0.15f, 0.375f, -0.30f), 0.024f, 0.024f, 12);
+            mb.AddSphere(new Vector3(-0.15f, 0.392f, -0.30f), new Vector3(0.038f, 0.024f, 0.038f), 6, 12, Color.white, ACCENT);
+            // whip antenna
+            Cyl(mb, GRAPH, new Vector3(0.165f, 0.36f, -0.30f), new Vector3(0.165f, 0.78f, -0.30f), 0.006f, 0.003f, 6);
+            mb.AddSphere(new Vector3(0.165f, 0.785f, -0.30f), new Vector3(0.012f, 0.012f, 0.012f), 5, 8, Color.white, PAINT);
+            // e-stop
+            Cyl(mb, GRAPH, new Vector3(0.13f, 0.36f, -0.115f), new Vector3(0.13f, 0.378f, -0.115f), 0.030f, 0.028f, 14);
+            Cyl(mb, PAINT, new Vector3(0.13f, 0.378f, -0.115f), new Vector3(0.13f, 0.392f, -0.115f), 0.036f, 0.032f, 14);
+            Cyl(mb, TAIL, new Vector3(0.13f, 0.392f, -0.115f), new Vector3(0.13f, 0.402f, -0.115f), 0.022f, 0.020f, 14);
+            // status beacon
+            Cyl(mb, METAL, new Vector3(-0.13f, 0.36f, -0.115f), new Vector3(-0.13f, 0.395f, -0.115f), 0.018f, 0.018f, 10);
+            Cyl(mb, LIGHT, new Vector3(-0.13f, 0.395f, -0.115f), new Vector3(-0.13f, 0.44f, -0.115f), 0.022f, 0.016f, 10);
+
+            // --- bolts / rivets on panels ---
+            for (int i = 0; i < 6; i++)
+            {
+                float x = (i % 2 == 0 ? -0.17f : 0.17f);
+                float z = 0.275f + (i / 2) * 0.075f;
+                mb.AddCylinder(new Vector3(x, 0.397f, z), new Vector3(x, 0.405f, z), 0.010f, 0.010f, 8, Color.white, METAL, true, true, 3f);
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                float x = (i % 2 == 0 ? -0.145f : 0.145f);
+                float z = -0.275f - (i / 2) * 0.075f;
+                mb.AddCylinder(new Vector3(x, 0.391f, z), new Vector3(x, 0.399f, z), 0.010f, 0.010f, 8, Color.white, METAL, true, true, 3f);
+            }
+            return SaveMesh(mb.ToMesh("PatrolBody_V2_LOD0"), assetPath);
+        }
+
+        public static Mesh BuildBodyLOD1(string assetPath)
+        {
+            var mb = new MB(8);
+            float halfL = L * 0.5f, halfT = T * 0.5f;
+            Box(mb, GRAPH, 0, 0.155f, -0.01f, 0.40f, 0.06f, 0.84f);
+            Box(mb, GRAPH, 0, 0.252f, -0.045f, 0.34f, 0.145f, 0.40f);
+            Box(mb, GRAPH, 0, 0.347f, 0.02f, 0.455f, 0.03f, 0.59f);
+            Box(mb, PAINT, 0, 0.378f, 0.355f, 0.40f, 0.04f, 0.20f, Quaternion.Euler(-4f, 0, 0));
+            Box(mb, PAINT, 0, 0.372f, -0.315f, 0.41f, 0.04f, 0.15f);
+            Box(mb, PAINT, -0.235f, 0.288f, -0.02f, 0.045f, 0.11f, 0.50f);
+            Box(mb, PAINT, 0.235f, 0.288f, -0.02f, 0.045f, 0.11f, 0.50f);
+            Box(mb, PAINT, 0, 0.205f, 0.475f, 0.47f, 0.065f, 0.085f);
+            Box(mb, PAINT, 0, 0.21f, -0.475f, 0.47f, 0.062f, 0.075f);
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sz = -1; sz <= 1; sz += 2)
+                    AddFender(mb, sx * halfT, sz * halfL, 0.18f, PAINT, 22f, 158f, 4);
+            Cyl(mb, METAL, new Vector3(0, 0.40f, 0.30f), new Vector3(0, 0.70f, 0.30f), 0.017f, 0.016f, 8);
+            Cyl(mb, METAL, new Vector3(0, 0.70f, 0.30f), new Vector3(0, 0.592f, 0.668f), 0.014f, 0.013f, 8);
+            Box(mb, GRAPH, 0, 0.552f, 0.70f, 0.086f, 0.064f, 0.072f);
+            Cyl(mb, GLASS, new Vector3(0, 0.55f, 0.745f), new Vector3(0, 0.55f, 0.760f), 0.022f, 0.020f, 10);
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                Cyl(mb, LIGHT, new Vector3(sx * 0.145f, 0.375f, 0.462f), new Vector3(sx * 0.145f, 0.375f, 0.475f), 0.030f, 0.028f, 10);
+                Cyl(mb, TAIL, new Vector3(sx * 0.15f, 0.36f, -0.400f), new Vector3(sx * 0.15f, 0.36f, -0.412f), 0.025f, 0.023f, 10);
+            }
+            Cyl(mb, GRAPH, new Vector3(0, 0.36f, -0.17f), new Vector3(0, 0.45f, -0.17f), 0.056f, 0.056f, 12);
+            return SaveMesh(mb.ToMesh("PatrolBody_V2_LOD1"), assetPath);
+        }
+
+        public static Mesh BuildBodyLOD2(string assetPath)
+        {
+            var mb = new MB(8);
+            Box(mb, GRAPH, 0, 0.20f, 0f, 0.44f, 0.17f, 0.84f);
+            Box(mb, PAINT, 0, 0.36f, 0.06f, 0.42f, 0.15f, 0.58f);
+            Box(mb, PAINT, 0, 0.24f, 0.47f, 0.47f, 0.10f, 0.10f);
+            Box(mb, GRAPH, 0, 0.56f, 0.70f, 0.09f, 0.07f, 0.07f);
+            return SaveMesh(mb.ToMesh("PatrolBody_V2_LOD2"), assetPath);
+        }
+
+        public static GameObject BuildPrefab(PatrolMatLib mats, string prefabPath)
+        {
+            string meshDir = "Assets/Generated/Meshes";
+            var wheelUnit = BuildWheelMesh(meshDir + "/Wheel_V2_Unit.asset");
+            var lod0 = BuildBodyLOD0(meshDir + "/PatrolBody_V2_LOD0.asset");
+            var lod1 = BuildBodyLOD1(meshDir + "/PatrolBody_V2_LOD1.asset");
+            var lod2 = BuildBodyLOD2(meshDir + "/PatrolBody_V2_LOD2.asset");
+
+            Material[] bodyMats = { mats.carPaint, mats.carGraphite, mats.carMetal, mats.carRubber, mats.carGlass, mats.carLight, mats.carAccent, mats.carTail };
+            Material[] wheelMats = { mats.carRubber, mats.carMetal, mats.carGraphite, mats.carPaint };
+            int vehicleLayer = LayerMask.NameToLayer("Vehicle");
+            if (vehicleLayer < 0) vehicleLayer = 8;
+
+            var root = new GameObject("PatrolRobot_V2");
+            root.layer = vehicleLayer;
+
+            var rb = root.AddComponent<Rigidbody>();
+            rb.mass = 24f;
+            rb.drag = 0.06f;
+            rb.angularDrag = 0.7f;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+
+            var ctrl = root.AddComponent<VehiclePhysicsController>();
+            var vis = root.AddComponent<VisionPerception>();
+
+            var proxy = new GameObject("CollisionProxy");
+            proxy.transform.SetParent(root.transform, false);
+            proxy.layer = vehicleLayer;
+            var box = proxy.AddComponent<BoxCollider>();
+            box.size = new Vector3(T - 0.04f, 0.30f, 0.92f);
+            box.center = new Vector3(0f, 0.25f, 0.02f);
+            ctrl.collisionProxy = proxy.transform;
+
+            // ---- Body visual with LODGroup ----
+            var bodyVisual = new GameObject("BodyVisual");
+            bodyVisual.transform.SetParent(root.transform, false);
+            bodyVisual.layer = vehicleLayer;
+            var lodGroup = bodyVisual.AddComponent<LODGroup>();
+            var lodRenderersList = new List<Renderer>[3];
+            for (int li = 0; li < 3; li++)
+            {
+                var lodGo = new GameObject("LOD" + li);
+                lodGo.transform.SetParent(bodyVisual.transform, false);
+                lodGo.layer = vehicleLayer;
+                var mf = lodGo.AddComponent<MeshFilter>();
+                mf.sharedMesh = li == 0 ? lod0 : (li == 1 ? lod1 : lod2);
+                var mr = lodGo.AddComponent<MeshRenderer>();
+                mr.sharedMaterials = matsArrayFor(li, bodyMats);
+                mr.shadowCastingMode = li < 2 ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = true;
+                mr.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+                mr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+                lodRenderersList[li] = new List<Renderer> { mr };
+            }
+            LOD[] lods = new LOD[3];
+            lods[0] = new LOD(0.55f, lodRenderersList[0].ToArray());
+            lods[1] = new LOD(0.16f, lodRenderersList[1].ToArray());
+            lods[2] = new LOD(0.045f, lodRenderersList[2].ToArray());
+            lodGroup.SetLODs(lods);
+            lodGroup.RecalculateBounds();
+            lodGroup.fadeMode = LODFadeMode.None;
+            ctrl.bodyVisual = bodyVisual.transform;
+            ctrl.lodGroup = lodGroup;
+
+            // ---- Cameras ----
+            float fov = 2f * Mathf.Atan(120f / 210f) * Mathf.Rad2Deg;
+            int mask = ~(1 << vehicleLayer);
+            var algGo = new GameObject("AlgCamera");
+            algGo.transform.SetParent(root.transform, false);
+            algGo.transform.localPosition = new Vector3(0f, 0.55f, 0.70f);
+            algGo.transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
+            var algCam = algGo.AddComponent<Camera>();
+            algCam.fieldOfView = fov;
+            algCam.nearClipPlane = 0.05f;
+            algCam.farClipPlane = 80f;
+            algCam.cullingMask = mask;
+            algCam.clearFlags = CameraClearFlags.Skybox;
+            algCam.allowHDR = false;
+            algCam.allowMSAA = false;
+            algCam.enabled = false;
+            algCam.depth = -5;
+
+            var dispGo = new GameObject("DisplayCamera");
+            dispGo.transform.SetParent(root.transform, false);
+            dispGo.transform.localPosition = new Vector3(0f, 0.55f, 0.70f);
+            dispGo.transform.localRotation = Quaternion.Euler(12f, 0f, 0f);
+            var dispCam = dispGo.AddComponent<Camera>();
+            dispCam.fieldOfView = fov;
+            dispCam.nearClipPlane = 0.05f;
+            dispCam.farClipPlane = 160f;
+            dispCam.cullingMask = mask;
+            dispCam.clearFlags = CameraClearFlags.Skybox;
+            dispCam.allowHDR = false;
+            dispCam.allowMSAA = false;
+            dispCam.aspect = 4f / 3f;
+            dispCam.depth = -4;
+            dispCam.enabled = false;
+
+            vis.algorithmCamera = algCam;
+            vis.displayCamera = dispCam;
+            vis.vehicle = ctrl;
+
+            // ---- Wheel visuals ----
+            string[] tags = { "FL", "FR", "RL", "RR" };
+            float[] sxArr = { -1f, 1f, -1f, 1f };
+            float[] szArr = { 1f, 1f, -1f, -1f };
+            ctrl.knuckles = new Transform[4];
+            ctrl.wheelVisuals = new Transform[4];
+            for (int i = 0; i < 4; i++)
+            {
+                var knuckle = new GameObject("Wheel_" + tags[i] + "_Knuckle");
+                knuckle.transform.SetParent(root.transform, false);
+                knuckle.transform.localPosition = new Vector3(sxArr[i] * T * 0.5f, R, szArr[i] * L * 0.5f);
+                knuckle.layer = vehicleLayer;
+                var wv = new GameObject("Wheel_" + tags[i] + "_Visual");
+                wv.transform.SetParent(knuckle.transform, false);
+                wv.transform.localPosition = Vector3.zero;
+                wv.transform.localRotation = Quaternion.identity;
+                wv.transform.localScale = new Vector3(0.115f, R, R);
+                wv.layer = vehicleLayer;
+                var wmf = wv.AddComponent<MeshFilter>();
+                wmf.sharedMesh = wheelUnit;
+                var wmr = wv.AddComponent<MeshRenderer>();
+                wmr.sharedMaterials = wheelMats;
+                wmr.receiveShadows = true;
+                wmr.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+                ctrl.knuckles[i] = knuckle.transform;
+                ctrl.wheelVisuals[i] = wv.transform;
+
+                var wcGo = new GameObject("WheelCollider_" + tags[i]);
+                wcGo.transform.SetParent(root.transform, false);
+                wcGo.transform.localPosition = new Vector3(sxArr[i] * T * 0.5f, R, szArr[i] * L * 0.5f);
+                wcGo.layer = vehicleLayer;
+                var wc = wcGo.AddComponent<WheelCollider>();
+                wc.radius = R;
+                wc.suspensionDistance = 0.06f;
+                wc.mass = 0.8f;
+                wc.wheelDampingRate = 0.15f;
+                wc.center = Vector3.zero;
+                wc.suspensionSpring = new JointSpring { spring = 38000f, damper = 2300f, targetPosition = 0.5f };
+                wc.forwardFriction = new WheelFrictionCurve { extremumSlip = 0.35f, extremumValue = 1.0f, asymptoteSlip = 0.85f, asymptoteValue = 0.78f, stiffness = 1.35f };
+                wc.sidewaysFriction = new WheelFrictionCurve { extremumSlip = 0.18f, extremumValue = 1.0f, asymptoteSlip = 0.55f, asymptoteValue = 0.86f, stiffness = 1.7f };
+            }
+            var wcs = root.GetComponentsInChildren<WheelCollider>(true);
+            // Deterministic order FL, FR, RL, RR
+            ctrl.wheelColliders = new WheelCollider[4];
+            for (int i = 0; i < 4; i++)
+            {
+                foreach (var w in wcs) if (w.gameObject.name == "WheelCollider_" + tags[i]) ctrl.wheelColliders[i] = w;
+            }
+
+            PatrolTexLib.EnsureDir("Assets/Prefabs");
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+            Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private static Material[] matsArrayFor(int lod, Material[] bodyMats)
+        {
+            return bodyMats;
+        }
+    }
+}

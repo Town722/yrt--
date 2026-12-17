@@ -1,0 +1,350 @@
+// PatrolForest V2 native bridge: extends V1 ResetRoad/ReadRoad while exposing
+// versioned perception output (BEV edges, center curve, confidence, junctions).
+#include "vnav/bev.h"
+#include "vnav/junction.h"
+#include "vnav/road.h"
+
+#include <opencv2/imgproc.hpp>
+#include <opencv2/imgcodecs.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
+
+using namespace vnav;
+
+namespace {
+constexpr int kMaxCenter = 64;
+constexpr int kMaxEdge = 128;
+constexpr int kMaxJunction = 8;
+constexpr int kMaxJType = 24;
+constexpr int kMaxJState = 16;
+constexpr int kStructVersion = 2;
+
+struct VnavFrameV2 {
+  int32_t version;
+  int32_t struct_size;
+  int32_t width;
+  int32_t height;
+  int64_t timestamp_ns;
+  int32_t frame_idx;
+  int32_t status;       // 1=OK, 2=LOW_CONF, 3=NO_ROAD, 4=INVALID_INPUT, 5=NOT_READY
+  int32_t error_code;   // 0=OK, 1=uncalibrated(metric invalid), <0 internal error
+  float confidence;
+  float seed_score;
+  float lateral_dev_m;
+  float heading_dev;
+  float curvature;
+  float width_near;
+  float mask_area_m2;
+  float shadow_ratio;
+  float blown_ratio;
+  float lookahead_x;
+  float lookahead_y;
+  int32_t appearance_frozen;
+  int32_t fitted;
+  int32_t metric_valid;
+  int32_t center_n;
+  float center_x[kMaxCenter];
+  float center_y[kMaxCenter];
+  float center_conf[kMaxCenter];
+  int32_t left_n;
+  float left_x[kMaxEdge];
+  float left_y[kMaxEdge];
+  int32_t right_n;
+  float right_x[kMaxEdge];
+  float right_y[kMaxEdge];
+  int32_t junction_n;
+  float junc_x_start[kMaxJunction];
+  float junc_x_end[kMaxJunction];
+  float junc_ext_l[kMaxJunction];
+  float junc_ext_r[kMaxJunction];
+  float junc_depth[kMaxJunction];
+  float junc_conf[kMaxJunction];
+  int32_t junc_has_l[kMaxJunction];
+  int32_t junc_has_r[kMaxJunction];
+  int32_t junc_forward[kMaxJunction];
+  int32_t junc_rejected[kMaxJunction];
+  int32_t junc_exit_mask[kMaxJunction];
+  char junc_type[kMaxJunction * kMaxJType];
+  char junc_state[kMaxJunction * kMaxJState];
+  int32_t stop_active;
+  float stop_x;
+  float stop_y;
+};
+
+static Config g_cfg;
+static BevMapper g_mapper;
+static RoadSegmenter g_segmenter;
+static bool g_ready = false;
+
+void set_jstr(char* dst, int idx, int stride, const std::string& s) {
+  char* p = dst + idx * stride;
+  std::memset(p, 0, stride);
+  if (stride <= 0) return;
+  std::strncpy(p, s.c_str(), static_cast<size_t>(stride - 1));
+}
+
+#ifdef _WIN32
+std::wstring widen_utf8(const char* s) {
+  if (!s || !*s) return std::wstring();
+  int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, nullptr, 0);
+  if (n <= 0) return std::wstring();
+  std::wstring w(static_cast<size_t>(n - 1), L'\0');
+  MultiByteToWideChar(CP_UTF8, 0, s, -1, &w[0], n);
+  return w;
+}
+#endif
+
+// Config::load uses narrow paths; on Windows copy non-ANSI paths to an ASCII temp file.
+bool load_config_robust(const char* path, std::string& err) {
+  if (g_cfg.load(path, err)) return true;
+#ifdef _WIN32
+  std::wstring w = widen_utf8(path);
+  if (w.empty()) return false;
+  FILE* src = _wfopen(w.c_str(), L"rb");
+  if (!src) return false;
+  char temp_dir[MAX_PATH] = {0};
+  char temp_name[MAX_PATH] = {0};
+  uint32_t td = GetTempPathA(MAX_PATH, temp_dir);
+  if (td == 0 || td >= MAX_PATH) { std::fclose(src); return false; }
+  if (GetTempFileNameA(temp_dir, "vnc", 0, temp_name) == 0) { std::fclose(src); return false; }
+  FILE* dst = std::fopen(temp_name, "wb");
+  if (!dst) { std::fclose(src); DeleteFileA(temp_name); return false; }
+  char buf[4096];
+  size_t n = 0;
+  while ((n = std::fread(buf, 1, sizeof(buf), src)) > 0) std::fwrite(buf, 1, n, dst);
+  std::fclose(src);
+  std::fclose(dst);
+  bool ok = g_cfg.load(temp_name, err);
+  DeleteFileA(temp_name);
+  return ok;
+#else
+  return false;
+#endif
+}
+
+void reset_output(VnavFrameV2* out) {
+  if (!out) return;
+  std::memset(out, 0, sizeof(VnavFrameV2));
+  out->version = kStructVersion;
+  out->struct_size = static_cast<int32_t>(sizeof(VnavFrameV2));
+}
+}  // namespace
+
+extern "C" {
+
+__declspec(dllexport) int VnavV2_Version() { return kStructVersion; }
+__declspec(dllexport) int VnavV2_StructSize() { return static_cast<int>(sizeof(VnavFrameV2)); }
+
+// Keep V1 API unchanged for compatibility.
+__declspec(dllexport) int ResetRoad(const char* path) {
+  try {
+    g_ready = false;
+    g_cfg = Config();
+    g_segmenter = RoadSegmenter();
+    std::string err;
+    if (!load_config_robust(path, err)) return 0;
+    g_mapper.configure(g_cfg);
+    g_segmenter.configure(g_cfg, g_mapper.grid);
+    g_ready = g_mapper.metric_valid;
+    return g_ready ? 1 : 0;
+  } catch (...) {
+    return 0;
+  }
+}
+
+__declspec(dllexport) int ReadRoad(unsigned char* pixels, float* left, float* score) {
+  try {
+    if (!g_ready || !pixels || !left || !score) return -1;
+    cv::Mat rgb(240, 320, CV_8UC3, pixels), bgr;
+    cv::flip(rgb, bgr, 0);
+    cv::cvtColor(bgr, bgr, cv::COLOR_RGB2BGR);
+    auto s = g_segmenter.process(g_mapper.warp(bgr), g_mapper.valid_mask);
+    double q = clampd(.45 + .55 * s.seed_score, 0., 1.);
+    if (s.appearance_frozen) q *= .8;
+    if (s.mask_area_m2 < .4) q *= .4;
+    auto g = analyze_road(s.mask, g_mapper.grid, g_cfg, q);
+    *score = float(g.conf);
+    *left = float(g.center_at(2.0));
+    return g.fitted && std::isfinite(*left) && std::isfinite(*score) ? 1 : 0;
+  } catch (...) {
+    return -1;
+  }
+}
+
+__declspec(dllexport) int VnavV2_Reset(const char* cfg_path) {
+  try {
+    g_ready = false;
+    g_cfg = Config();
+    g_segmenter = RoadSegmenter();
+    std::string err;
+    if (!cfg_path || !*cfg_path || !load_config_robust(cfg_path, err)) return 0;
+    g_mapper.configure(g_cfg);
+    g_segmenter.configure(g_cfg, g_mapper.grid);
+    if (!g_mapper.metric_valid) return -2;
+    g_ready = true;
+    return 1;
+  } catch (...) {
+    return -1;
+  }
+}
+
+// Ground-plane point (x forward, y left relative to camera ground point) -> input pixel.
+__declspec(dllexport) int VnavV2_ProjectGround(float x, float y, float* u, float* v) {
+  if (!g_ready || !u || !v) return 0;
+  const Calib& c = g_mapper.cam;
+  const double th = c.pitch_deg * kPi / 180.0;
+  const double cs = std::cos(th), sn = std::sin(th);
+  const double xc = -static_cast<double>(y);
+  const double yc = c.height_m * cs - static_cast<double>(x) * sn;
+  const double zc = static_cast<double>(x) * cs + c.height_m * sn;
+  if (zc <= 0.05) return 0;
+  const double uu = c.fx * xc / zc + c.cx;
+  const double vv = c.fy * yc / zc + c.cy;
+  *u = static_cast<float>(uu);
+  *v = static_cast<float>(vv);
+  return (uu >= 0 && uu <= c.width && vv >= 0 && vv <= c.height) ? 1 : 2;
+}
+
+__declspec(dllexport) int VnavV2_Process(const unsigned char* pixels, int width, int height,
+                                         int64_t timestamp_ns, int frame_idx,
+                                         float wheel_speed_left, float wheel_speed_right,
+                                         int input_bottom_up, VnavFrameV2* out) {
+  if (!out) return -1;
+  reset_output(out);
+  out->width = width;
+  out->height = height;
+  out->timestamp_ns = timestamp_ns;
+  out->frame_idx = frame_idx;
+  if (!pixels || width <= 0 || height <= 0) {
+    out->status = 4;
+    out->error_code = -2;
+    out->stop_active = 1;
+    return -1;
+  }
+  if (!g_ready) {
+    out->status = 5;
+    out->error_code = -3;
+    out->stop_active = 1;
+    return -1;
+  }
+  try {
+    cv::Mat rgb(height, width, CV_8UC3, const_cast<unsigned char*>(pixels));
+    cv::Mat bgr;
+    if (input_bottom_up) cv::flip(rgb, bgr, 0);
+    else bgr = rgb.clone();
+    cv::cvtColor(bgr, bgr, cv::COLOR_RGB2BGR);
+
+    const cv::Mat bev = g_mapper.warp(bgr);
+    const auto seg = g_segmenter.process(bev, g_mapper.valid_mask);
+    if (const char* dm = std::getenv("VNAV_DUMP_MASK")) {
+      cv::imwrite(std::string(dm), seg.mask);
+      cv::imwrite(std::string(dm) + ".bev.png", bev);
+      cv::imwrite(std::string(dm) + ".valid.png", g_mapper.valid_mask);
+    }
+    double q = clampd(.45 + .55 * seg.seed_score, 0., 1.);
+    if (seg.appearance_frozen) q *= .8;
+    if (seg.mask_area_m2 < .4) q *= .4;
+    const RoadGeom g = analyze_road(seg.mask, g_mapper.grid, g_cfg, q);
+
+    out->confidence = static_cast<float>(g.conf);
+    out->seed_score = static_cast<float>(seg.seed_score);
+    out->lateral_dev_m = std::isfinite(g.lateral_dev) ? static_cast<float>(g.lateral_dev) : 0.f;
+    out->heading_dev = std::isfinite(g.heading_dev) ? static_cast<float>(g.heading_dev) : 0.f;
+    out->curvature = std::isfinite(g.curvature) ? static_cast<float>(g.curvature) : 0.f;
+    out->width_near = static_cast<float>(g.width_near);
+    out->mask_area_m2 = static_cast<float>(seg.mask_area_m2);
+    out->shadow_ratio = static_cast<float>(seg.shadow_ratio);
+    out->blown_ratio = static_cast<float>(seg.blown_ratio);
+    out->appearance_frozen = seg.appearance_frozen ? 1 : 0;
+    out->fitted = g.fitted ? 1 : 0;
+    out->metric_valid = g.metric_valid ? 1 : 0;
+    out->error_code = g.metric_valid ? 0 : 1;
+    (void)wheel_speed_left;
+    (void)wheel_speed_right;
+
+    if (g.fitted && std::isfinite(g.conf)) {
+      const double x0 = 0.55;
+      const double x1 = std::min(6.5, g_mapper.grid.x_max);
+      const double step = 0.25;
+      for (double x = x0; x <= x1 + 1e-6 && out->center_n < kMaxCenter; x += step) {
+        const double y = g.center_at(x);
+        if (!std::isfinite(y)) continue;
+        const int i = out->center_n++;
+        out->center_x[i] = static_cast<float>(x);
+        out->center_y[i] = static_cast<float>(y);
+        out->center_conf[i] = static_cast<float>(q);
+      }
+      const int rows = g_mapper.grid.rows;
+      const int stride = 2;
+      for (int r = rows - 1; r >= 0; r -= stride) {
+        if (!g.c_valid[r]) continue;
+        const double x = g.X[r];
+        if (x < 0.5 || x > 6.5) continue;
+        if (std::isfinite(g.Lc[r]) && out->left_n < kMaxEdge) {
+          const int i = out->left_n++;
+          out->left_x[i] = static_cast<float>(x);
+          out->left_y[i] = static_cast<float>(g.Lc[r]);
+        }
+        if (std::isfinite(g.Rc[r]) && out->right_n < kMaxEdge) {
+          const int i = out->right_n++;
+          out->right_x[i] = static_cast<float>(x);
+          out->right_y[i] = static_cast<float>(g.Rc[r]);
+        }
+      }
+      const double lx = g_cfg.num("geo.lookahead_m", 2.0);
+      out->lookahead_x = static_cast<float>(lx);
+      out->lookahead_y = static_cast<float>(g.center_at(lx));
+    }
+
+    if (g.fitted) {
+      std::vector<JunctionObs> obs = detect_junctions(g, bev, seg.mask, g_mapper.grid, g_cfg, nullptr);
+      for (const auto& o : obs) {
+        if (out->junction_n >= kMaxJunction) break;
+        if (!o.valid && o.type == "none" && o.conf <= 0.f) continue;
+        const int i = out->junction_n++;
+        out->junc_x_start[i] = std::isfinite(o.x_start) ? static_cast<float>(o.x_start) : 0.f;
+        out->junc_x_end[i] = std::isfinite(o.x_end) ? static_cast<float>(o.x_end) : 0.f;
+        out->junc_ext_l[i] = static_cast<float>(o.ext_l);
+        out->junc_ext_r[i] = static_cast<float>(o.ext_r);
+        out->junc_depth[i] = static_cast<float>(o.depth);
+        out->junc_conf[i] = static_cast<float>(std::max(0.0, std::min(1.0, o.conf)));
+        out->junc_has_l[i] = o.has_l ? 1 : 0;
+        out->junc_has_r[i] = o.has_r ? 1 : 0;
+        out->junc_forward[i] = o.forward_cont ? 1 : 0;
+        out->junc_rejected[i] = o.rejected ? 1 : 0;
+        out->junc_exit_mask[i] = o.exit_dir_mask;
+        set_jstr(out->junc_type, i, kMaxJType, o.type);
+        set_jstr(out->junc_state, i, kMaxJState,
+                 (!o.rejected && o.valid && o.conf >= 0.35) ? "candidate" : "rejected");
+      }
+    }
+
+    const bool road_ok = g.fitted && std::isfinite(g.conf) && g.conf >= 0.25f && seg.mask_area_m2 >= 0.4;
+    out->status = road_ok ? 1 : 3;
+    if (out->status == 1 && out->confidence < 0.35f) out->status = 2;
+    out->stop_active = (out->status == 1) ? 0 : 1;
+    if (out->stop_active) {
+      out->stop_x = 0.45f;
+      out->stop_y = 0.0f;
+    }
+    return 1;
+  } catch (...) {
+    out->status = 4;
+    out->error_code = -99;
+    out->stop_active = 1;
+    return -1;
+  }
+}
+
+}  // extern "C"

@@ -1,0 +1,13 @@
+{
+  "total_s": 80.02,
+  "frames": 18850,
+  "avg_fps": 235.55,
+  "max_speed_mps": 0.731,
+  "max_abs_steer_deg": 20.25,
+  "occlusion_stop_delay_s": 0.07,
+  "occlusion_speed_after_hold_mps": 0.000,
+  "occlusion_command_zero_frames": 1184,
+  "recover_delay_s": 0.12,
+  "enc_rl_end": 158928,
+  "enc_rr_end": 158996
+}

@@ -1,0 +1,263 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace PatrolV2
+{
+    [Serializable]
+    public class RouteBranchData
+    {
+        public string name;
+        public string side; // left / right
+        public float startS;
+        public float width;
+        public Vector3[] points;
+        public float[] widths;
+        public int junctionIndex;
+    }
+
+    /// <summary>
+    /// 场景路线/地形数据：仅用于场景构建、车辆出生点与独立评分器；规划器不会访问本组件。
+    /// </summary>
+    public class SceneRoute : MonoBehaviour
+    {
+        public Vector3[] points;
+        public float[] widths;
+        public float[] sAlong;
+        public float totalLength;
+        public RouteBranchData[] branches;
+        public Vector3 spawnPosition;
+        public float spawnYawDeg;
+
+        public static readonly Vector2[] JunctionFractions =
+        {
+            new Vector2(0.285f, 1), // right branch (1 = right)
+            new Vector2(0.435f, 3), // left + right cross
+            new Vector2(0.585f, 2), // left branch
+        };
+
+        public static Vector3 SampleCatmullRom(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, float t)
+        {
+            float t2 = t * t;
+            float t3 = t2 * t;
+            return 0.5f * ((2f * p1) + (-p0 + p2) * t + (2f * p0 - 5f * p1 + 4f * p2 - p3) * t2 + (-p0 + 3f * p1 - 3f * p2 + p3) * t3);
+        }
+
+        public static Vector3[] ControlPoints()
+        {
+            // Smooth sweeping forest road (V2.1): curvature kept gentle so the V1.1 visual detector
+            // (fixed 320x240 / fx=210 / 12 deg pitch calibration) keeps both road edges in view.
+            return new[]
+            {
+                new Vector3(0f, 0f, 0f), new Vector3(0f, 0f, 18f),
+                new Vector3(1f, 0f, 36f), new Vector3(3f, 0f, 52f),
+                new Vector3(7f, 0f, 68f), new Vector3(11f, 0f, 84f),
+                new Vector3(13f, 0f, 100f), new Vector3(12.5f, 0f, 116f),
+                new Vector3(9f, 0f, 132f), new Vector3(4f, 0f, 148f),
+                new Vector3(-2f, 0f, 164f), new Vector3(-6f, 0f, 180f),
+                new Vector3(-7f, 0f, 196f), new Vector3(-6f, 0f, 212f),
+                new Vector3(-3f, 0f, 228f), new Vector3(0f, 0f, 242f),
+                new Vector3(2f, 0f, 256f), new Vector3(2.5f, 0f, 270f),
+                new Vector3(0.5f, 0f, 284f), new Vector3(-3f, 0f, 298f),
+                new Vector3(-7f, 0f, 312f), new Vector3(-10f, 0f, 326f),
+                new Vector3(-11f, 0f, 340f),
+            };
+        }
+
+        public static float WidthAtS(float s, float total)
+        {
+            float f = total > 0f ? s / total : 0f;
+            float w = 2.85f;
+            // Narrow section around 45%-52%.
+            float narrow = Mathf.Exp(-Mathf.Pow((f - 0.49f) / 0.07f, 2f));
+            w -= 0.42f * narrow;
+            // Junction aprons slightly wider.
+            for (int i = 0; i < JunctionFractions.Length; i++)
+            {
+                float d = (f - JunctionFractions[i].x) / 0.035f;
+                w += 0.26f * Mathf.Exp(-d * d);
+            }
+            return w;
+        }
+
+        public void BuildMainRouteFromControls()
+        {
+            Vector3[] cp = ControlPoints();
+            var dense = new List<Vector3>();
+            int sub = 36;
+            for (int i = 0; i < cp.Length - 1; i++)
+            {
+                Vector3 p0 = cp[Mathf.Max(0, i - 1)];
+                Vector3 p1 = cp[i];
+                Vector3 p2 = cp[i + 1];
+                Vector3 p3 = cp[Mathf.Min(cp.Length - 1, i + 2)];
+                for (int k = 0; k < sub; k++)
+                {
+                    float t = (float)k / sub;
+                    dense.Add(SampleCatmullRom(p0, p1, p2, p3, t));
+                }
+            }
+            dense.Add(cp[cp.Length - 1]);
+
+            // Cumulative arc length.
+            var cum = new float[dense.Count];
+            cum[0] = 0f;
+            for (int i = 1; i < dense.Count; i++) cum[i] = cum[i - 1] + Vector3.Distance(dense[i - 1], dense[i]);
+            float total = cum[cum.Length - 1];
+            totalLength = total;
+
+            // Resample at 0.5 m.
+            int n = Mathf.FloorToInt(total / 0.5f) + 1;
+            points = new Vector3[n];
+            widths = new float[n];
+            sAlong = new float[n];
+            int j = 0;
+            for (int i = 0; i < n; i++)
+            {
+                float s = Mathf.Min(total, i * 0.5f);
+                while (j < dense.Count - 2 && cum[j + 1] < s) j++;
+                float seg = Mathf.Max(1e-4f, cum[j + 1] - cum[j]);
+                float t = Mathf.Clamp01((s - cum[j]) / seg);
+                points[i] = Vector3.Lerp(dense[j], dense[j + 1], t);
+                sAlong[i] = s;
+                widths[i] = WidthAtS(s, total);
+            }
+            // Ensure exact end.
+            points[n - 1] = dense[dense.Count - 1];
+            sAlong[n - 1] = total;
+            widths[n - 1] = WidthAtS(total, total);
+
+            branches = BuildBranchData(points, widths, sAlong, total);
+            spawnPosition = points[0] + Vector3.up * 0.15f;
+            Vector3 t0 = (points[2] - points[0]).normalized;
+            spawnYawDeg = Mathf.Atan2(t0.x, t0.z) * Mathf.Rad2Deg;
+        }
+
+        public static RouteBranchData[] BuildBranchData(Vector3[] pts, float[] wds, float[] sArr, float total)
+        {
+            var list = new List<RouteBranchData>();
+            for (int ji = 0; ji < JunctionFractions.Length; ji++)
+            {
+                float s = total * JunctionFractions[ji].x;
+                int mask = (int)JunctionFractions[ji].y;
+                Vector3 p;
+                Vector3 tan;
+                Sample(pts, sArr, s, out p, out tan);
+                Vector3 right = new Vector3(tan.z, 0f, -tan.x).normalized;
+                Vector3 fwd = new Vector3(tan.x, 0f, tan.z).normalized;
+                if ((mask & 2) != 0) list.Add(MakeBranch("J" + (ji + 1) + "_L", "left", s, p, -right, fwd, 2.05f, ji + 1));
+                if ((mask & 1) != 0) list.Add(MakeBranch("J" + (ji + 1) + "_R", "right", s, p, right, fwd, 2.05f, ji + 1));
+            }
+            return list.ToArray();
+        }
+
+        private static RouteBranchData MakeBranch(string name, string side, float s, Vector3 origin, Vector3 sideDir,
+            Vector3 fwd, float width, int ji)
+        {
+            // Branch polyline: perpendicular exit starting at road center, then gently curving away.
+            Vector3[] local =
+            {
+                new Vector3(0f, 0f, 0f),
+                new Vector3(1.8f, 0f, 0.15f),
+                new Vector3(4.0f, 0f, 0.6f),
+                new Vector3(6.8f, 0f, 1.8f),
+                new Vector3(10.0f, 0f, 3.5f),
+                new Vector3(13.5f, 0f, 5.0f),
+                new Vector3(17.0f, 0f, 5.6f),
+                new Vector3(20.0f, 0f, 5.2f),
+            };
+            Vector3[] pts = new Vector3[local.Length];
+            float[] wds = new float[local.Length];
+            for (int i = 0; i < local.Length; i++)
+            {
+                pts[i] = origin + sideDir * local[i].x + fwd * local[i].z;
+                wds[i] = Mathf.Lerp(width, width * 0.72f, i / (float)(local.Length - 1));
+            }
+            return new RouteBranchData { name = name, side = side, startS = s, width = width, points = pts, widths = wds, junctionIndex = ji };
+        }
+
+        private static void Sample(Vector3[] pts, float[] sArr, float s, out Vector3 p, out Vector3 tan)
+        {
+            if (s <= 0f) { p = pts[0]; tan = (pts[1] - pts[0]).normalized; return; }
+            if (s >= sArr[sArr.Length - 1]) { p = pts[pts.Length - 1]; tan = (pts[pts.Length - 1] - pts[pts.Length - 2]).normalized; return; }
+            int lo = 0, hi = sArr.Length - 1;
+            while (hi - lo > 1)
+            {
+                int mid = (lo + hi) / 2;
+                if (sArr[mid] <= s) lo = mid; else hi = mid;
+            }
+            float t = (s - sArr[lo]) / Mathf.Max(1e-5f, sArr[hi] - sArr[lo]);
+            p = Vector3.Lerp(pts[lo], pts[hi], t);
+            tan = (pts[hi] - pts[lo]).normalized;
+        }
+
+        public Vector3 SpawnPoint()
+        {
+            if (points != null && points.Length > 0 && spawnPosition == Vector3.zero)
+                spawnPosition = points[0] + Vector3.up * 0.15f;
+            return spawnPosition;
+        }
+
+        public Vector3 SamplePosition(float s)
+        {
+            Vector3 p; Vector3 t;
+            Sample(points, sAlong, Mathf.Clamp(s, 0f, totalLength), out p, out t);
+            return p;
+        }
+
+        public Vector3 SampleTangent(float s)
+        {
+            Vector3 p; Vector3 t;
+            Sample(points, sAlong, Mathf.Clamp(s, 0f, totalLength), out p, out t);
+            return t;
+        }
+
+        public Quaternion SampleRotation(float s)
+        {
+            Vector3 t = SampleTangent(s);
+            return Quaternion.LookRotation(new Vector3(t.x, 0f, t.z).normalized, Vector3.up);
+        }
+
+        /// <summary>独立评分器用：投影到主路线，返回横向偏差（右为正，m）并输出最近点与里程。</summary>
+        public float ProjectToMain(Vector3 pos, out float sOut, out Vector3 closest, out float lateralSigned)
+        {
+            float bestD2 = float.MaxValue;
+            float bestS = 0f;
+            Vector3 bestP = points[0];
+            Vector3 bestTan = Vector3.forward;
+            for (int i = 0; i < points.Length - 1; i++)
+            {
+                Vector3 a = points[i], b = points[i + 1];
+                Vector3 ab = b - a;
+                float len2 = ab.x * ab.x + ab.z * ab.z;
+                float t = len2 > 1e-8f ? ((pos.x - a.x) * ab.x + (pos.z - a.z) * ab.z) / len2 : 0f;
+                t = Mathf.Clamp01(t);
+                Vector3 q = a + (b - a) * t;
+                float dx = pos.x - q.x, dz = pos.z - q.z;
+                float d2 = dx * dx + dz * dz;
+                if (d2 < bestD2)
+                {
+                    bestD2 = d2;
+                    bestS = Mathf.Lerp(sAlong[i], sAlong[i + 1], t);
+                    bestP = q;
+                    bestTan = new Vector3(ab.x, 0f, ab.z).normalized;
+                }
+            }
+            Vector3 right = new Vector3(bestTan.z, 0f, -bestTan.x);
+            Vector3 delta = new Vector3(pos.x - bestP.x, 0f, pos.z - bestP.z);
+            sOut = bestS;
+            closest = bestP;
+            lateralSigned = Vector3.Dot(delta, right);
+            return Mathf.Sqrt(bestD2);
+        }
+
+        public float HalfWidthAtS(float s)
+        {
+            if (widths == null || widths.Length == 0) return 1.4f;
+            float idx = Mathf.Clamp(s / 0.5f, 0f, widths.Length - 1);
+            int i0 = Mathf.FloorToInt(idx);
+            int i1 = Mathf.Min(widths.Length - 1, i0 + 1);
+            return Mathf.Lerp(widths[i0], widths[i1], idx - i0) * 0.5f;
+        }
+    }
+}

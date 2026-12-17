@@ -1,0 +1,27 @@
+# Unity caches / generated
+/Library/
+/Temp/
+/Obj/
+/Logs/
+/UserSettings/
+/MemoryCaptures/
+*.csproj
+*.sln
+*.user
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# Build outputs are delivered on disk under Build/ but not versioned
+/Build/
+/Builds/
+*.zip
+*.7z
+
+# OS
+.DS_Store
+Thumbs.db
