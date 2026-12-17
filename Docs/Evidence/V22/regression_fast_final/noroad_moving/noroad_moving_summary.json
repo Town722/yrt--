@@ -1,0 +1,18 @@
+{
+  "course": "temporary_straight_road_physically_ends_at_8m_ahead",
+  "injection": "none_natural_road_end",
+  "invalid_found": true,
+  "pre_stable_drive_s": 5.18,
+  "pre_speed_min_mps": 0.501,
+  "pre_speed_max_mps": 1.043,
+  "speed_at_first_invalid_mps": 0.578,
+  "first_invalid_status": 2,
+  "first_invalid_confidence": 0.344,
+  "plan_stop_delay_s": 1.427,
+  "zero_cmd_delay_s": 1.427,
+  "actual_stop_delay_s": 1.961,
+  "brake_distance_m": 0.426,
+  "hold_max_speed_mps": 0.0000,
+  "hold_displacement_m": 0.0000,
+  "pass": true
+}

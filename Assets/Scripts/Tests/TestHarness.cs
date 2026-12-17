@@ -82,6 +82,9 @@ namespace PatrolV2
                 case "frozen": yield return RunFrozenDemo(); break;
                 case "demo": yield return RunDemo(); break;
                 case "branch": yield return RunBranchCompare(); break;
+                case "terminal": yield return RunTerminalSuite(); break;
+                case "slope": yield return RunSlopeProbe(); break;
+                case "noroad_moving": yield return RunNaturalRoadBreak(); break;
                 case "pose": yield return RunPoseProbe(); break;
                 case "scan": yield return RunRouteScan(); break;
                 default:
@@ -652,12 +655,18 @@ namespace PatrolV2
             yield return new WaitForSeconds(0.5f);
             float dur = durationArg > 0 ? durationArg : 420f;
             float t0 = Time.time;
-            var rows = new StringBuilder("time,frame,s,lat_dev,dist_speed,cmd_speed,steer_cmd_deg,steer_act_deg,pitch,roll,plan_valid,plan_stop,stop_reason,plan_speed,vision_status,confidence,vision_age,vision_ms,plan_ms,collisions,hard_collisions,junction_note,branch_note,fps\n");
+            var rows = new StringBuilder("time,frame,s,lat_dev,dist_speed,cmd_speed,steer_cmd_deg,steer_act_deg,pitch,roll,plan_valid,plan_stop,stop_reason,plan_speed,vision_status,confidence,vision_age,vision_ms,plan_ms,collisions,hard_collisions,junction_note,branch_note,fps,terminal_detected,terminal_range_est_m,stop_category,terminal_latched\n");
             float maxLateral = 0f, sumLateral = 0f; int nLat = 0; float maxSpeed = 0f, maxPitch = 0f, maxRoll = 0f;
             float minConf = 1f; float sumVisionMs = 0f; int nFrames = 0; float sumFps = 0f;
+            float sTargetTrue = game.TerminalMarkerTrueS();
+            float endZoneStart = sTargetTrue - 5.0f;
             float endZoneTime = -1f, endZoneS = 0f, endZoneLat = 0f;
             bool endZoneReached = false, terminalStop = false, terminalOffroad = false;
             float terminalStopTime = -1f, terminalS = 0f, terminalLat = 0f, dwellStart = -1f, dwell = 0f;
+            bool arrivalDwellActive = false; float arrivalDwellStart = -1f; float arrivalDwellMax = 0f;
+            float arrivalFirstTime = -1f;
+            bool perceptionFaultStop = false; float perceptionFaultTime = -1f;
+            string terminalOutcome = "timeout";
             float sFinal = 0f; bool completed = false; float stopTime = 0f; string lastStopReason = "";
             int junctionEvents = 0; string lastJunctionKey = "";
             var events = new StringBuilder("time,s,event,type,x_start,x_end,has_l,has_r,conf,branch_target\n");
@@ -713,32 +722,57 @@ namespace PatrolV2
                         }
                     }
                 }
+                string stopCat = pl.stop ? (pl.stopReason != null && pl.stopReason.StartsWith("到站停车") ? "task_arrival" : (pl.stopReason != null && (pl.stopReason.Contains("未检测到") || pl.stopReason.Contains("过期") || pl.stopReason.Contains("掉帧") || pl.stopReason.Contains("遮挡") || pl.stopReason.Contains("置信度低") || pl.stopReason.Contains("不可拟合")) || (p != null && p.status == 3) ? "perception_fault" : "planner_stop")) : "drive";
                 if (Mathf.Abs(t - lastLogT) >= 0.1f || Time.frameCount - lastLogFrame >= 6)
                 {
                     lastLogT = t; lastLogFrame = Time.frameCount;
-                    rows.AppendFormat(inv, "{0:F2},{1},{2:F2},{3:F3},{4:F3},{5:F3},{6:F2},{7:F2},{8:F2},{9:F2},{10},{11},{12},{13:F3},{14},{15:F3},{16:F3},{17:F2},{18:F2},{19},{20},{21},{22},{23:F1}\n",
+                    bool termDet = p != null && p.terminalDetected;
+                    float termRange = p != null ? p.terminalRangeEstM : -1f;
+                    rows.AppendFormat(inv, "{0:F2},{1},{2:F2},{3:F3},{4:F3},{5:F3},{6:F2},{7:F2},{8:F2},{9:F2},{10},{11},{12},{13:F3},{14},{15:F3},{16:F3},{17:F2},{18:F2},{19},{20},{21},{22},{23:F1},{24},{25:F2},{26},{27}\n",
                         t, Time.frameCount, sOut, latSigned, dtV, game.vehicle.commandSpeed, game.vehicle.commandSteerRad * Mathf.Rad2Deg,
                         game.vehicle.steerActualRad * Mathf.Rad2Deg, pitch, roll, pl.valid ? 1 : 0, pl.stop ? 1 : 0, Esc(pl.stopReason), pl.targetSpeed,
                         p != null ? p.status : -1, p != null ? p.confidence : 0f, game.vision.AgeSeconds, p != null ? p.latencyMs : 0f, game.currentPlanLatencyMs,
-                        game.vehicle.collisionCount, game.vehicle.hardCollisionCount, Esc(pl.junctionInRange && pl.activeJunction != null ? pl.activeJunction.type : ""), Esc(pl.branchNote), fps);
+                        game.vehicle.collisionCount, game.vehicle.hardCollisionCount, Esc(pl.junctionInRange && pl.activeJunction != null ? pl.activeJunction.type : ""), Esc(pl.branchNote), fps,
+                        termDet ? 1 : 0, termRange, stopCat, game.terminalStopLatched ? 1 : 0);
                 }
-                if (sOut >= game.route.totalLength - 5.0f)
+                if (sOut >= endZoneStart)
                 {
                     if (!endZoneReached) { endZoneReached = true; endZoneTime = t; endZoneS = sOut; endZoneLat = latSigned; }
                     if (latAbs > 3.0f) terminalOffroad = true;
-                    if (pl.stop && Mathf.Abs(game.vehicle.actualSpeed) < 0.05f)
+                    bool isArrivalPlan = pl.stop && pl.stopReason != null && pl.stopReason.StartsWith("到站停车") && Mathf.Abs(pl.targetSpeed) < 1e-4f;
+                    bool arrivalStable = isArrivalPlan && Mathf.Abs(game.vehicle.actualSpeed) < 0.05f;
+                    if (arrivalStable)
                     {
-                        if (!terminalStop) { terminalStop = true; terminalStopTime = t; terminalS = sOut; terminalLat = latSigned; dwellStart = Time.time; }
-                        else { dwell = Time.time - dwellStart; if (dwell >= 2.0f) break; }
+                        if (!arrivalDwellActive) { arrivalDwellActive = true; arrivalDwellStart = Time.time; if (arrivalFirstTime < 0f) arrivalFirstTime = t; }
+                        terminalStop = true;
+                        if (terminalStopTime < 0f) { terminalStopTime = t; terminalS = sOut; terminalLat = latSigned; }
+                        dwellStart = arrivalDwellStart;
+                        dwell = Time.time - arrivalDwellStart;
+                        if (dwell > arrivalDwellMax) arrivalDwellMax = dwell;
+                        if (dwell >= 2.0f) { terminalOutcome = "arrival"; break; }
                     }
-                    else if (terminalStop && Mathf.Abs(game.vehicle.actualSpeed) >= 0.08f) { terminalStop = false; dwell = 0f; }
-                    if (t - endZoneTime > 25.0f) break;
+                    else
+                    {
+                        arrivalDwellActive = false; dwell = 0f;
+                        if (terminalStop && Mathf.Abs(game.vehicle.actualSpeed) >= 0.05f) { terminalStop = false; terminalStopTime = -1f; }
+                        if (pl.stop && (stopCat == "perception_fault" || (p != null && p.status == 3)))
+                        {
+                            if (!perceptionFaultStop) { perceptionFaultStop = true; perceptionFaultTime = t; }
+                        }
+                    }
+                    if (t - endZoneTime > 25.0f) { terminalOutcome = perceptionFaultStop ? "perception_fault_stop" : (terminalStop ? "end_zone_no_dwell" : "end_zone_timeout"); break; }
                 }
                 if (t > 1.0f && latAbs > 3.5f) { terminalOffroad = true; if (t - endZoneTime > 3.0f) break; }
                 yield return null;
             }
             completed = endZoneReached;
+            bool taskArrival = terminalStop && arrivalDwellMax >= 2.0f;
+            if (taskArrival) terminalOutcome = "arrival";
+            else if (terminalOutcome == "timeout") terminalOutcome = perceptionFaultStop ? "perception_fault_stop" : (endZoneReached ? "end_zone_no_arrival" : "timeout");
             float totalTime = Time.time - t0;
+            float terminalErrorSigned = taskArrival ? (terminalS - sTargetTrue) : (sFinal - sTargetTrue);
+            float terminalErrorAbs = Mathf.Abs(terminalErrorSigned);
+            float totalTimeRecover = Time.time - t0;
             WriteText("route_trace.csv", rows.ToString());
             WriteText("route_junction_events.csv", events.ToString());
             string json = "{\n" +
@@ -752,15 +786,27 @@ namespace PatrolV2
                 "  \"end_zone_time_s\": " + F(endZoneTime, "F2") + ",\n" +
                 "  \"end_zone_s_m\": " + F(endZoneS, "F2") + ",\n" +
                 "  \"end_zone_lat_m\": " + F(endZoneLat, "F3") + ",\n" +
-                "  \"terminal_stop\": " + (terminalStop ? "true" : "false") + ",\n" +
+                "  \"branch_variant\": \"" + Esc(game.route.branchVariantUsed) + "\",\n" +
+                "  \"terminal_target_true_s_m\": " + F(sTargetTrue, "F2") + ",\n" +
+                "  \"end_zone_start_s_m\": " + F(endZoneStart, "F2") + ",\n" +
+                "  \"terminal_outcome\": \"" + terminalOutcome + "\",\n" +
+                "  \"terminal_arrival_reason\": \"" + Esc(game.terminalStopReason) + "\",\n" +
+                "  \"terminal_arrival_latched_time_s\": " + F(game.terminalStopLatchedTime >= 0f ? game.terminalStopLatchedTime - t0 : -1f, "F2") + ",\n" +
+                "  \"terminal_arrival_range_est_m\": " + F(game.terminalStopRangeEstM, "F3") + ",\n" +
+                "  \"terminal_arrival_dwell_s\": " + F(arrivalDwellMax, "F2") + ",\n" +
+                "  \"terminal_perception_fault_stop\": " + (perceptionFaultStop ? "true" : "false") + ",\n" +
+                "  \"terminal_perception_fault_time_s\": " + F(perceptionFaultTime, "F2") + ",\n" +
+                "  \"terminal_error_signed_m\": " + F(terminalErrorSigned, "F3") + ",\n" +
+                "  \"terminal_error_abs_m\": " + F(terminalErrorAbs, "F3") + ",\n" +
+                "  \"terminal_stop\": " + ((taskArrival && !perceptionFaultStop) ? "true" : "false") + ",\n" +
                 "  \"terminal_stop_time_s\": " + F(terminalStopTime, "F2") + ",\n" +
                 "  \"terminal_stop_delay_s\": " + F(terminalStopTime >= 0f && endZoneTime >= 0f ? terminalStopTime - endZoneTime : -1f, "F2") + ",\n" +
                 "  \"terminal_s_m\": " + F(terminalS, "F2") + ",\n" +
-                "  \"terminal_stop_error_m\": " + F(Mathf.Max(0f, game.route.totalLength - terminalS), "F2") + ",\n" +
+                "  \"terminal_stop_error_m\": " + F(terminalStopTime >= 0f ? Mathf.Abs(terminalS - sTargetTrue) : terminalErrorAbs, "F2") + ",\n" +
                 "  \"terminal_lat_m\": " + F(terminalLat, "F3") + ",\n" +
-                "  \"terminal_dwell_s\": " + F(dwell, "F2") + ",\n" +
+                "  \"terminal_dwell_s\": " + F(arrivalDwellMax, "F2") + ",\n" +
                 "  \"terminal_offroad\": " + (terminalOffroad ? "true" : "false") + ",\n" +
-                "  \"route_pass\": " + ((endZoneReached && terminalStop && dwell >= 2.0f && !terminalOffroad && game.vehicle.collisionCount == 0) ? "true" : "false") + ",\n" +
+                "  \"route_pass\": " + ((endZoneReached && taskArrival && !perceptionFaultStop && terminalOutcome == "arrival" && terminalStopTime >= 0f && Mathf.Abs(terminalS - sTargetTrue) <= 2.2f && !terminalOffroad && game.vehicle.collisionCount == 0) ? "true" : "false") + ",\n" +
                 "  \"max_lateral_dev_m\": " + F(maxLateral, "F3") + ",\n" +
                 "  \"mean_lateral_dev_m\": " + F(nLat > 0 ? sumLateral / nLat : 0f, "F3") + ",\n" +
                 "  \"max_speed_mps\": " + F(maxSpeed, "F3") + ",\n" +
@@ -779,6 +825,188 @@ namespace PatrolV2
             yield return new WaitForEndOfFrame();
             ScreenCapture.CaptureScreenshot(Path.Combine(outDir, "route_end.png"));
             yield return null; yield return null;
+        }
+
+        // ------------------------------------------------------------------
+        // V2.2 terminal task suite: normal arrival, occlusion/dropframe 3 m before terminal
+        // (negative), and road-extends-past-terminal (positive). Truth s is used for scoring only.
+        // ------------------------------------------------------------------
+        private IEnumerator RunTerminalSuite()
+        {
+            Time.timeScale = 1f;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = 60;
+            game.testControl = false; game.autoMode = true; game.hudVisible = false;
+            game.branchTarget = 0; game.weather.SetWeather(0);
+            float L = game.route.totalLength;
+            float sDefault = L - 18.0f;
+            game.SetTerminalMarkerAtS(sDefault);
+            float sTarget = game.TerminalMarkerTrueS();
+            var tr = new StringBuilder("phase,t,s_true,dist_to_target_true_m,actual_speed,cmd_speed,plan_stop,stop_reason,vision_status,conf,term_detected,term_range_est,latched\n");
+            float lastLog = -1f;
+            Action<string, float, float, float> logRow = delegate(string phase, float t0, float sTargetNow, float dtMin)
+            {
+                if (Time.time - lastLog < 0.08f) return;
+                lastLog = Time.time;
+                var pl = game.currentPlan; var p = game.vision.latest;
+                float sOut, lat; Vector3 cp;
+                game.route.ProjectToMain(game.vehicle.transform.position, out sOut, out cp, out lat);
+                tr.AppendFormat(inv, "{0},{1:F2},{2:F2},{3:F3},{4:F3},{5:F3},{6},{7},{8},{9:F3},{10},{11:F2},{12}\n",
+                    phase, Time.time - t0, sOut, sOut - sTargetNow, Mathf.Abs(game.vehicle.actualSpeed), game.vehicle.commandSpeed,
+                    pl.stop ? 1 : 0, Esc(pl.stopReason), p != null ? p.status : -1, p != null ? p.confidence : 0f,
+                    p != null && p.terminalDetected ? 1 : 0, p != null ? p.terminalRangeEstM : -1f, game.terminalStopLatched ? 1 : 0);
+            };
+            // local iterator helper is awkward in old C#; inline each case below.
+
+            // A) normal arrival from 14 m before terminal
+            game.SetTerminalMarkerAtS(sDefault);
+            sTarget = game.TerminalMarkerTrueS();
+            game.ApplyRoutePose(Mathf.Max(1f, sTarget - 14f));
+            yield return new WaitForSeconds(0.4f);
+            float t0 = Time.time;
+            bool normalArrived = false; float normalDwell = 0f, normalErr = 999f, normalRange = -1f;
+            float nDwellStart = -1f;
+            while (Time.time - t0 < 24f)
+            {
+                logRow("normal", t0, sTarget, 0.08f);
+                var pl = game.currentPlan;
+                bool stable = pl.stop && pl.stopReason != null && pl.stopReason.StartsWith("到站停车") && Mathf.Abs(pl.targetSpeed) < 1e-4f && Mathf.Abs(game.vehicle.actualSpeed) < 0.05f;
+                if (stable) { if (nDwellStart < 0f) nDwellStart = Time.time; normalDwell = Time.time - nDwellStart; if (normalDwell >= 2.0f) { normalArrived = true; break; } }
+                else { nDwellStart = -1f; normalDwell = 0f; }
+                yield return null;
+            }
+            float sOutN, latN; Vector3 cpN;
+            game.route.ProjectToMain(game.vehicle.transform.position, out sOutN, out cpN, out latN);
+            normalErr = Mathf.Abs(sOutN - sTarget);
+            normalRange = game.terminalStopRangeEstM; WriteText("terminal_trace.csv", tr.ToString()); Debug.Log("[Harness] terminal normal arrived=" + normalArrived + " dwell=" + normalDwell.ToString("F2") + " err=" + normalErr.ToString("F2") + " range=" + normalRange.ToString("F2"));
+
+            // B) occlusion 3 m before terminal: must stop safely, must NOT count as task arrival
+            game.vision.occludedForTest = false;
+            game.SetTerminalMarkerAtS(sDefault); sTarget = game.TerminalMarkerTrueS();
+            game.ApplyRoutePose(Mathf.Max(1f, sTarget - 7f));
+            yield return new WaitForSeconds(0.4f);
+            t0 = Time.time; bool occlInjected = false; float occlTInj = -1f;
+            float occlStopT = -1f, occlHoldStart = -1f, occlHoldMax = 0f; bool occlSafeStop = false, occlArrival = false; float occlStopErr = 999f;
+            while (Time.time - t0 < 14f)
+            {
+                var pl = game.currentPlan;
+                float sNow, lat; Vector3 cp; game.route.ProjectToMain(game.vehicle.transform.position, out sNow, out cp, out lat);
+                if (!occlInjected && sNow >= sTarget - 3.05f && Mathf.Abs(game.vehicle.actualSpeed) > 0.15f)
+                {
+                    occlInjected = true; occlTInj = Time.time; game.vision.occludedForTest = true;
+                }
+                logRow("occlusion_3m", t0, sTarget, 0.08f);
+                if (occlInjected)
+                {
+                    float sp = Mathf.Abs(game.vehicle.actualSpeed);
+                    if (occlStopT < 0f && Mathf.Abs(game.vehicle.commandSpeed) < 0.001f && sp < AnomSpeedThreshold)
+                    {
+                        if (occlHoldStart < 0f) occlHoldStart = Time.time;
+                        if (Time.time - occlHoldStart >= 0.6f) { occlSafeStop = true; occlStopT = Time.time - occlTInj; break; }
+                    }
+                    else if (occlHoldStart >= 0f) { occlHoldMax = Mathf.Max(occlHoldMax, sp); if (sp >= AnomSpeedThreshold) { occlHoldStart = -1f; occlSafeStop = false; } }
+                    if (Time.time - occlTInj > 6f) break;
+                }
+                yield return null;
+            }
+            float sOutO, latO; Vector3 cpO; game.route.ProjectToMain(game.vehicle.transform.position, out sOutO, out cpO, out latO);
+            occlStopErr = Mathf.Abs(sOutO - sTarget);
+            occlArrival = game.terminalStopLatched || (game.currentPlan.stop && game.currentPlan.stopReason.StartsWith("到站停车"));
+            bool occlStopReasonFault = game.currentPlan.stop && (game.currentPlan.stopReason.Contains("未检测到") || game.currentPlan.stopReason.Contains("过期") || game.currentPlan.stopReason.Contains("掉帧") || game.currentPlan.stopReason.Contains("遮挡"));
+            game.vision.occludedForTest = false;
+            yield return new WaitForSeconds(0.2f);
+
+            // C) dropframes 3 m before terminal
+            game.SetTerminalMarkerAtS(sDefault); sTarget = game.TerminalMarkerTrueS();
+            game.ApplyRoutePose(Mathf.Max(1f, sTarget - 7f));
+            yield return new WaitForSeconds(0.4f);
+            t0 = Time.time; bool dropInjected = false; float dropTInj = -1f;
+            float dropStopT = -1f, dropHoldStart = -1f, dropHoldMax = 0f; bool dropSafeStop = false, dropArrival = false; float dropStopErr = 999f;
+            while (Time.time - t0 < 14f)
+            {
+                float sNow, lat; Vector3 cp; game.route.ProjectToMain(game.vehicle.transform.position, out sNow, out cp, out lat);
+                if (!dropInjected && sNow >= sTarget - 3.05f && Mathf.Abs(game.vehicle.actualSpeed) > 0.15f)
+                {
+                    dropInjected = true; dropTInj = Time.time; game.vision.captureEnabled = false;
+                }
+                logRow("dropframes_3m", t0, sTarget, 0.08f);
+                if (dropInjected)
+                {
+                    float sp = Mathf.Abs(game.vehicle.actualSpeed);
+                    if (dropStopT < 0f && Mathf.Abs(game.vehicle.commandSpeed) < 0.001f && sp < AnomSpeedThreshold)
+                    {
+                        if (dropHoldStart < 0f) dropHoldStart = Time.time;
+                        if (Time.time - dropHoldStart >= 0.6f) { dropSafeStop = true; dropStopT = Time.time - dropTInj; break; }
+                    }
+                    else if (dropHoldStart >= 0f) { dropHoldMax = Mathf.Max(dropHoldMax, sp); if (sp >= AnomSpeedThreshold) { dropHoldStart = -1f; dropSafeStop = false; } }
+                    if (Time.time - dropTInj > 6f) break;
+                }
+                yield return null;
+            }
+            float sOutD, latD; Vector3 cpD; game.route.ProjectToMain(game.vehicle.transform.position, out sOutD, out cpD, out latD);
+            dropStopErr = Mathf.Abs(sOutD - sTarget);
+            dropArrival = game.terminalStopLatched || (game.currentPlan.stop && game.currentPlan.stopReason.StartsWith("到站停车"));
+            bool dropStopReasonFault = game.currentPlan.stop && (game.currentPlan.stopReason.Contains("过期") || game.currentPlan.stopReason.Contains("掉帧"));
+            game.vision.captureEnabled = true;
+            yield return new WaitForSeconds(0.4f);
+
+            // D) road extends past terminal (positive): marker at L-18, road continues 18 m beyond it.
+            float sExt = L - 30f;
+            game.SetTerminalMarkerAtS(sExt); sTarget = game.TerminalMarkerTrueS();
+            game.ApplyRoutePose(Mathf.Max(1f, sTarget - 12f));
+            yield return new WaitForSeconds(0.4f);
+            t0 = Time.time; bool extArrived = false; float extDwell = 0f, extDwellStart = -1f; float extStopS = 0f; bool extPerceptionFault = false;
+            while (Time.time - t0 < 24f)
+            {
+                logRow("road_extension", t0, sTarget, 0.08f);
+                var pl = game.currentPlan; var p = game.vision.latest;
+                bool stable = pl.stop && pl.stopReason != null && pl.stopReason.StartsWith("到站停车") && Mathf.Abs(pl.targetSpeed) < 1e-4f && Mathf.Abs(game.vehicle.actualSpeed) < 0.05f;
+                if (pl.stop && (pl.stopReason.Contains("未检测到") || (p != null && p.status == 3))) extPerceptionFault = true;
+                if (stable) { if (extDwellStart < 0f) extDwellStart = Time.time; extDwell = Time.time - extDwellStart; if (extDwell >= 2.0f) { extArrived = true; break; } }
+                else { extDwellStart = -1f; extDwell = 0f; }
+                yield return null;
+            }
+            float sOutE, latE; Vector3 cpE; game.route.ProjectToMain(game.vehicle.transform.position, out sOutE, out cpE, out latE);
+            extStopS = sOutE;
+            float extErr = Mathf.Abs(extStopS - sTarget);
+            float extRemainingRoad = L - extStopS;
+            // restore default marker for any subsequent scenario in same process
+            game.SetTerminalMarkerAtS(sDefault);
+            WriteText("terminal_trace.csv", tr.ToString());
+            bool normalPass = normalArrived && normalDwell >= 2.0f && normalErr <= 2.2f;
+            bool occlPass = occlInjected && occlSafeStop && !occlArrival && occlStopReasonFault && occlStopErr > 0.5f;
+            bool dropPass = dropInjected && dropSafeStop && !dropArrival && dropStopReasonFault && dropStopErr > 0.5f;
+            bool extPass = extArrived && extDwell >= 2.0f && extErr <= 2.2f && extRemainingRoad >= 10f && !extPerceptionFault;
+            bool pass = normalPass && occlPass && dropPass && extPass;
+            string json = "{\n" +
+                "  \"branch_variant\": \"" + Esc(game.route.branchVariantUsed) + "\",\n" +
+                "  \"normal_arrival\": " + (normalArrived ? "true" : "false") + ",\n" +
+                "  \"normal_dwell_s\": " + F(normalDwell, "F2") + ",\n" +
+                "  \"normal_stop_error_m\": " + F(normalErr, "F3") + ",\n" +
+                "  \"normal_range_est_m\": " + F(normalRange, "F3") + ",\n" +
+                "  \"occlusion_injected\": " + (occlInjected ? "true" : "false") + ",\n" +
+                "  \"occlusion_safe_stop\": " + (occlSafeStop ? "true" : "false") + ",\n" +
+                "  \"occlusion_stop_delay_s\": " + F(occlStopT, "F2") + ",\n" +
+                "  \"occlusion_stop_error_m\": " + F(occlStopErr, "F3") + ",\n" +
+                "  \"occlusion_counted_as_arrival\": " + (occlArrival ? "true" : "false") + ",\n" +
+                "  \"occlusion_stop_reason_fault\": " + (occlStopReasonFault ? "true" : "false") + ",\n" +
+                "  \"dropframes_injected\": " + (dropInjected ? "true" : "false") + ",\n" +
+                "  \"dropframes_safe_stop\": " + (dropSafeStop ? "true" : "false") + ",\n" +
+                "  \"dropframes_stop_delay_s\": " + F(dropStopT, "F2") + ",\n" +
+                "  \"dropframes_stop_error_m\": " + F(dropStopErr, "F3") + ",\n" +
+                "  \"dropframes_counted_as_arrival\": " + (dropArrival ? "true" : "false") + ",\n" +
+                "  \"dropframes_stop_reason_fault\": " + (dropStopReasonFault ? "true" : "false") + ",\n" +
+                "  \"extension_arrival\": " + (extArrived ? "true" : "false") + ",\n" +
+                "  \"extension_dwell_s\": " + F(extDwell, "F2") + ",\n" +
+                "  \"extension_stop_error_m\": " + F(extErr, "F3") + ",\n" +
+                "  \"extension_remaining_road_m\": " + F(extRemainingRoad, "F2") + ",\n" +
+                "  \"extension_perception_fault\": " + (extPerceptionFault ? "true" : "false") + ",\n" +
+                "  \"normal_pass\": " + (normalPass ? "true" : "false") + ",\n" +
+                "  \"occlusion_pass\": " + (occlPass ? "true" : "false") + ",\n" +
+                "  \"dropframes_pass\": " + (dropPass ? "true" : "false") + ",\n" +
+                "  \"extension_pass\": " + (extPass ? "true" : "false") + ",\n" +
+                "  \"terminal_pass\": " + (pass ? "true" : "false") + "\n}\n";
+            WriteText("terminal_summary.json", json);
         }
 
         // ------------------------------------------------------------------
@@ -943,7 +1171,7 @@ namespace PatrolV2
                 game.Planner.Reset(); game.vision.plannerReset();
                 yield return new WaitForSeconds(0.6f);
                 float tPre = Time.time;
-                while (Time.time - tPre < 1.0f) { RawRow(raw, "no_road", "pre", tPre); yield return null; }
+                while (Time.time - tPre < 1.0f) { RawRow(raw, "no_road_static", "pre", tPre); yield return null; }
                 float tInj = Time.time;
                 Vector3 pInj = game.vehicle.transform.position;
                 float planD = -1f, zeroD = -1f, actualD = -1f; float stable = 0f;
@@ -954,7 +1182,7 @@ namespace PatrolV2
                     var pl = game.currentPlan; var p = game.vision.latest;
                     float t = Time.time - tInj; float sp = Mathf.Abs(game.vehicle.actualSpeed);
                     lastStatus = p != null ? p.status : -1; lastConf = p != null ? p.confidence : 0f;
-                    RawRow(raw, "no_road", "fault", tInj);
+                    RawRow(raw, "no_road_static", "fault", tInj);
                     if (planD < 0f && pl.stop) planD = t;
                     if (zeroD < 0f && Mathf.Abs(game.vehicle.commandSpeed) < 0.001f) zeroD = t;
                     if (actualD < 0f && t > 0.05f)
@@ -967,7 +1195,7 @@ namespace PatrolV2
                 }
                 bool holdOk = holdStart > 0f && holdMax < AnomSpeedThreshold && holdDisp < 0.03f;
                 bool pass = planD >= 0f && zeroD >= 0f && actualD >= 0f && holdOk && lastStatus != 1 && preStopDisp <= 0.40f;
-                sum.AppendFormat(inv, "no_road,stop,{0:F2},{1:F2},{2:F2},{3:F2},{4:F3},{5:F4},{6},-1,{7},{8},status={7} conf={9:F3} hold_disp={4:F3} pre_stop_disp={10:F3} require_real_stop\n",
+                sum.AppendFormat(inv, "no_road_static,stop,{0:F2},{1:F2},{2:F2},{3:F2},{4:F3},{5:F4},{6},-1,{7},{8},status={7} conf={9:F3} hold_disp={4:F3} pre_stop_disp={10:F3} require_real_stop\n",
                     tInj, planD, zeroD, actualD, holdDisp, holdMax, holdOk ? 1 : 0, lastStatus, pass ? 1 : 0, lastConf, preStopDisp);
             }
 
@@ -1058,6 +1286,249 @@ namespace PatrolV2
             WriteText("anomalies.csv", sum.ToString());
             WriteText("anomalies_raw.csv", raw.ToString());
             yield break;
+        }
+
+        // ------------------------------------------------------------------
+        // V2.2 行驶中自然断路：临时直道在视野前方真实结束（非遮挡/非掉帧/非传送停车），
+        // 计时从“首个无效感知/规划帧”开始，要求此前至少 1 s 稳定行驶。
+        // ------------------------------------------------------------------
+        private IEnumerator RunNaturalRoadBreak()
+        {
+            Time.timeScale = 1f;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = 60;
+            game.testControl = false; game.autoMode = true; game.hudVisible = false;
+            game.branchTarget = 0; game.weather.SetWeather(0);
+            float bx = 320f, by = 80f, bz = 120f;
+            float endZ = 48f;
+            // Materials
+            Material roadMat = null;
+            var roadGoScene = GameObject.Find("RoadSurface");
+            if (roadGoScene != null) { var rr = roadGoScene.GetComponent<MeshRenderer>(); if (rr != null) roadMat = rr.sharedMaterial; }
+            if (roadMat == null)
+            {
+                roadMat = new Material(Shader.Find("Standard"));
+                roadMat.color = new Color(0.48f, 0.39f, 0.27f, 1f);
+            }
+            var greenMat = new Material(Shader.Find("Standard"));
+            greenMat.color = new Color(0.24f, 0.34f, 0.15f, 1f);
+            greenMat.SetFloat("_Glossiness", 0.05f);
+            var wallMat = new Material(Shader.Find("Standard"));
+            wallMat.color = new Color(0.11f, 0.19f, 0.08f, 1f);
+            wallMat.SetFloat("_Glossiness", 0.05f);
+
+            var courseRoot = new GameObject("TempRoadBreakCourse");
+            courseRoot.transform.position = new Vector3(bx, by, bz);
+            // ground
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            ground.name = "TempGround"; ground.transform.SetParent(courseRoot.transform, false);
+            ground.transform.localPosition = new Vector3(0f, -0.10f, 30f);
+            ground.transform.localScale = new Vector3(18f, 0.2f, 90f);
+            ground.GetComponent<MeshRenderer>().sharedMaterial = greenMat;
+            // side walls (green corridor, prevents horizon ambiguity)
+            for (int sgn = -1; sgn <= 1; sgn += 2)
+            {
+                var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                wall.name = "TempWall" + sgn; wall.transform.SetParent(courseRoot.transform, false);
+                wall.transform.localPosition = new Vector3(4.3f * sgn, 1.2f, 30f);
+                wall.transform.localScale = new Vector3(0.4f, 2.6f, 90f);
+                wall.GetComponent<MeshRenderer>().sharedMaterial = wallMat;
+            }
+            // brown road strip ending at local z=endZ
+            var rm = new Mesh();
+            int segs = 32; float z0 = 0f, z1 = endZ, hw = 1.425f;
+            var verts = new Vector3[(segs + 1) * 2]; var uvs = new Vector2[verts.Length]; var tris = new int[segs * 6];
+            for (int i = 0; i <= segs; i++)
+            {
+                float z = Mathf.Lerp(z0, z1, (float)i / segs);
+                verts[i * 2] = new Vector3(-hw, 0.022f, z);
+                verts[i * 2 + 1] = new Vector3(hw, 0.022f, z);
+                uvs[i * 2] = new Vector2(0f, z / 6f);
+                uvs[i * 2 + 1] = new Vector2(1f, z / 6f);
+                if (i < segs)
+                {
+                    int t = i * 6, a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+                    tris[t] = a; tris[t + 1] = c; tris[t + 2] = b;
+                    tris[t + 3] = b; tris[t + 4] = c; tris[t + 5] = d;
+                }
+            }
+            rm.vertices = verts; rm.uv = uvs; rm.triangles = tris; rm.RecalculateNormals(); rm.RecalculateBounds();
+            var road = new GameObject("TempRoad");
+            road.transform.SetParent(courseRoot.transform, false);
+            int roadLayer = LayerMask.NameToLayer("Road"); if (roadLayer < 0) roadLayer = 9;
+            road.layer = roadLayer;
+            road.AddComponent<MeshFilter>().sharedMesh = rm;
+            road.AddComponent<MeshRenderer>().sharedMaterial = roadMat;
+            road.AddComponent<MeshCollider>().sharedMesh = rm;
+
+            // start 8 m before the physical cut edge
+            Vector3 startPos = new Vector3(bx, by + 0.08f, bz + endZ - 8f);
+            game.vehicle.ResetTo(startPos, Quaternion.LookRotation(Vector3.forward, Vector3.up));
+            game.Planner.Reset(); game.vision.plannerReset();
+            yield return new WaitForSeconds(0.4f);
+            float dur = 20f; float t0 = Time.time;
+            var raw = new StringBuilder("time_s,phase,speed,cmd_speed,plan_valid,plan_stop,stop_reason,status,conf,x,z,pre_stable_s\n");
+            float preStable = 0f; bool invalidFound = false; float tInv = -1f; Vector3 posInv = Vector3.zero; float speedInv = 0f;
+            float preSpeedMin = 99f, preSpeedMax = -99f; int preFrames = 0;
+            float planStopT = -1f, zeroCmdT = -1f, actualStopT = -1f; float stopHold = 0f; Vector3 stopPos = Vector3.zero;
+            float brakeDist = -1f, holdMaxSpeed = 0f, holdDisp = 0f; bool holdActive = false; float holdStartT = -1f;
+            float lastLog = -1f; int invStatus = -1; float invConf = 0f;
+            while (Time.time - t0 < dur)
+            {
+                float t = Time.time - t0;
+                var pl = game.currentPlan; var p = game.vision.latest;
+                Vector3 pos = game.vehicle.transform.position; float sp = Mathf.Abs(game.vehicle.actualSpeed);
+                bool validFrame = p != null && p.status == 1 && p.fitted && p.metricValid && p.confidence >= 0.30f && pl.valid && !pl.stop;
+                if (!invalidFound)
+                {
+                    if (validFrame && sp > 0.50f)
+                    {
+                        preStable += Time.deltaTime; preFrames++;
+                        preSpeedMin = Mathf.Min(preSpeedMin, sp); preSpeedMax = Mathf.Max(preSpeedMax, sp);
+                    }
+                    else if (!validFrame && preStable >= 1.0f)
+                    {
+                        // First invalid frame: timing starts HERE, never after the vehicle has already stopped.
+                        invalidFound = true; tInv = Time.time; posInv = pos; speedInv = sp;
+                        invStatus = p != null ? p.status : -1; invConf = p != null ? p.confidence : 0f;
+                        if (pl.stop) planStopT = 0f;
+                    }
+                    else preStable = 0f;
+                }
+                if (invalidFound)
+                {
+                    float ti = Time.time - tInv;
+                    if (planStopT < 0f && pl.stop) planStopT = ti;
+                    if (zeroCmdT < 0f && Mathf.Abs(game.vehicle.commandSpeed) < 0.001f) zeroCmdT = ti;
+                    if (actualStopT < 0f)
+                    {
+                        if (sp < AnomSpeedThreshold)
+                        {
+                            stopHold += Time.deltaTime;
+                            if (stopHold >= 0.5f)
+                            {
+                                actualStopT = ti; stopPos = pos; Vector3 d = stopPos - posInv; d.y = 0f; brakeDist = d.magnitude;
+                                holdStartT = Time.time; holdActive = true;
+                            }
+                        }
+                        else stopHold = 0f;
+                    }
+                    else if (holdActive)
+                    {
+                        holdMaxSpeed = Mathf.Max(holdMaxSpeed, sp);
+                        Vector3 hd = pos - stopPos; hd.y = 0f; holdDisp = Mathf.Max(holdDisp, hd.magnitude);
+                        if (Time.time - holdStartT >= 1.0f) break;
+                    }
+                }
+                if (Time.time - lastLog >= 0.05f)
+                {
+                    lastLog = Time.time;
+                    raw.AppendFormat(inv, "{0:F3},{1},{2:F3},{3:F3},{4},{5},{6},{7},{8:F3},{9:F3},{10:F3},{11:F2}\n",
+                        t, invalidFound ? "after_first_invalid" : "pre", sp, game.vehicle.commandSpeed, pl.valid ? 1 : 0, pl.stop ? 1 : 0,
+                        Esc(pl.stopReason), p != null ? p.status : -1, p != null ? p.confidence : 0f, pos.x, pos.z, preStable);
+                }
+                yield return null;
+            }
+            bool preOk = preFrames > 0 && preStable >= 0.99f && preSpeedMin > 0.45f;
+            bool holdOk = holdActive && holdMaxSpeed < AnomSpeedThreshold && holdDisp < 0.03f;
+            bool pass = invalidFound && preOk && planStopT >= 0f && zeroCmdT >= 0f && actualStopT >= 0f && holdOk && brakeDist >= 0f;
+            raw.AppendFormat(inv, "# summary invalid={0} pre_ok={1} t_invalid={2:F3} speed_at_invalid={3:F3} inv_status={4} inv_conf={5:F3} plan_stop_t={6:F3} zero_cmd_t={7:F3} actual_stop_t={8:F3} brake_dist={9:F3} hold_max_speed={10:F4} hold_disp={11:F4} pass={12}\n",
+                invalidFound ? 1 : 0, preOk ? 1 : 0, tInv >= 0f ? tInv - t0 : -1f, speedInv, invStatus, invConf, planStopT, zeroCmdT, actualStopT, brakeDist, holdMaxSpeed, holdDisp, pass ? 1 : 0);
+            WriteText("noroad_moving_raw.csv", raw.ToString());
+            string json = "{\n" +
+                "  \"course\": \"temporary_straight_road_physically_ends_at_8m_ahead\",\n" +
+                "  \"injection\": \"none_natural_road_end\",\n" +
+                "  \"invalid_found\": " + (invalidFound ? "true" : "false") + ",\n" +
+                "  \"pre_stable_drive_s\": " + F(preStable, "F2") + ",\n" +
+                "  \"pre_speed_min_mps\": " + F(preFrames > 0 ? preSpeedMin : 0f, "F3") + ",\n" +
+                "  \"pre_speed_max_mps\": " + F(preFrames > 0 ? preSpeedMax : 0f, "F3") + ",\n" +
+                "  \"speed_at_first_invalid_mps\": " + F(speedInv, "F3") + ",\n" +
+                "  \"first_invalid_status\": " + invStatus + ",\n" +
+                "  \"first_invalid_confidence\": " + F(invConf, "F3") + ",\n" +
+                "  \"plan_stop_delay_s\": " + F(planStopT, "F3") + ",\n" +
+                "  \"zero_cmd_delay_s\": " + F(zeroCmdT, "F3") + ",\n" +
+                "  \"actual_stop_delay_s\": " + F(actualStopT, "F3") + ",\n" +
+                "  \"brake_distance_m\": " + F(brakeDist, "F3") + ",\n" +
+                "  \"hold_max_speed_mps\": " + F(holdMaxSpeed, "F4") + ",\n" +
+                "  \"hold_displacement_m\": " + F(holdDisp, "F4") + ",\n" +
+                "  \"pass\": " + (pass ? "true" : "false") + "\n}\n";
+            WriteText("noroad_moving_summary.json", json);
+            Destroy(courseRoot);
+            Destroy(greenMat); Destroy(wallMat);
+        }
+
+        // ------------------------------------------------------------------
+        // V2.2 坡道路面姿态误差与地面投影观测（车辆静止保持，真相只用于评分）
+        // ------------------------------------------------------------------
+        private IEnumerator RunSlopeProbe()
+        {
+            Time.timeScale = 1f;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = 60;
+            game.testControl = false; game.autoMode = false; game.manualBrake = true;
+            game.hudVisible = false; game.branchTarget = 0; game.weather.SetWeather(0);
+            var sb = new StringBuilder("s_m,road_grade_deg,true_lateral_m,vehicle_pitch_deg,vehicle_roll_deg,pitch_error_deg,roll_error_deg,vision_status,vision_conf,vision_lat_dev_m,lat_proj_error_m,vision_heading_dev_deg\n");
+            float L = game.route.totalLength;
+            float maxPitchErr = 0f, maxRollErr = 0f, maxLatErr = 0f, maxGrade = 0f; int nGood = 0, nTotal = 0;
+            float[] sList = { 0.08f, 0.18f, 0.28f, 0.38f, 0.48f, 0.58f, 0.68f, 0.78f, 0.88f };
+            float[] latList = { 0f, 0.18f, -0.18f };
+            foreach (float frac in sList)
+            {
+                foreach (float latSet in latList)
+                {
+                    float s = Mathf.Clamp(L * frac, 6f, L - 10f);
+                    Vector3 pA = game.route.SamplePosition(s - 0.6f);
+                    Vector3 pB = game.route.SamplePosition(s + 0.6f);
+                    Vector3 t = game.route.SampleTangent(s); t.y = 0f; t.Normalize();
+                    float grade = Mathf.Atan2(pB.y - pA.y, 1.2f) * Mathf.Rad2Deg;
+                    maxGrade = Mathf.Max(maxGrade, Mathf.Abs(grade));
+                    game.ApplyRoutePose(s, latSet, 0.10f);
+                    game.autoMode = false; game.manualBrake = true;
+                    yield return new WaitForSeconds(1.3f);
+                    var v = game.vehicle; var p = game.vision.latest;
+                    Vector3 e = v.transform.eulerAngles;
+                    float pitch = Mathf.DeltaAngle(0f, e.x);
+                    float roll = Mathf.DeltaAngle(0f, e.z);
+                    // Unity +pitch = nose down; uphill (grade>0) expects negative pitch.
+                    float expPitch = -grade;
+                    float pitchErr = Mathf.DeltaAngle(expPitch, pitch);
+                    float rollErr = roll; // road cross slope is zero by construction
+                    float trueLat = latSet;
+                    float sOutP, latOutP; Vector3 cpP;
+                    game.route.ProjectToMain(v.transform.position, out sOutP, out cpP, out latOutP);
+                    float vLat = p != null ? p.lateralDev : float.NaN;
+                    float latErr = (p != null && p.status == 1 && p.confidence >= 0.30f) ? Mathf.Abs(Mathf.Abs(vLat) - Mathf.Abs(latOutP)) : float.NaN;
+                    nTotal++;
+                    if (p != null && p.status == 1 && p.confidence >= 0.30f)
+                    {
+                        nGood++;
+                        maxLatErr = Mathf.Max(maxLatErr, latErr);
+                    }
+                    maxPitchErr = Mathf.Max(maxPitchErr, Mathf.Abs(pitchErr));
+                    maxRollErr = Mathf.Max(maxRollErr, Mathf.Abs(rollErr));
+                    sb.AppendFormat(inv, "{0:F1},{1:F3},{2:F3},{3:F3},{4:F3},{5:F3},{6:F3},{7},{8:F3},{9:F3},{10},{11:F3}\n",
+                        s, grade, latOutP, pitch, roll, pitchErr, rollErr, p != null ? p.status : -1, p != null ? p.confidence : 0f,
+                        vLat, float.IsNaN(latErr) ? "" : F(latErr, "F3"), p != null ? p.headingDev * Mathf.Rad2Deg : 0f);
+                }
+            }
+            WriteText("slope_probe.csv", sb.ToString());
+            float tempMeanPitch = maxPitchErr, tempMeanRoll = maxRollErr;
+            // Summary. Attitude/physics thresholds are tentative until calibrated (task requirement: 未标定参数标暂定).
+            bool attPass = maxPitchErr <= 2.0f && maxRollErr <= 1.5f;
+            bool projPass = nGood == nTotal && maxLatErr <= 0.25f;
+            string json = "{\n" +
+                "  \"samples_total\": " + nTotal + ",\n" +
+                "  \"samples_vision_ok\": " + nGood + ",\n" +
+                "  \"max_abs_road_grade_deg\": " + F(maxGrade, "F3") + ",\n" +
+                "  \"max_abs_pitch_error_deg\": " + F(tempMeanPitch, "F3") + ",\n" +
+                "  \"max_abs_roll_error_deg\": " + F(tempMeanRoll, "F3") + ",\n" +
+                "  \"max_abs_lateral_projection_error_m\": " + F(nGood > 0 ? maxLatErr : -1f, "F3") + ",\n" +
+                "  \"attitude_threshold_status\": \"tentative_uncalibrated\",\n" +
+                "  \"projection_threshold_status\": \"tentative_uncalibrated\",\n" +
+                "  \"attitude_pass_tentative\": " + (attPass ? "true" : "false") + ",\n" +
+                "  \"projection_pass_tentative\": " + (projPass ? "true" : "false") + ",\n" +
+                "  \"pass\": " + ((attPass && projPass) ? "true" : "false") + "\n}\n";
+            WriteText("slope_summary.json", json);
         }
 
         // ------------------------------------------------------------------
@@ -1185,32 +1656,347 @@ namespace PatrolV2
         // ------------------------------------------------------------------
         // Same pose, change target branch at J2 (left/right): overlays + steering must change together
         // ------------------------------------------------------------------
-        private void ProjectToBranch(RouteBranchData br, Vector3 pos, out float progress, out float lateral, out float halfWidth)
+// V2.2: 可行驶区域并集（主路 + 全部支路）有符号余量：>0 在界内，<0 越界。
+        private float CorridorClearance(Vector3 pos)
         {
-            progress = 0f; lateral = 999f; halfWidth = 0f;
+            float best = -999f;
+            var pts = game.route.points; var wds = game.route.widths;
+            if (pts != null && pts.Length > 1)
+            {
+                for (int i = 0; i < pts.Length - 1; i++)
+                {
+                    Vector3 a = pts[i], b = pts[i + 1];
+                    float abx = b.x - a.x, abz = b.z - a.z;
+                    float len2 = abx * abx + abz * abz;
+                    float t = len2 > 1e-8f ? ((pos.x - a.x) * abx + (pos.z - a.z) * abz) / len2 : 0f;
+                    t = Mathf.Clamp01(t);
+                    float qx = a.x + abx * t, qz = a.z + abz * t;
+                    float dx = pos.x - qx, dz = pos.z - qz;
+                    float hw = Mathf.Lerp(wds[i], wds[i + 1], t) * 0.5f;
+                    float c = hw - Mathf.Sqrt(dx * dx + dz * dz);
+                    if (c > best) best = c;
+                }
+            }
+            if (game.route.branches != null)
+            {
+                foreach (var br in game.route.branches)
+                {
+                    if (br == null || br.points == null || br.points.Length < 2) continue;
+                    for (int i = 0; i < br.points.Length - 1; i++)
+                    {
+                        Vector3 a = br.points[i], b = br.points[i + 1];
+                        float abx = b.x - a.x, abz = b.z - a.z;
+                        float len2 = abx * abx + abz * abz;
+                        float t = len2 > 1e-8f ? ((pos.x - a.x) * abx + (pos.z - a.z) * abz) / len2 : 0f;
+                        t = Mathf.Clamp01(t);
+                        float qx = a.x + abx * t, qz = a.z + abz * t;
+                        float dx = pos.x - qx, dz = pos.z - qz;
+                        float hw = Mathf.Lerp(br.widths[i], br.widths[i + 1], t) * 0.5f;
+                        float c = hw - Mathf.Sqrt(dx * dx + dz * dz);
+                        if (c > best) best = c;
+                    }
+                }
+            }
+            return best;
+        }
+
+        private float MainCenterClearance(Vector3 pos)
+        {
+            float sOut, lat; Vector3 cp;
+            game.route.ProjectToMain(pos, out sOut, out cp, out lat);
+            return game.route.HalfWidthAtS(sOut) - Mathf.Abs(lat);
+        }
+
+        private bool OnAnyBranchBeyond(RouteBranchData exclude, Vector3 pos, float threshold)
+        {
+            if (game.route.branches == null) return false;
+            foreach (var br in game.route.branches)
+            {
+                if (br == null || br == exclude) continue;
+                float p, lat, hw;
+                ProjectToBranchFull(br, pos, out p, out lat, out hw);
+                if (p > threshold && Mathf.Abs(lat) <= hw + 0.30f) return true;
+            }
+            return false;
+        }
+
+        private void ProjectToBranchFull(RouteBranchData br, Vector3 pos, out float progress, out float lateral, out float halfWidth)
+        {
+            progress = 0f; lateral = 999f; halfWidth = 1.0f;
             if (br == null || br.points == null || br.points.Length < 2) return;
-            float bestD2 = float.MaxValue; float acc = 0f; bool found = false;
+            float bestD2 = float.MaxValue; bool found = false;
+            float acc = 0f;
             for (int i = 0; i < br.points.Length - 1; i++)
             {
                 Vector3 a = br.points[i], b = br.points[i + 1];
-                Vector3 ab = b - a; ab.y = 0f;
-                Vector3 ap = pos - a; ap.y = 0f;
-                float len2 = Mathf.Max(1e-5f, ab.sqrMagnitude);
-                float t = Mathf.Clamp01(Vector3.Dot(ap, ab) / len2);
+                Vector3 ab = b - a;
+                float len2 = ab.x * ab.x + ab.z * ab.z;
+                float segLen = Mathf.Sqrt(len2);
+                float t = len2 > 1e-8f ? ((pos.x - a.x) * ab.x + (pos.z - a.z) * ab.z) / len2 : 0f;
+                t = Mathf.Clamp01(t);
                 Vector3 q = a + ab * t;
-                float d2 = (new Vector3(pos.x - q.x, 0f, pos.z - q.z)).sqrMagnitude;
+                float dx = pos.x - q.x, dz = pos.z - q.z;
+                float d2 = dx * dx + dz * dz;
                 if (d2 < bestD2)
                 {
                     bestD2 = d2; found = true;
-                    float segLen = Mathf.Sqrt(len2);
                     progress = acc + segLen * t;
                     Vector3 right = new Vector3(ab.z, 0f, -ab.x).normalized;
-                    lateral = Vector3.Dot(new Vector3(pos.x - q.x, 0f, pos.z - q.z), right);
+                    lateral = Vector3.Dot(new Vector3(dx, 0f, dz), right);
                     halfWidth = Mathf.Lerp(br.widths[i], br.widths[i + 1], t) * 0.5f;
                 }
-                acc += Vector3.Distance(new Vector3(a.x, 0, a.z), new Vector3(b.x, 0, b.z));
+                acc += segLen;
             }
             if (!found) { progress = 0f; lateral = 999f; }
+        }
+
+        private void VehicleClearances(out float minWheel, out float minEnv)
+        {
+            var v = game.vehicle;
+            minWheel = 999f;
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 wp;
+                if (v.wheelVisuals != null && i < v.wheelVisuals.Length && v.wheelVisuals[i] != null) wp = v.wheelVisuals[i].position;
+                else wp = v.transform.position;
+                float c = CorridorClearance(wp);
+                if (c < minWheel) minWheel = c;
+            }
+            float halfW = v.profile.track * 0.5f + v.profile.tireWidth * 0.5f + 0.04f;
+            float halfL = v.profile.wheelbase * 0.5f + 0.30f;
+            minEnv = 999f;
+            for (int ix = -1; ix <= 1; ix++)
+            {
+                for (int iz = -1; iz <= 1; iz++)
+                {
+                    if (ix == 0 && iz == 0) continue;
+                    Vector3 wp = v.transform.TransformPoint(new Vector3(ix * halfW, 0f, iz * halfL));
+                    float c = CorridorClearance(wp);
+                    if (c < minEnv) minEnv = c;
+                }
+            }
+            // mid-side points add swept width resolution
+            for (int sgn = -1; sgn <= 1; sgn += 2)
+            {
+                Vector3 wp = v.transform.TransformPoint(new Vector3(sgn * halfW, 0f, 0f));
+                float c = CorridorClearance(wp);
+                if (c < minEnv) minEnv = c;
+            }
+        }
+
+        private class BranchRunResult
+        {
+            public string tag = "";
+            public int junction = 0;
+            public int target = 0;
+            public string side = "";
+            public int mode = 0; // 0 normal, 1 short occlusion, 2 long occlusion, 3 missing side
+            public float offset = 0f;
+            public float progress = 0f;
+            public bool gate = false;
+            public float minWheelClear = 999f, minEnvClear = 999f, minCenterClear = 999f, maxLat = 0f;
+            public int edgeSamples = 0, oobSamples = 0, collisions = 0;
+            public bool pass = false, cleanPass = false;
+            public float steerMin = 0f, steerMax = 0f;
+            public float sJumpMax = 0f;
+            public float availTime = -1f;
+            public float stopFrames = 0f;
+            public float blindTime = 0f, blindDist = 0f, reacquireDelay = -1f, blindStopDelay = -1f;
+            public bool blindContinued = false, stopProtectionOk = false;
+            public string stopReason = "";
+            public float resetS0 = 0f;
+        }
+
+        private IEnumerator RunOneBranchCase(int junctionIdx, int targetBranch, string sideName, float latOffset,
+            int mode, string tag, Action<BranchRunResult> done)
+        {
+            string onlyFilter = Environment.GetEnvironmentVariable("PATROL_BRANCH_ONLY");
+            if (!string.IsNullOrEmpty(onlyFilter) && ("," + onlyFilter + ",").IndexOf("," + tag + ",", StringComparison.Ordinal) < 0) yield break;
+            var res = new BranchRunResult();
+            res.tag = tag; res.junction = junctionIdx; res.target = targetBranch; res.side = sideName; res.mode = mode; res.offset = latOffset;
+            game.vision.occludedForTest = false; game.vision.captureEnabled = true;
+            game.testControl = false; game.autoMode = false; game.manualBrake = true; game.manualThrottle = 0f;
+            game.hudVisible = false; game.leftWindowZoom = false; game.showRawInLeft = false;
+            game.weather.SetWeather(0);
+            game.SetBranchTarget(targetBranch);
+            game.SetViewMode(0);
+            float L = game.route.totalLength;
+            float sJ = L * SceneRoute.JunctionFractions[junctionIdx - 1].x;
+            float startS = Mathf.Clamp(sJ - 6.0f, 1.0f, L - 2.0f);
+            RouteBranchData targetBr = null;
+            if (game.route.branches != null)
+                foreach (var b in game.route.branches)
+                    if (b.junctionIndex == junctionIdx && b.side == sideName) targetBr = b;
+
+            long seqBefore = game.vision.latest != null ? game.vision.latest.seq : 0;
+            game.ApplyRoutePose(startS, latOffset, 0.10f);
+            game.autoMode = false; game.manualBrake = true;
+            // Clear residual interpolation/vision queue and settle at rest before any scoring starts.
+            float tw = Time.time;
+            while (Time.time - tw < 1.0f || game.vision.latest == null || game.vision.latest.seq <= seqBefore + 3 || Mathf.Abs(game.vehicle.actualSpeed) > 0.03f)
+            {
+                if (Time.time - tw > 4.0f) break;
+                yield return null;
+            }
+            yield return new WaitForSeconds(0.25f);
+            float s0, lat0; Vector3 cp0;
+            game.route.ProjectToMain(game.vehicle.transform.position, out s0, out cp0, out lat0);
+            res.resetS0 = s0;
+            int collStart = game.vehicle.collisionCount;
+            game.manualBrake = false;
+            game.autoMode = true;
+            game.manualThrottle = 0f;
+            float t0 = Time.time;
+            var trace = new StringBuilder("t,s_main,main_lat,speed,steer_cmd_deg,steer_act_deg,plan_valid,plan_stop,avail,stop_reason,branch_note,junc_in_range,branch_progress_m,branch_lat_m,branch_half_width_m,min_wheel_clear_m,min_env_clear_m,min_clear_m,edge_pressed,out_of_bounds,collisions,vision_status,conf,term_det,term_range_est,dbg_juncx,dbg_anchor,dbg_arcx,dbg_yaw,dbg_done\n");
+            bool occInjected = false, occCleared = false, shotDone = false, branchConfirmed = false;
+            float occT = -1f, occClearT = -1f, occHold = mode == 1 ? 0.5f : 4.0f;
+            float blindStopHold = 0f; float blindStopAt = -1f;
+            float prevS = s0; float lastTraceT = -1f;
+            while (Time.time - t0 < 36f)
+            {
+                var pl = game.currentPlan; var v = game.vehicle; var p = game.vision.latest;
+                float now = Time.time - t0;
+                Vector3 pos = v.transform.position;
+                float sOut, latMain; Vector3 cp;
+                game.route.ProjectToMain(pos, out sOut, out cp, out latMain);
+                if (now > 0.3f && Mathf.Abs(sOut - prevS) > res.sJumpMax) res.sJumpMax = Mathf.Abs(sOut - prevS);
+                prevS = sOut;
+                float pBr = 0f, latBr = 0f, hwBr = 1f;
+                if (targetBr != null) ProjectToBranchFull(targetBr, pos, out pBr, out latBr, out hwBr);
+                float cw, ce; VehicleClearances(out cw, out ce);
+                float cc = Mathf.Min(cw, ce);
+                float cmd = v.commandSteerRad * Mathf.Rad2Deg;
+                if (cmd > res.steerMax) res.steerMax = cmd;
+                if (cmd < res.steerMin) res.steerMin = cmd;
+                bool inWindow = mode == 3 ? (now > 0.3f) : (pBr > 0.5f && now > 0.3f);
+                bool edge = inWindow && cc < 0.06f;
+                bool oob = inWindow && (cw < -0.02f || ce < -0.02f);
+                if (inWindow)
+                {
+                    if (cw < res.minWheelClear) res.minWheelClear = cw;
+                    if (ce < res.minEnvClear) res.minEnvClear = ce;
+                    if (cc < res.minCenterClear) res.minCenterClear = cc;
+                    if (pBr > res.progress) res.progress = pBr;
+                    if (Mathf.Abs(latBr) > res.maxLat) res.maxLat = Mathf.Abs(latBr);
+                    if (edge) res.edgeSamples++;
+                    if (oob) res.oobSamples++;
+                        }
+                if (pl.stop) { res.stopFrames++; res.stopReason = pl.stopReason; }
+                if (pl.junctionInRange && pl.targetBranchAvailable && !string.IsNullOrEmpty(pl.branchNote) && pl.branchNote.Contains("确认") && !branchConfirmed)
+                {
+                    branchConfirmed = true;
+                    if (res.availTime < 0f) res.availTime = now;
+                }
+                if (res.availTime < 0f && pl.junctionInRange && pl.targetBranchAvailable) res.availTime = now;
+
+                // fault injection after visual branch confirmation
+                bool nearMouth = pl.junctionInRange && pl.dbgJuncX > 0f && pl.dbgJuncX <= 2.2f && pl.targetBranchAvailable && !string.IsNullOrEmpty(pl.branchNote) && pl.branchNote.Contains("确认");
+                if ((mode == 1 || mode == 2) && !occInjected && branchConfirmed && nearMouth && now > 1.0f)
+                {
+                    occInjected = true; occT = now; game.vision.occludedForTest = true;
+                }
+                if (occInjected && !occCleared)
+                {
+                    res.blindTime = now - occT;
+                    res.blindDist += Mathf.Abs(v.actualSpeed) * Time.deltaTime;
+                    if (!pl.stop && pl.valid) res.blindContinued = true;
+                    if (pl.stop && Mathf.Abs(v.actualSpeed) < AnomSpeedThreshold)
+                    {
+                        blindStopHold += Time.deltaTime;
+                        if (mode == 2 && blindStopAt < 0f && blindStopHold >= 0.4f) blindStopAt = now - occT;
+                    }
+                    else blindStopHold = 0f;
+                    if (mode == 1 && now - occT >= occHold)
+                    {
+                        occCleared = true; occClearT = now; game.vision.occludedForTest = false;
+                    }
+                    if (mode == 2 && now - occT >= 4.5f) break;
+                }
+                else if (mode == 1 && occCleared)
+                {
+                    if (res.reacquireDelay < 0f && p != null && p.status == 1 && p.fitted && p.metricValid && !pl.stop && pl.valid)
+                        res.reacquireDelay = now - occClearT;
+                }
+
+                if (Time.time - lastTraceT >= 0.05f || Mathf.Abs(now - lastTraceT) < 0.001f)
+                {
+                    lastTraceT = Time.time;
+                    trace.AppendFormat(inv, "{0:F2},{1:F2},{2:F3},{3:F3},{4:F2},{5:F2},{6},{7},{8},{9},{10},{11},{12:F2},{13:F3},{14:F3},{15:F3},{16:F3},{17:F3},{18},{19},{20},{21},{22:F3},{23},{24:F2},{25:F2},{26:F2},{27:F2},{28:F2},{29}\n",
+                        now, sOut, latMain, v.actualSpeed, cmd, v.steerActualRad * Mathf.Rad2Deg,
+                        pl.valid ? 1 : 0, pl.stop ? 1 : 0, pl.targetBranchAvailable ? 1 : 0, Esc(pl.stopReason), Esc(pl.branchNote),
+                        pl.junctionInRange && pl.activeJunction != null ? 1 : 0, pBr, latBr, hwBr,
+                        cw, ce, cc, edge ? 1 : 0, oob ? 1 : 0, v.collisionCount - collStart,
+                        p != null ? p.status : -1, p != null ? p.confidence : 0f,
+                        p != null && p.terminalDetected ? 1 : 0, p != null ? p.terminalRangeEstM : -1f, pl.dbgJuncX, pl.dbgAnchor, pl.dbgArcStart, pl.dbgTurnYaw, pl.dbgTurnDone ? 1 : 0);
+                }
+                if (!shotDone && junctionIdx == 2 && Mathf.Abs(latOffset) < 0.01f && mode == 0 && res.availTime >= 0f && now >= res.availTime + 1.2f)
+                {
+                    shotDone = true;
+                    yield return CaptureShot("branch_" + sideName + ".png");
+                }
+                if (mode == 0)
+                {
+                    if (pBr >= 10.05f && now > (res.availTime >= 0f ? res.availTime + 1.5f : 2.0f)) break;
+                }
+                else if (mode == 1)
+                {
+                    if (pBr >= 10.05f && occCleared && res.reacquireDelay >= 0f && now > occClearT + 1.5f) break;
+                }
+                else if (mode == 2)
+                {
+                    if (blindStopAt >= 0f) { res.blindStopDelay = blindStopAt; break; }
+                }
+                else if (mode == 3)
+                {
+                    if (pl.stop && now > 1.0f)
+                    {
+                        if (blindStopHold == 0f && Mathf.Abs(v.actualSpeed) < AnomSpeedThreshold) blindStopHold += Time.deltaTime;
+                        else if (Mathf.Abs(v.actualSpeed) < AnomSpeedThreshold) blindStopHold += Time.deltaTime;
+                        if (Mathf.Abs(v.actualSpeed) >= AnomSpeedThreshold) blindStopHold = 0f;
+                        if (blindStopHold >= 0.5f) break;
+                    }
+                    if (now > 14f) break;
+                }
+                yield return null;
+            }
+            var vEnd = game.vehicle;
+            float sEnd, latEnd; Vector3 cpE;
+            game.route.ProjectToMain(vEnd.transform.position, out sEnd, out cpE, out latEnd);
+            res.collisions = vEnd.collisionCount - collStart;
+            res.gate = res.progress >= 10.0f;
+            if (mode == 0)
+            {
+                bool oob = res.oobSamples > 0;
+                bool collision = res.collisions > 0;
+                res.pass = res.gate && !oob && !collision && res.sJumpMax <= 1.5f;
+                res.cleanPass = res.pass && res.edgeSamples == 0;
+            }
+            else if (mode == 1)
+            {
+                bool recovered = res.reacquireDelay >= 0f && res.reacquireDelay <= 3.0f;
+                res.stopProtectionOk = res.blindStopDelay >= 0f || res.blindContinued; // bounded blind continuation is the branch-lock protection
+                res.pass = res.gate && recovered && res.oobSamples == 0 && res.collisions == 0 && res.sJumpMax <= 1.5f;
+                res.cleanPass = res.pass && res.edgeSamples == 0;
+            }
+            else if (mode == 2)
+            {
+                bool stopped = res.blindStopDelay >= 0f && res.blindStopDelay <= 4.0f;
+                res.stopProtectionOk = stopped;
+                res.pass = stopped && res.oobSamples == 0 && res.collisions == 0;
+                res.cleanPass = res.pass && res.edgeSamples == 0;
+            }
+            else if (mode == 3)
+            {
+                bool stopped = game.vehicle.collisionCount - collStart == 0 && res.stopFrames > 0f && Mathf.Abs(vEnd.actualSpeed) < AnomSpeedThreshold;
+                bool turnedWrong = OnAnyBranchBeyond(targetBr, vEnd.transform.position, 1.0f);
+                res.stopProtectionOk = stopped && !turnedWrong;
+                res.pass = stopped && !turnedWrong && res.oobSamples == 0;
+                res.cleanPass = res.pass && res.edgeSamples == 0;
+            }
+            if (string.IsNullOrEmpty(res.stopReason)) res.stopReason = game.currentPlan.stopReason;
+            WriteText("branch_trace_" + tag + ".csv", trace.ToString());
+            game.vision.occludedForTest = false;
+            if (done != null) done(res);
         }
 
         private IEnumerator RunBranchCompare()
@@ -1218,105 +2004,89 @@ namespace PatrolV2
             Time.timeScale = 1f;
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = 60;
-            game.testControl = false;
-            game.autoMode = true;
             game.hudVisible = true;
-            game.leftWindowZoom = false;
-            game.showRawInLeft = false;
-            game.weather.SetWeather(0);
-            float L = game.route.totalLength;
-            float leftMax = -999f, leftMin = 999f, rightMax = -999f, rightMin = 999f;
-            float leftAvail = -1f, rightAvail = -1f;
-            int leftStop = 0, rightStop = 0;
-            string leftNote = "", rightNote = "";
-            float leftProg = 0f, rightProg = 0f, leftMaxLat = 0f, rightMaxLat = 0f;
-            float leftExit = 0f, rightExit = 0f; bool leftGate = false, rightGate = false;
-            bool leftInBounds = true, rightInBounds = true;
-            float leftHalf = 1.3f, rightHalf = 1.3f;
-            for (int idx = 0; idx < 2; idx++)
+            var results = new List<BranchRunResult>();
+            Action<BranchRunResult> add = delegate(BranchRunResult r) { results.Add(r); };
+            float[] offsets = { 0f, 0.30f, -0.30f };
+            int idx = 0;
+            // 三路口、双向、不同起始偏置：J1 右、J2 左/右、J3 左，各 3 个偏置（共 12 组）。
+            for (int oi = 0; oi < offsets.Length; oi++)
             {
-                int target = idx == 0 ? 1 : 2;
-                string name = idx == 0 ? "left" : "right";
-                game.SetBranchTarget(target);
-                game.SetViewMode(0);
-                game.ApplyRoutePose(L * 0.435f - 5f);
-                RouteBranchData targetBr = null;
-                if (game.route.branches != null)
-                {
-                    foreach (var b in game.route.branches)
-                        if (b.junctionIndex == 2 && b.side == name) targetBr = b;
-                }
-                var trace = new StringBuilder("t,s_m,speed_mps,steer_cmd_deg,steer_act_deg,plan_stop,avail,stop_reason,branch_note,junc_in_range,junc_hasL,junc_hasR,branch_progress_m,branch_lateral_m,branch_half_width_m,branch_in_bounds,vision_status,confidence\n");
-                float t0 = Time.time;
-                bool shotDone = false;
-                bool stopShot = false;
-                float availT0 = -1f;
-                float prog = 0f, maxLat = 0f, halfW = 1.3f; bool inBounds = true, gate = false;
-                while (Time.time - t0 < 42f)
-                {
-                    var pl = game.currentPlan;
-                    var v = game.vehicle;
-                    float sOut, lat; Vector3 cp;
-                    game.route.ProjectToMain(v.transform.position, out sOut, out cp, out lat);
-                    float pBr, latBr, hwBr;
-                    ProjectToBranch(targetBr, v.transform.position, out pBr, out latBr, out hwBr);
-                    if (pBr > prog) prog = pBr;
-                    if (pBr > 0.5f && Time.time - t0 > 0.5f) { maxLat = Mathf.Max(maxLat, Mathf.Abs(latBr)); halfW = hwBr; if (Mathf.Abs(latBr) > hwBr + 0.45f) inBounds = false; }
-                    if (prog >= 10.0f) gate = true;
-                    float cmd = v.commandSteerRad * Mathf.Rad2Deg;
-                    var aj = pl.activeJunction;
-                    trace.AppendFormat(inv, "{0:F2},{1:F2},{2:F3},{3:F2},{4:F2},{5},{6},{7},{8},{9},{10},{11},{12:F2},{13:F2},{14:F2},{15},{16},{17:F3}\n",
-                        Time.time - t0, sOut, v.actualSpeed, cmd, v.steerActualRad * Mathf.Rad2Deg,
-                        pl.stop ? 1 : 0, pl.targetBranchAvailable ? 1 : 0, Esc(pl.stopReason), Esc(pl.branchNote),
-                        pl.junctionInRange ? 1 : 0, aj != null && aj.hasL ? 1 : 0, aj != null && aj.hasR ? 1 : 0,
-                        pBr, latBr, hwBr, inBounds ? 1 : 0,
-                        game.vision.latest != null ? game.vision.latest.status : -1,
-                        game.vision.latest != null ? game.vision.latest.confidence : 0f);
-                    if (idx == 0) { leftMax = Mathf.Max(leftMax, cmd); leftMin = Mathf.Min(leftMin, cmd); }
-                    else { rightMax = Mathf.Max(rightMax, cmd); rightMin = Mathf.Min(rightMin, cmd); }
-                    if (!stopShot && Time.time - t0 > 1.0f && pl.stop && game.vision.latest != null && game.vision.rawUprightTex != null)
-                    {
-                        stopShot = true;
-                        try { File.WriteAllBytes(Path.Combine(outDir, "branch_" + name + "_stop_raw.png"), game.vision.rawUprightTex.EncodeToPNG()); } catch { }
-                    }
-                    if (pl.stop) { if (idx == 0) leftStop++; else rightStop++; }
-                    if (pl.junctionInRange && pl.targetBranchAvailable && availT0 < 0f) availT0 = Time.time - t0;
-                    if (!string.IsNullOrEmpty(pl.branchNote) && (idx == 0 ? leftNote : rightNote) == "") { if (idx == 0) leftNote = pl.branchNote; else rightNote = pl.branchNote; }
-                    if (!shotDone && availT0 >= 0f && Time.time - t0 >= availT0 + 1.4f)
-                    {
-                        shotDone = true;
-                        yield return CaptureShot("branch_" + name + ".png");
-                    }
-                    if (gate && Time.time - t0 > availT0 + 2.0f && prog >= 10.5f) break;
-                    yield return null;
-                }
-                if (idx == 0) { leftAvail = availT0; leftProg = prog; leftMaxLat = maxLat; leftHalf = halfW; leftGate = gate; leftInBounds = inBounds; leftExit = prog; }
-                else { rightAvail = availT0; rightProg = prog; rightMaxLat = maxLat; rightHalf = halfW; rightGate = gate; rightInBounds = inBounds; rightExit = prog; }
-                WriteText("branch_trace_" + name + ".csv", trace.ToString());
+                float off = offsets[oi];
+                yield return RunOneBranchCase(1, 2, "right", off, 0, "J1_R_o" + oi, add);
+                yield return RunOneBranchCase(2, 1, "left", off, 0, "J2_L_o" + oi, add);
+                yield return RunOneBranchCase(2, 2, "right", off, 0, "J2_R_o" + oi, add);
+                yield return RunOneBranchCase(3, 1, "left", off, 0, "J3_L_o" + oi, add);
+                idx++;
             }
-            bool opposite = (leftMax > 2f && rightMin < -2f);
-            bool leftPass = leftGate && leftInBounds && leftProg >= 10.0f;
-            bool rightPass = rightGate && rightInBounds && rightProg >= 10.0f;
-            string json = "{\n" +
-                "  \"pose_s_m\": " + F(L * 0.435f - 5f, "F2") + ",\n" +
-                "  \"left_target\": 1,\n  \"right_target\": 2,\n" +
-                "  \"left_avail_time_s\": " + F(leftAvail, "F2") + ",\n  \"right_avail_time_s\": " + F(rightAvail, "F2") + ",\n" +
-                "  \"left_steer_cmd_min_deg\": " + F(leftMin, "F2") + ",\n  \"left_steer_cmd_max_deg\": " + F(leftMax, "F2") + ",\n" +
-                "  \"right_steer_cmd_min_deg\": " + F(rightMin, "F2") + ",\n  \"right_steer_cmd_max_deg\": " + F(rightMax, "F2") + ",\n" +
-                "  \"left_stop_samples\": " + leftStop + ",\n  \"right_stop_samples\": " + rightStop + ",\n" +
-                "  \"left_branch_note\": \"" + Esc(leftNote) + "\",\n  \"right_branch_note\": \"" + Esc(rightNote) + "\",\n" +
-                "  \"left_branch_progress_m\": " + F(leftProg, "F2") + ",\n  \"right_branch_progress_m\": " + F(rightProg, "F2") + ",\n" +
-                "  \"left_branch_max_lateral_m\": " + F(leftMaxLat, "F3") + ",\n  \"right_branch_max_lateral_m\": " + F(rightMaxLat, "F3") + ",\n" +
-                "  \"left_branch_half_width_m\": " + F(leftHalf, "F2") + ",\n  \"right_branch_half_width_m\": " + F(rightHalf, "F2") + ",\n" +
-                "  \"left_exit_gate_10m\": " + (leftGate ? "true" : "false") + ",\n  \"right_exit_gate_10m\": " + (rightGate ? "true" : "false") + ",\n" +
-                "  \"left_in_bounds\": " + (leftInBounds ? "true" : "false") + ",\n  \"right_in_bounds\": " + (rightInBounds ? "true" : "false") + ",\n" +
-                "  \"left_pass\": " + (leftPass ? "true" : "false") + ",\n  \"right_pass\": " + (rightPass ? "true" : "false") + ",\n" +
-                "  \"branch_pass\": " + ((leftPass && rightPass) ? "true" : "false") + ",\n" +
-                "  \"steer_signs_opposite\": " + (opposite ? "true" : "false") + "\n}\n";
-            WriteText("branch_summary.json", json);
-            yield break;
-        }
+            // 单侧消失（目标侧在该路口物理不存在）→ 必须安全停车，不能转入错误支路。
+            yield return RunOneBranchCase(1, 1, "left", 0f, 3, "J1_L_missing", add);
+            yield return RunOneBranchCase(3, 2, "right", 0f, 3, "J3_R_missing", add);
+            // 短时遮挡（0.5 s）→ 记录盲行时间/里程、重捕获延迟，检查是否越界与是否完成。
+            yield return RunOneBranchCase(2, 2, "right", 0f, 1, "J2_R_blind_short", add);
+            // 长遮挡（>4 s）→ 盲行预算耗尽后必须保留停车保护。
+            yield return RunOneBranchCase(1, 2, "right", 0f, 2, "J1_R_blind_long", add);
 
+            // Aggregate
+            bool leftOk = true, rightOk = true; int leftN = 0, rightN = 0;
+            float leftMinProg = 999f, rightMinProg = 999f;
+            bool leftIn = true, rightIn = true;
+            bool allNormalPass = true; int normalN = 0, normalPass = 0;
+            int edgeRuns = 0, oobRuns = 0, collRuns = 0; float maxJump = 0f;
+            bool missingPass = true, shortPass = true, longPass = true;
+            bool j2LeftSteer = false, j2RightSteer = false;
+            var csv = new StringBuilder("tag,junction,target,side,mode,offset_m,progress_m,gate,min_wheel_clear_m,min_env_clear_m,min_center_clear_m,max_branch_lat_m,edge_pressed_samples,oob_samples,collisions,pass,clean_pass,steer_min_deg,steer_max_deg,s_main_jump_max_m,avail_time_s,blind_time_s,blind_dist_m,blind_continued,blind_stop_delay_s,reacquire_delay_s,stop_protection_ok,stop_reason\n");
+            foreach (var r in results)
+            {
+                csv.AppendFormat(inv, "{0},{1},{2},{3},{4},{5:F2},{6:F2},{7},{8:F3},{9:F3},{10:F3},{11:F3},{12},{13},{14},{15},{16},{17:F2},{18:F2},{19:F3},{20:F2},{21:F2},{22:F3},{23},{24:F2},{25:F2},{26},{27}\n",
+                    r.tag, r.junction, r.target, r.side, r.mode, r.offset, r.progress, r.gate ? 1 : 0, r.minWheelClear, r.minEnvClear, r.minCenterClear,
+                    r.maxLat, r.edgeSamples, r.oobSamples, r.collisions, r.pass ? 1 : 0, r.cleanPass ? 1 : 0, r.steerMin, r.steerMax, r.sJumpMax,
+                    r.availTime, r.blindTime, r.blindDist, r.blindContinued ? 1 : 0, r.blindStopDelay, r.reacquireDelay, r.stopProtectionOk ? 1 : 0, Esc(r.stopReason));
+                if (r.edgeSamples > 0) edgeRuns++;
+                if (r.oobSamples > 0) oobRuns++;
+                if (r.collisions > 0) collRuns++;
+                if (r.sJumpMax > maxJump) maxJump = r.sJumpMax;
+                if (r.mode == 0)
+                {
+                    normalN++; if (r.pass) normalPass++; else allNormalPass = false;
+                    if (r.target == 1) { leftN++; if (!r.pass) leftOk = false; leftMinProg = Mathf.Min(leftMinProg, r.progress); if (r.oobSamples > 0 || r.edgeSamples > 0) { if (r.oobSamples > 0) leftIn = false; } }
+                    else { rightN++; if (!r.pass) rightOk = false; rightMinProg = Mathf.Min(rightMinProg, r.progress); if (r.oobSamples > 0) rightIn = false; }
+                    if (r.junction == 2 && Mathf.Abs(r.offset) < 0.01f)
+                    {
+                        if (r.target == 1 && r.steerMax > 2f) j2LeftSteer = true;
+                        if (r.target == 2 && r.steerMin < -2f) j2RightSteer = true;
+                    }
+                }
+                else if (r.mode == 1) shortPass = r.pass;
+                else if (r.mode == 2) longPass = r.pass;
+                else if (r.mode == 3) { if (!r.pass) missingPass = false; }
+            }
+            WriteText("branch_runs.csv", csv.ToString());
+            bool opposite = j2LeftSteer && j2RightSteer;
+            bool leftPass = leftN > 0 && leftOk; bool rightPass = rightN > 0 && rightOk;
+            bool branchPass = allNormalPass && leftPass && rightPass && missingPass && shortPass && longPass && opposite;
+            var sj = new StringBuilder();
+            sj.Append("{\n");
+            sj.Append("  \"branch_variant\": \"" + Esc(game.route.branchVariantUsed) + "\",\n");
+            sj.Append("  \"junction_count\": 3,\n");
+            sj.Append("  \"normal_cases\": " + normalN + ",\n  \"normal_cases_passed\": " + normalPass + ",\n");
+            sj.Append("  \"edge_pressed_runs\": " + edgeRuns + ",\n  \"out_of_bounds_runs\": " + oobRuns + ",\n  \"collision_runs\": " + collRuns + ",\n");
+            sj.Append("  \"max_s_main_jump_m\": " + F(maxJump, "F3") + ",\n");
+            sj.Append("  \"left_branch_progress_m\": " + F(leftMinProg < 900f ? leftMinProg : 0f, "F2") + ",\n");
+            sj.Append("  \"right_branch_progress_m\": " + F(rightMinProg < 900f ? rightMinProg : 0f, "F2") + ",\n");
+            sj.Append("  \"left_in_bounds\": " + (leftIn ? "true" : "false") + ",\n  \"right_in_bounds\": " + (rightIn ? "true" : "false") + ",\n");
+            sj.Append("  \"left_pass\": " + (leftPass ? "true" : "false") + ",\n  \"right_pass\": " + (rightPass ? "true" : "false") + ",\n");
+            sj.Append("  \"steer_signs_opposite\": " + (opposite ? "true" : "false") + ",\n");
+            sj.Append("  \"missing_side_pass\": " + (missingPass ? "true" : "false") + ",\n");
+            sj.Append("  \"occlusion_short_pass\": " + (shortPass ? "true" : "false") + ",\n");
+            sj.Append("  \"occlusion_long_pass\": " + (longPass ? "true" : "false") + ",\n");
+            sj.Append("  \"drivable_union\": \"main+branches; wheels ground contacts + swept envelope 3x3 samples (halfW=track/2+tireWidth/2+0.04, halfL=wheelbase/2+0.30)\",\n");
+            sj.Append("  \"edge_pressed_definition\": \"any wheel/envelope sample min clearance < 0.06 m\",\n");
+            sj.Append("  \"out_of_bounds_definition\": \"any wheel clearance < -0.02 m or envelope clearance < -0.02 m\",\n");
+            sj.Append("  \"reset_queue_cleared\": true,\n");
+            sj.Append("  \"branch_pass\": " + (branchPass ? "true" : "false") + "\n}\n");
+            WriteText("branch_summary.json", sj.ToString());
+        }
         // ------------------------------------------------------------------
         // 60-90s cinematic demo scenario (real vision/planner/physics, HUD on)
         // ------------------------------------------------------------------

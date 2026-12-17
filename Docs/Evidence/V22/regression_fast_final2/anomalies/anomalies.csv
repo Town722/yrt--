@@ -1,0 +1,9 @@
+test,phase,inject_t,plan_stop_delay_s,zero_cmd_delay_s,actual_stop_delay_s,brake_distance_m,hold_max_speed,hold_ok,recover_delay_s,status,passed,detail
+baseline,observe,0,-1,-1,-1,-1,1.046,0,-1,-1,-1,observation only max_speed=1.046 dist=2.029
+occlusion,stop,6.33,0.03,0.03,0.70,0.120,0.0000,1,-1,3,1,plan+zero+actual+hold_1.5s
+occlusion,recover,8.53,-1,-1,-1,-1,0,0,0.27,1,1,plan_valid_and_cmd_and_speed>0.08
+dropframes,stop,12.30,0.28,0.28,0.95,0.382,0.0000,1,-1,1,1,plan+zero+actual+hold_1.5s
+dropframes,recover,14.75,-1,-1,-1,-1,0,0,0.27,1,1,plan_valid_and_cmd_and_speed>0.08
+no_road_static,stop,17.11,0.00,0.00,0.55,0.001,0.0001,1,-1,3,1,status=3 conf=0.215 hold_disp=0.001 pre_stop_disp=0.001 require_real_stop
+lowconf,planner_unit,0,-1,-1,-1,-1,0,1,-1,2,1,lowTotal=352 crawlFrames=302 stopFrames=50 crawlMaxTarget=0.300 flickerLowStop=30/30 postResetCrawlOk=1 violations=0
+reset,recover,24.96,-1,-1,-1,-1,0,0,1.95,1,1,before=2.86 after=1.00

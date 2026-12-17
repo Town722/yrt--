@@ -1,0 +1,1 @@
+{"straight":{"pass":true,"steady_enc_error_pct":1,"total_enc_error_pct":1},"skidpad_left":{"pass":true},"skidpad_right":{"pass":true},"sturn":{"pass":true},"reverse":{"pass":true},"emergency_brake":{"pass":true,"stop_distance_m":0.06,"max_decel_mps2":18.3},"low_friction":{"pass":true},"wheel_lift_rl":{"pass":true},"slope_10deg":{"pass":true}}

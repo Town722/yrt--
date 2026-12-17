@@ -100,6 +100,64 @@ namespace PatrolV2.EditorTools
         }
 
         // ------------------------------------------------------------------
+        // V2.2 Terminal marker (perceivable blue overhead board; vision detects it from raw pixels)
+        // ------------------------------------------------------------------
+        public static GameObject BuildTerminalMarker(SceneRoute route, Transform parent)
+        {
+            PatrolTexLib.EnsureDir("Assets/Generated/Materials");
+            string matPath = "Assets/Generated/Materials/Mat_TerminalBlue.mat";
+            Material blue = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (blue == null)
+            {
+                blue = new Material(Shader.Find("Standard"));
+                blue.color = new Color(0.02f, 0.14f, 0.95f, 1f);
+                blue.SetFloat("_Glossiness", 0.15f);
+                blue.EnableKeyword("_EMISSION");
+                blue.SetColor("_EmissionColor", new Color(0.02f, 0.16f, 0.85f, 1f));
+                blue.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                AssetDatabase.CreateAsset(blue, matPath);
+            }
+            Material postMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Generated/Materials/Mat_TerminalPost.mat");
+            if (postMat == null)
+            {
+                postMat = new Material(Shader.Find("Standard"));
+                postMat.color = new Color(0.32f, 0.33f, 0.34f, 1f);
+                postMat.SetFloat("_Glossiness", 0.2f);
+                AssetDatabase.CreateAsset(postMat, "Assets/Generated/Materials/Mat_TerminalPost.mat");
+            }
+
+            float sTarget = route.totalLength - 18.0f;
+            Vector3 p = route.SamplePosition(sTarget);
+            Vector3 t = route.SampleTangent(sTarget); t.y = 0f; t.Normalize();
+            var root = new GameObject("TerminalMarker");
+            root.transform.SetParent(parent, false);
+            root.transform.position = p;
+            root.transform.rotation = Quaternion.LookRotation(t, Vector3.up);
+
+            var board = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            board.name = "TerminalBoard";
+            UnityEngine.Object.DestroyImmediate(board.GetComponent<Collider>());
+            board.transform.SetParent(root.transform, false);
+            board.transform.localPosition = new Vector3(0f, 0.62f, 0f);
+            board.transform.localScale = new Vector3(0.75f, 0.44f, 0.04f);
+            var br = board.GetComponent<MeshRenderer>();
+            br.sharedMaterial = blue;
+            br.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            for (int sgn = -1; sgn <= 1; sgn += 2)
+            {
+                var post = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                post.name = "TerminalPost" + (sgn < 0 ? "L" : "R");
+                UnityEngine.Object.DestroyImmediate(post.GetComponent<Collider>());
+                post.transform.SetParent(root.transform, false);
+                post.transform.localPosition = new Vector3(0.44f * sgn, 0.42f, 0.02f);
+                post.transform.localScale = new Vector3(0.06f, 0.84f, 0.06f);
+                post.GetComponent<MeshRenderer>().sharedMaterial = postMat;
+            }
+            return root;
+        }
+
+        // ------------------------------------------------------------------
         // Terrain
         // ------------------------------------------------------------------
         public static TerrainGrid BuildTerrain(SceneRoute route, PatrolMatLib mats, Transform parent, out GameObject terrainGo)

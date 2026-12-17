@@ -1,0 +1,30 @@
+PASS negative: empty_json rejected (b)
+PASS negative: invalid_json rejected (p)
+PASS negative: branch_false rejected (branch_pass != true)
+PASS negative: route_not_completed rejected (route_pass != true)
+PASS negative: no_road_failed rejected (missing anomaly row no_road_static/stop)
+PASS negative: native_error_nonzero rejected (native_error_count=4)
+PASS negative: brake_too_abrupt rejected (b)
+negative self-tests done (failCount=0)
+RUN projection ...
+PASS projection (7s)
+RUN physics ...
+PASS physics (18.3s)
+RUN vision ...
+PASS vision (22s)
+RUN anomalies ...
+PASS anomalies (32.4s)
+RUN terminal ...
+PASS terminal (46.7s)
+RUN slope ...
+PASS slope (40.2s)
+RUN noroad_moving ...
+PASS noroad_moving (14.8s)
+RUN branch ...
+FAIL: branch : branch_pass != true
+FAIL: branch : normal_cases_passed=10/12
+FAIL: branch : out_of_bounds_runs=1
+FAIL: branch : branch progress <10m
+RUN frozen ...
+PASS frozen (10.4s)
+REGRESSION FAIL mode=fast failures=4 out=D:\融合通信项目\07-开发\PatrolForestV22\Docs\Evidence\V22\regression_fast_final2

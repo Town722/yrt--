@@ -1,0 +1,8 @@
+test,phase,passed,hold_max_speed,plan_stop_delay_s,zero_cmd_delay_s,actual_stop_delay_s,brake_distance_m
+occlusion,stop,1,0,0,0,0,0
+occlusion,recover,1,0,-1,-1,-1,0
+dropframes,stop,1,0,0,0,0,0
+dropframes,recover,1,0,-1,-1,-1,0
+no_road,stop,0,0.4,0,0,0,3
+lowconf,planner_unit,1,0,-1,-1,-1,-1
+reset,recover,1,0,-1,-1,-1,0

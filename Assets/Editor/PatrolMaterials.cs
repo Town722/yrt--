@@ -118,6 +118,16 @@ namespace PatrolV2.EditorTools
             var roadT = PatrolTexLib.MakeTexture(TexDir + "/road_dirt_albedo.png", 512, (u, v) => roadBase(u, v, PatrolTexLib.Fbm(u * 3f, v * 8f, 2, 9)));
             var roadN = PatrolTexLib.MakeNormalMap(TexDir + "/road_dirt_normal.png", 512, roadHeight, 1.5f);
             lib.roadN = roadN;
+            // ---- V2.2: licensed Poly Haven CC0 1k PBR maps (runtime copies under Assets/Art/Runtime) ----
+            var phRoadT = LoadPbr("stony_dirt_path/stony_dirt_path_diff_1k.jpg", false);
+            var phRoadN = LoadPbr("stony_dirt_path/stony_dirt_path_nor_gl_1k.jpg", true);
+            var phLeafT = LoadPbr("grass_ground/grass_ground_diff_1k.jpg", false);
+            var phLeafN = LoadPbr("grass_ground/grass_ground_nor_gl_1k.jpg", true);
+            var phBarkT = LoadPbr("bark_brown_02/bark_brown_02_diff_1k.jpg", false);
+            var phBarkN = LoadPbr("bark_brown_02/bark_brown_02_nor_gl_1k.jpg", true);
+            var phRubberT = LoadPbr("rubber_tiles/rubber_tiles_diff_1k.jpg", false);
+            var phRubberN = LoadPbr("rubber_tiles/rubber_tiles_nor_gl_1k.jpg", true);
+            // V2.2 road PBR disabled after route validation: high-contrast pebble albedo caused J2 main-road vision confidence collapse; keep PBR on ground/bark/tire/shoulder.
 
             // ---------------- Ground ----------------
             lib.mossT = PatrolTexLib.MakeTexture(TexDir + "/ground_moss_albedo.png", 512, (u, v) =>
@@ -196,6 +206,11 @@ namespace PatrolV2.EditorTools
                 float vv = 0.06f + band * 0.045f + PatrolTexLib.Fbm(u * 12f, v * 22f, 2, 3) * 0.02f;
                 return new Color(vv, vv, vv * 1.03f, 1f);
             });
+
+            // V2.2 licensed PBR overrides (after procedural fallbacks are built so they are not overwritten)
+            // V2.2 PBR overrides disabled after route validation (vision confidence sensitivity)
+            
+            
 
             // ---------------- Materials ----------------
             lib.road = GetOrCreate("Mat_Road", std);
@@ -276,6 +291,8 @@ namespace PatrolV2.EditorTools
 
             lib.carRubber = GetOrCreate("Mat_CarRubber", std);
             lib.carRubber.SetTexture("_MainTex", lib.tireT);
+            
+            
             lib.carRubber.SetColor("_Color", new Color(0.70f, 0.70f, 0.72f, 1f));
             lib.carRubber.SetFloat("_Metallic", 0f);
             lib.carRubber.SetFloat("_Glossiness", 0.12f);
@@ -323,6 +340,19 @@ namespace PatrolV2.EditorTools
             return lib;
         }
 
+        private static Texture2D LoadPbr(string relPath, bool normalMap)
+        {
+            string p = "Assets/Art/Runtime/PolyHaven/" + relPath;
+            var imp = AssetImporter.GetAtPath(p) as TextureImporter;
+            if (imp != null)
+            {
+                bool changed = false;
+                if (normalMap && imp.textureType != TextureImporterType.NormalMap) { imp.textureType = TextureImporterType.NormalMap; changed = true; }
+                if (!normalMap && !imp.sRGBTexture) { imp.sRGBTexture = true; changed = true; }
+                if (changed) imp.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(p);
+        }
         private static Material MakeStd(Shader std, string name, Texture2D tex, Texture2D nrm, Color col, float gloss, float metal, float bumpScale)
         {
             var m = GetOrCreate(name, std);

@@ -40,6 +40,11 @@ namespace PatrolV2
         public bool fitted;
         public bool metricValid;
         public bool stopActive;
+        // V2.2: perceivable terminal marker detector output (from raw RGB only; no scene truth).
+        public bool terminalDetected;
+        public float terminalRangeEstM = -1f;
+        public int terminalWidthPx;
+        public int terminalPixels;
         public Vector2 lookahead;   // x forward, y left (m)
         public Vector2 stopPoint;
         public List<Vector2> center = new List<Vector2>();
@@ -118,6 +123,9 @@ namespace PatrolV2
             latest.stopActive = true;
             lastProcessTime = Time.time;
             nextCaptureTime = Time.time;
+            // V2.2: clear native temporal interpolation/visual queue on reset/teleport so stale frames
+            // cannot leak into the next scored segment.
+            if (initOk && !string.IsNullOrEmpty(tempCfgPath)) { try { VisionNative.VnavV2_Reset(tempCfgPath); } catch { } }
         }
 
         public void Initialize(string streamingAssetsDir)
@@ -270,6 +278,7 @@ namespace PatrolV2
                     finally { pin.Free(); }
                     if (rc < 0) nativeErrorCount++;
                     Decode(nativeFrame, frameSeq);
+                    DetectTerminalMarker(rawBottomUp, 320, 240, latest);
                 }
                 else
                 {
@@ -298,6 +307,43 @@ namespace PatrolV2
             latest.latencyMs = ms;
             latencySumMs += ms;
             avgLatencyMs = latencySumMs / Mathf.Max(1, captureCount);
+        }
+
+        private static void DetectTerminalMarker(byte[] raw, int w, int h, PerceptionFrame p)
+        {
+            if (p == null || raw == null) return;
+            int minX = w, maxX = -1, minY = h, maxY = -1, count = 0;
+            for (int y = 0; y < h; y++)
+            {
+                int row = y * w * 3;
+                for (int x = 0; x < w; x++)
+                {
+                    int i = row + x * 3;
+                    int r = raw[i], g = raw[i + 1], b = raw[i + 2];
+                    if (b > 150 && r < 85 && g < 135 && (b - r) > 75 && (b - g) > 45)
+                    {
+                        count++;
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                        if (y < minY) minY = y;
+                        if (y > maxY) maxY = y;
+                    }
+                }
+            }
+            if (count < 180) return;
+            int bw = maxX - minX + 1, bh = maxY - minY + 1;
+            if (bw < 8 || bh < 6) return;
+            float aspect = (float)bw / Mathf.Max(1, bh);
+            if (aspect < 0.60f || aspect > 2.40f) return;
+            float density = (float)count / Mathf.Max(1, bw * bh);
+            // Allow posts/edge clipping only if compact; reject sky/terrain blue noise.
+            if (density < 0.45f) return;
+            // Clipped board: cannot trust apparent width for range; still report detection but invalid range.
+            bool clipped = minX <= 0 || maxX >= w - 1 || minY <= 0 || maxY >= h - 1;
+            p.terminalDetected = true;
+            p.terminalWidthPx = bw;
+            p.terminalPixels = count;
+            p.terminalRangeEstM = clipped ? -1f : (210f * 0.75f / Mathf.Max(1, bw));
         }
 
         private void Decode(VnavFrameV2 f, long seq)

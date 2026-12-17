@@ -24,6 +24,8 @@ namespace PatrolV2
         public List<float> sAlong = new List<float>();
         public float pathLength;
         public float planLatencyMs;
+        public float dbgArcStart=-1f, dbgAnchor=-1f, dbgJuncX=-1f, dbgTurnYaw=0f;
+        public bool dbgTurnDone=false;
     }
 
     /// <summary>
@@ -52,9 +54,22 @@ namespace PatrolV2
         private bool branchLocked;
         private int branchLockedTarget;
         private float branchLockedTime = -999f;
+        // V2.2: lock the branch turn arc to odometry once the visual junction is confirmed.
+        // Rebuilding the arc every frame from a noisy/lost junction estimate made the car
+        // re-plan late and steer back onto the main road when the candidate flickered.
+        private bool branchArcActive;
+        private float branchAnchorDist = 0.15f;
+        private float lastAnchorTime;
+        private JunctionInfo lockedJunc;
+        private bool branchTurnDone;
+        private float branchTurnYaw;
         private List<Vector2> lastGoodPath = new List<Vector2>();
         private bool blindActive;
+        private float branchSearchTime, branchSearchDist;
+        private float branchPreTravel; private int branchPreTarget; private float branchLockLat;
         private float blindStartTime;
+        private bool blindExhausted;
+        private float blindNoVisionSince = -1f;
         private float blindDist;
         private List<Vector2> blindPath = new List<Vector2>();
         // V2.1 explicit low-confidence crawl budget (status==2 only):
@@ -73,10 +88,15 @@ namespace PatrolV2
             branchLockedTarget = 0;
             branchLockedTime = -999f;
             lastGoodPath.Clear();
-            blindActive = false;
-            blindStartTime = 0f;
+            blindActive = false; branchSearchTime = 0f; branchSearchDist = 0f;
+            blindStartTime = 0f; blindExhausted = false; blindNoVisionSince = -1f;
             blindDist = 0f;
             blindPath.Clear();
+            branchArcActive = false;
+            lockedJunc = null;
+            branchTurnDone = false;
+            branchTurnYaw = 0f;
+            branchAnchorDist = 0.15f;
             lowConfElapsed = 0f;
             lowConfDist = 0f;
             okSince = -1f;
@@ -88,7 +108,8 @@ namespace PatrolV2
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var res = new PlannerResult();
             res.branchTarget = targetBranch;
-            if (targetBranch == 0 || targetBranch != branchLockedTarget) { branchLocked = false; blindActive = false; }
+            if (targetBranch == 0 || targetBranch != branchLockedTarget) { branchLocked = false; blindActive = false; blindExhausted = false; blindNoVisionSince = -1f; branchArcActive = false; lockedJunc = null; branchTurnDone = false; branchTurnYaw = 0f; if (targetBranch == 0) { branchSearchTime = 0f; branchSearchDist = 0f; branchPreTravel = 0f; branchPreTarget = 0; branchLockLat = 0f; } }
+            if (targetBranch != 0 && branchPreTarget != targetBranch) { branchPreTarget = targetBranch; branchPreTravel = 0f; }
             res.confidence = frame != null ? frame.confidence : 0f;
             res.visionAge = ageSeconds;
             res.lateralDev = frame != null ? frame.lateralDev : 0f;
@@ -104,26 +125,52 @@ namespace PatrolV2
                     res.targetSpeed = 0f;
                     res.planLatencyMs = (float)sw.Elapsed.TotalMilliseconds;
                     planLatencyMs = res.planLatencyMs;
-                    blindActive = false;
+                    blindActive = false; branchSearchTime = 0f; branchSearchDist = 0f;
                     return res;
                 }
             }
             UpdateTracker(frame);
             AdvanceTrackedJunctions(currentSpeed, frame.seq);
+            if ((targetBranch == 1 || targetBranch == 2) && !branchLocked) branchPreTravel += Mathf.Abs(currentSpeed) * Mathf.Clamp(Time.deltaTime, 0f, 0.1f);
+            if ((targetBranch == 1 || targetBranch == 2) && !branchLocked && branchPreTravel < 0.02f && Mathf.Abs(currentSpeed) < 0.05f) tracked.Clear();
+            if (branchLocked && lockedJunc != null && targetBranch == branchLockedTarget && !branchArcActive)
+            {
+                float dtP = Mathf.Clamp(Time.time - lastAnchorTime, 0f, 0.10f);
+                lockedJunc.xStart = Mathf.Max(0.05f, lockedJunc.xStart - Mathf.Abs(currentSpeed) * dtP);
+                lastAnchorTime = Time.time;
+            }
+            if (branchArcActive && branchLocked && targetBranch == branchLockedTarget)
+            {
+                float dtA = Mathf.Clamp(Time.time - lastAnchorTime, 0f, 0.10f);
+                lastAnchorTime = Time.time;
+                branchAnchorDist = Mathf.Max(0.05f, branchAnchorDist - Mathf.Abs(currentSpeed) * dtA);
+                if (branchArcActive && Mathf.Abs(currentSpeed) > 0.10f)
+                    branchTurnYaw += (targetBranch == 1 ? 1f : -1f) * (-yawRate) * dtA;
+            }
 
             // V2.1: status==2 (LOW_CONF) is a perception-fault state, never a licence to crawl.
             // The only exception is the bounded, target-branch blind continuation declared above.
             bool statusOk = frame.status == 1 && frame.fitted && frame.metricValid && frame.confidence >= 0.30f;
             if (statusOk)
             {
+                blindNoVisionSince = -1f;
                 if (okSince < 0f) okSince = Time.time;
-                if (Time.time - okSince >= 1.0f) { lowConfElapsed = 0f; lowConfDist = 0f; }
+                if (Time.time - okSince >= 1.0f) { lowConfElapsed = 0f; lowConfDist = 0f; blindExhausted = false; }
             }
             else okSince = -1f;
             bool lowConfCrawl = false;
+            // V2.2: visible terminal board (pixel-detected marker + range estimate only).
+            bool terminalApproach = frame.terminalDetected && frame.terminalRangeEstM > 0f && frame.terminalRangeEstM <= 8.0f;
             if (!statusOk)
             {
                 if (TryContinueBranchBlind(frame, currentSpeed, targetBranch, cruiseSpeed, profile, yawRate, res))
+                {
+                    res.planLatencyMs = (float)sw.Elapsed.TotalMilliseconds;
+                    planLatencyMs = res.planLatencyMs;
+                    return res;
+                }
+                // blind budget expiry falls through to the normal bounded low-confidence/stop logic
+                if (!branchLocked && TryBranchSearchCreep(frame, currentSpeed, targetBranch, profile, res))
                 {
                     res.planLatencyMs = (float)sw.Elapsed.TotalMilliseconds;
                     planLatencyMs = res.planLatencyMs;
@@ -133,7 +180,12 @@ namespace PatrolV2
                 // and only while BOTH the 6.0 s and 2.0 m budgets are unspent. It never
                 // applies to status==3, stale/occluded frames, confidence<0.25 or invalid fit.
                 bool lowConfEligible = frame.status == 2 && frame.fitted && frame.metricValid && frame.confidence >= 0.25f;
-                if (lowConfEligible && lowConfElapsed < 6.0f && lowConfDist < 2.0f)
+                // V2.2: a perceived terminal board (blue board, pure pixel detection + range) may briefly
+                // reduce road confidence while approaching it; allow a bounded slow crawl toward the visible
+                // marker. This uses only vision outputs (no scene/route truth) and never applies to status3/stale.
+                float confBudgetT = terminalApproach ? 30.0f : 6.0f;
+                float confBudgetD = terminalApproach ? 9.5f : 2.0f;
+                if (lowConfEligible && lowConfElapsed < confBudgetT && lowConfDist < confBudgetD)
                 {
                     float dtL = Mathf.Clamp(Time.deltaTime, 0.001f, 0.05f);
                     lowConfElapsed += dtL;
@@ -142,7 +194,7 @@ namespace PatrolV2
                 }
                 else
                 {
-                    blindActive = false;
+                    blindActive = false; branchSearchTime = 0f; branchSearchDist = 0f;
                     res.valid = false;
                     res.stop = true;
                     res.stopReason = frame.status == 2 ? "道路置信度低（慢行预算耗尽或不可拟合）" : (frame.status == 3 ? "未检测到有效道路" : (frame.status != 1 ? "感知状态异常" : "视觉拟合/标定不可用"));
@@ -180,14 +232,15 @@ namespace PatrolV2
                     forward = tj.forward, rejected = false
                 };
             }
+            JunctionInfo rawAny = FindAnyRawJunction(frame);
             res.activeJunction = junc;
             res.junctionInRange = junc != null && junc.xStart <= 6.2f;
             float cruise = Mathf.Clamp(cruiseSpeed, 0.25f, profile.maxSpeed);
             float targetSpeed = cruise;
             if (lowConfCrawl)
             {
-                targetSpeed = Mathf.Min(targetSpeed, 0.30f);
-                res.branchNote = "低置信度慢行 " + lowConfElapsed.ToString("F2") + "/6.00s " + lowConfDist.ToString("F2") + "/2.00m";
+                targetSpeed = Mathf.Min(targetSpeed, terminalApproach ? 0.45f : 0.30f);
+                res.branchNote = terminalApproach ? "终点标志接近慢行 " + lowConfElapsed.ToString("F2") + "s " + lowConfDist.ToString("F2") + "m" : "低置信度慢行 " + lowConfElapsed.ToString("F2") + "/6.00s " + lowConfDist.ToString("F2") + "/2.00m";
             }
 
             // Confidence-based gentle slowdown.
@@ -197,45 +250,154 @@ namespace PatrolV2
             bool useBranchArc = false;
             float arcStartX = 0f, arcY0 = 0f;
 
-            if (targetBranch == 1 || targetBranch == 2)
+            res.dbgJuncX = junc != null ? junc.xStart : -1f;
+            res.dbgAnchor = branchAnchorDist;
+            res.dbgTurnYaw = branchTurnYaw;
+            res.dbgTurnDone = branchTurnDone;
+            JunctionInfo branchJunc = junc;
+            if ((targetBranch == 1 || targetBranch == 2) && !branchTurnDone)
             {
                 bool left = targetBranch == 1;
-                if (junc != null && junc.xStart <= 6.2f)
+                // When a target branch is requested, a rejected apron candidate that is still
+                // clearly detected by the vision stack (state apron, low conf) may be used as
+                // a weak branch-latch trigger.  This is vision-only (no scene truth) and lets
+                // offset initial positions acquire the branch when the strict candidate gate
+                // rejects the apron; missing-side cases still have no matching side flag.
+                JunctionInfo branchEv = junc;
+                if (branchEv == null && branchPreTravel > 0.30f && currentSpeed > 0.08f && rawAny != null && rawAny.xStart <= 3.05f
+                    && rawAny.state == "apron" && (left ? rawAny.hasL : rawAny.hasR) && rawAny.conf >= 0.25f && rawAny.conf <= 0.52f && frame.confidence >= 0.25f
+                    && (frame.status == 1 || frame.status == 2))
                 {
-                    bool sideAvail = left ? junc.hasL : junc.hasR;
-                    if (!sideAvail)
+                    branchEv = rawAny;
+                    res.junctionInRange = true;
+                    res.activeJunction = branchEv;
+                    res.dbgJuncX = branchEv.xStart;
+                }
+                if (branchPreTravel > 0.30f && !branchArcActive && rawAny != null && rawAny.xStart <= 4.6f && !(left ? rawAny.hasL : rawAny.hasR))
+                {
+                    branchLocked = false; branchLockedTarget = 0; blindActive = false;
+                    res.targetBranchAvailable = false;
+                    res.branchNote = "目标分支不可用：视觉候选无对应出口";
+                    res.dbgJuncX = rawAny.xStart;
+                    res.stop = true; res.stopReason = res.branchNote; targetSpeed = 0f;
+                }
+                bool hasObservedSide = branchEv != null && (left ? branchEv.hasL : branchEv.hasR);
+                if (branchEv != null && branchEv.xStart <= 6.2f && hasObservedSide && (branchLocked || branchPreTravel > 0.30f))
+                {
+                    res.targetBranchAvailable = true;
+                    if (!branchLocked) branchLockLat = frame.lateralDev;
+                    branchLocked = true;
+                    branchLockedTarget = targetBranch;
+                    branchLockedTime = Time.time;
+                    lockedJunc = new JunctionInfo
                     {
-                        res.targetBranchAvailable = false;
-                        res.branchNote = "目标分支不可用：视觉候选无对应出口";
-                        if (junc.xStart < 4.6f)
+                        type = branchEv.type, xStart = branchEv.xStart, xEnd = branchEv.xEnd,
+                        extL = branchEv.extL, extR = branchEv.extR, hasL = branchEv.hasL, hasR = branchEv.hasR,
+                        forward = branchEv.forward, conf = branchEv.conf
+                    };
+                    if (!branchArcActive)
+                    {
+                        // The long-range junction estimate is biased/useful only as a trigger;
+                        // lock the turn anchor once the junction is within ~3.6 m (before the
+                        // low camera's natural blackout zone right at the mouth).
+                        float lockX = object.ReferenceEquals(branchEv, junc) ? 3.6f : 3.05f;
+                        if (branchEv.xStart <= lockX)
                         {
-                            res.stop = true;
-                            res.stopReason = res.branchNote;
-                            targetSpeed = 0f;
+                            branchArcActive = true;
+                            branchAnchorDist = Mathf.Clamp(branchEv.xStart + 0.45f, 0.05f, 4.1f);
+                            lastAnchorTime = Time.time;
+                            branchTurnYaw = 0f;
                         }
-                        else targetSpeed = Mathf.Min(targetSpeed, 0.45f);
+                    }
+                    if (branchArcActive)
+                    {
+                        useBranchArc = true;
+                        arcStartX = Mathf.Clamp(branchAnchorDist, 0.05f, 4.1f);
+                        arcY0 = PredictMainY(basePts, arcStartX);
+                        res.branchNote = left ? "视觉确认左分支" : "视觉确认右分支";
+                        if (branchEv.xStart < 4.0f) targetSpeed = Mathf.Min(targetSpeed, 0.55f);
                     }
                     else
                     {
-                        res.targetBranchAvailable = true;
-                        useBranchArc = true;
-                        branchLocked = true;
-                        branchLockedTarget = targetBranch;
-                        branchLockedTime = Time.time;
-                        buildArcParams(basePts, junc, left, frame, out arcStartX, out arcY0);
-                        res.branchNote = left ? "视觉确认左分支" : "视觉确认右分支";
-                        if (junc.xStart < 4.0f) targetSpeed = Mathf.Min(targetSpeed, 0.55f);
+                        useBranchArc = false;
+                        res.branchNote = left ? "视觉确认左分支（接近）" : "视觉确认右分支（接近）";
                     }
+                }
+                else if (branchLocked && branchLockedTarget == targetBranch && lockedJunc != null)
+                {
+                    if (!branchArcActive && lockedJunc.xStart <= 3.6f)
+                    {
+                        branchArcActive = true;
+                        branchAnchorDist = Mathf.Clamp(lockedJunc.xStart + 0.45f, 0.05f, 4.1f);
+                        lastAnchorTime = Time.time;
+                        branchTurnYaw = 0f;
+                    }
+                    branchJunc = lockedJunc;
+                    if (branchArcActive) branchJunc.xStart = Mathf.Clamp(branchAnchorDist, 0.15f, 6.1f);
+                    res.targetBranchAvailable = true;
+                    res.junctionInRange = true;
+                    res.dbgJuncX = branchJunc.xStart;
+                    if (branchArcActive)
+                    {
+                        useBranchArc = true;
+                        branchLockedTime = Time.time;
+                        arcStartX = Mathf.Clamp(branchAnchorDist, 0.05f, 4.1f);
+                        arcY0 = PredictMainY(basePts, arcStartX);
+                        res.branchNote = left ? "视觉确认左分支（锁存）" : "视觉确认右分支（锁存）";
+                        if (branchAnchorDist < 4.0f) targetSpeed = Mathf.Min(targetSpeed, 0.55f);
+                    }
+                    else
+                    {
+                        useBranchArc = false;
+                        res.branchNote = left ? "视觉确认左分支（锁存接近）" : "视觉确认右分支（锁存接近）";
+                        targetSpeed = Mathf.Min(targetSpeed, 0.45f);
+                    }
+                }
+                else if (branchEv != null && branchEv.xStart <= 6.2f && (branchLocked || branchPreTravel > 0.30f))
+                {
+                    // Candidate is present but the requested side is not available.
+                    res.targetBranchAvailable = false;
+                    res.branchNote = "目标分支不可用：视觉候选无对应出口";
+                    if (branchEv.xStart < 4.6f)
+                    {
+                        res.stop = true;
+                        res.stopReason = res.branchNote;
+                        targetSpeed = 0f;
+                    }
+                    else targetSpeed = Mathf.Min(targetSpeed, 0.45f);
                 }
                 else
                 {
                     // Target branch requested but no stable visual candidate yet: creep forward & wait.
                     res.targetBranchAvailable = false;
-                    res.branchNote = rawJ != null ? "路口候选稳定中..." : "等待视觉路口候选";
+                    res.branchNote = rawJ != null ? "路口候选稳定中..." : "等待视觉路口候选"; res.dbgJuncX = rawJ != null ? rawJ.xStart : (rawAny != null ? rawAny.xStart : -1f);
                     targetSpeed = Mathf.Min(targetSpeed, 0.42f);
                 }
+                if (useBranchArc) targetSpeed = Mathf.Min(targetSpeed, 0.36f);
+                if (branchArcActive && branchTurnTargetReady(targetBranch) && branchTurnYaw >= 1.10f && statusOk)
+                {
+                    // Turn complete: hand control back to the vision road centreline so the car follows
+                    // the branch's forward curve instead of holding the junction arc forever.
+                    branchTurnDone = true;
+                    branchArcActive = false;
+                    branchLocked = false;
+                    blindActive = false; blindExhausted = false; blindNoVisionSince = -1f; branchSearchTime = 0f; branchSearchDist = 0f;
+                    res.activeJunction = null;
+                    res.junctionInRange = false;
+                    res.branchNote = "支路转弯完成";
+                }
+            }
+            else if (branchTurnDone)
+            {
+                res.targetBranchAvailable = true;
+                res.junctionInRange = false;
+                res.activeJunction = null;
             }
 
+            res.dbgArcStart = arcStartX;
+            res.dbgAnchor = branchAnchorDist;
+            res.dbgTurnYaw = branchTurnYaw;
+            res.dbgTurnDone = branchTurnDone;
             if (res.stop)
             {
                 res.valid = true;
@@ -246,7 +408,7 @@ namespace PatrolV2
             }
 
             List<Vector2> path = useBranchArc
-                ? BuildBranchPath(basePts, arcStartX, arcY0, targetBranch == 1, junc, targetSpeed)
+                ? BuildBranchPath(basePts, arcStartX, arcY0, targetBranch == 1, branchJunc, targetSpeed)
                 : basePts;
 
             // ---- Curvature, speed limit, arc-length ----
@@ -301,7 +463,7 @@ namespace PatrolV2
             // Creep floor: below ~0.15 m/s the wheel-collider drive cannot overcome tyre stiction,
             // which would deadlock the accel-ramp (target keeps resetting to 0.045 * currentSpeed=0).
             if (targetSpeed > 0f) targetSpeed = Mathf.Max(targetSpeed, 0.20f);
-            if (lowConfCrawl) targetSpeed = Mathf.Min(targetSpeed, 0.30f);
+            if (lowConfCrawl) targetSpeed = Mathf.Min(targetSpeed, terminalApproach ? 0.45f : 0.30f);
             res.valid = true;
             res.targetSpeed = Mathf.Clamp(targetSpeed, 0f, profile.maxSpeed);
             if (!lowConfCrawl) lastGoodPath = new List<Vector2>(path);
@@ -311,15 +473,69 @@ namespace PatrolV2
             return res;
         }
 
+        // Bounded straight creep used only while a target branch is requested but no branch
+        // has been latched yet and vision briefly drops out (e.g. low camera blind zone /
+        // offset start pose).  Never applies to missing-side junctions, never turns, and is
+        // strictly time/distance capped.
+        private bool TryBranchSearchCreep(PerceptionFrame frame, float currentSpeed, int targetBranch,
+            VehicleProfile profile, PlannerResult res)
+        {
+            if (targetBranch != 1 && targetBranch != 2) return false;
+            if (frame != null && frame.status == 2 && frame.confidence >= 0.25f) { blindNoVisionSince = -1f; return false; }
+            if (branchLocked) return false;
+            if (currentSpeed > 0.60f) return false;
+            if (branchSearchTime > 5.0f || branchSearchDist > 1.2f) return false;
+            bool left = targetBranch == 1;
+            if (frame != null && frame.junctions != null)
+            {
+                foreach (var j in frame.junctions)
+                {
+                    if (j.xStart <= 5.2f && j.xStart >= -0.5f && j.IsCandidate && !(left ? j.hasL : j.hasR))
+                        return false; // vision already shows this junction lacks the requested side
+                }
+            }
+            float dt = Mathf.Clamp(Time.deltaTime, 0.001f, 0.05f);
+            branchSearchTime += dt;
+            branchSearchDist += Mathf.Abs(currentSpeed) * dt;
+            var pts = new List<Vector2> { Vector2.zero, new Vector2(0.5f, 0f), new Vector2(1.1f, 0f), new Vector2(1.8f, 0f), new Vector2(2.4f, 0f) };
+            int n = pts.Count;
+            res.path = pts;
+            res.curvature = new List<float>(n); res.speedLimit = new List<float>(n); res.sAlong = new List<float>(n);
+            float sAcc = 0f; res.sAlong.Add(0f);
+            for (int i = 1; i < n; i++) { sAcc += Vector2.Distance(pts[i - 1], pts[i]); res.sAlong.Add(sAcc); res.curvature.Add(0f); res.speedLimit.Add(0.22f); }
+            res.curvature.Add(0f); res.speedLimit.Add(0.22f);
+            res.pathLength = sAcc;
+            res.valid = true; res.stop = false; res.stopReason = "";
+            res.targetSpeed = 0.22f;
+            res.branchTarget = targetBranch;
+            res.targetBranchAvailable = false;
+            res.branchNote = "目标支路搜索缓行 " + branchSearchTime.ToString("F1") + "s/" + branchSearchDist.ToString("F2") + "m";
+            res.confidence = frame != null ? frame.confidence : 0f;
+            res.visionAge = 0f;
+            res.junctionInRange = false; res.activeJunction = null;
+            return true;
+        }
         private bool TryContinueBranchBlind(PerceptionFrame frame, float currentSpeed, int targetBranch,
             float cruiseSpeed, VehicleProfile profile, float yawRate, PlannerResult res)
         {
             if (targetBranch != 1 && targetBranch != 2) return false;
+            if (frame != null && frame.status == 2 && frame.confidence >= 0.25f) { blindNoVisionSince = -1f; return false; }
             if (!branchLocked || branchLockedTarget != targetBranch) return false;
             if (lastGoodPath == null || lastGoodPath.Count < 3) return false;
             float now = Time.time;
             if (now - branchLockedTime > 3.5f) return false;
             if (currentSpeed < 0.03f || currentSpeed > 1.0f) return false;
+            if (frame != null && frame.status == 3)
+            {
+                if (blindNoVisionSince < 0f) blindNoVisionSince = now;
+                if (now - blindNoVisionSince > 3.40f)
+                {
+                    res.valid = false; res.stop = true; res.targetSpeed = 0f;
+                    res.stopReason = "分支盲行连续无视觉超时"; res.branchNote = "视觉持续缺失：" + (now - blindNoVisionSince).ToString("F1") + "s";
+                    return true;
+                }
+            }
+            else blindNoVisionSince = -1f;
             if (!blindActive)
             {
                 blindActive = true; blindStartTime = now; blindDist = 0f;
@@ -327,7 +543,7 @@ namespace PatrolV2
             }
             float dt = Mathf.Max(0.001f, Time.deltaTime);
             float elapsed = now - blindStartTime;
-            if (elapsed > 2.5f || blindDist > 2.0f) return false;
+            if (elapsed > 2.5f || blindDist > 2.0f) { blindExhausted = true; return false; }
             float ds = Mathf.Max(0f, currentSpeed) * dt;
             float dpsi = -yawRate * dt; // positive = left
             float cs = Mathf.Cos(dpsi), sn = Mathf.Sin(dpsi);
@@ -395,7 +611,7 @@ namespace PatrolV2
                 // A confirmed junction (>=2 consistent visual frames) is latched while the
                 // vehicle closes in; near the mouth V1.1 output often turns into a rejected
                 // "apron" candidate, so dropping it after 1 s would abort the turn early.
-                float ttl = tracked[i].seenCount >= 2 ? 8.0f : 1.0f;
+                float ttl = 0.6f;
                 if (now - tracked[i].lastTime > ttl || tracked[i].xStart < -1.8f) tracked.RemoveAt(i);
             }
             foreach (var j in frame.junctions)
@@ -450,6 +666,7 @@ namespace PatrolV2
             foreach (var t in tracked)
             {
                 if (t.seenCount < 2 || t.conf < 0.40f) continue;
+                if (t.lastSeq != frame.seq) continue;
                 if (t.xStart < -1.6f || t.xStart > 6.2f) continue;
                 if (t.xStart < bestX) { bestX = t.xStart; best = t; }
             }
@@ -467,6 +684,19 @@ namespace PatrolV2
             return best;
         }
 
+        private JunctionInfo FindAnyRawJunction(PerceptionFrame frame)
+        {
+            JunctionInfo best = null;
+            foreach (var j in frame.junctions)
+            {
+                if (j.xStart > 6.2f || j.xStart < -0.5f) continue;
+                if (j.state == "apron" || j.state == "candidate" || j.IsCandidate)
+                {
+                    if (best == null || j.xStart < best.xStart) best = j;
+                }
+            }
+            return best;
+        }
         private List<Vector2> ExtractCenter(PerceptionFrame frame)
         {
             var raw = new List<Vector2>();
@@ -526,6 +756,21 @@ namespace PatrolV2
             return pts[pts.Count - 1].y;
         }
 
+        private bool branchTurnTargetReady(int targetBranch) { return branchLocked && branchLockedTarget == targetBranch; }
+
+        private float PredictMainY(List<Vector2> basePts, float x)
+        {
+            if (basePts == null || basePts.Count < 2) return 0f;
+            float maxX = basePts[basePts.Count - 1].x;
+            float xa = Mathf.Min(1.2f, x);
+            float ya = InterpBaseY(basePts, xa);
+            if (x <= xa + 0.05f) return ya;
+            float step = Mathf.Min(0.5f, Mathf.Max(0.1f, maxX - xa));
+            float yb = InterpBaseY(basePts, xa + step);
+            float slope = Mathf.Clamp((yb - ya) / step, -0.22f, 0.22f);
+            return ya + slope * (x - xa);
+        }
+
         private void buildArcParams(List<Vector2> basePts, JunctionInfo junc, bool left, PerceptionFrame frame,
             out float x0, out float y0)
         {
@@ -536,39 +781,27 @@ namespace PatrolV2
         private List<Vector2> BuildBranchPath(List<Vector2> basePts, float x0, float y0, bool left,
             JunctionInfo junc, float capSpeed)
         {
-            var pts = new List<Vector2>();
-            // Base path before arc start.
-            foreach (var p in basePts)
-            {
-                if (p.x < x0) pts.Add(p);
-                else break;
-            }
-            if (pts.Count == 0) pts.Add(Vector2.zero);
-            // Heading at arc start from base curve tangent.
-            float tangentX = 1f, tangentY = 0f;
-            Vector2 ahead = new Vector2(x0 + 0.4f, InterpBaseY(basePts, x0 + 0.4f));
-            Vector2 here = new Vector2(x0, y0);
-            Vector2 tan = ahead - here;
-            if (tan.sqrMagnitude > 1e-4f) { tan.Normalize(); tangentX = tan.x; tangentY = tan.y; }
-            float heading = Mathf.Atan2(tangentY, tangentX);
+            // Deterministic geometric turn anchored by the latched junction estimate only:
+            // straight in the car's current heading to the arc start, then a quarter circle
+            // of radius R onto the standard perpendicular branch.  The vision centreline is
+            // deliberately NOT used through the apron: at the mouth V1.1's centreline is
+            // biased by the side-road apron and previously steered the car across the lane
+            // before the turn.  y0 is kept on the car origin line (0) for the same reason.
             float side = left ? 1f : -1f;
-            float ext = left ? junc.extL : junc.extR;
-            float edgeY = 1.3f;
-            if (left && basePts.Count > 0) edgeY = Mathf.Max(1.0f, 0.5f * frameHalfWidth(basePts, x0, y0));
-            float targetY = Mathf.Clamp((left ? Mathf.Abs(edgeY) : -Mathf.Abs(edgeY)) + side * 0.5f * Mathf.Max(ext, 2.0f), left ? 1.6f : -3.6f, left ? 3.6f : -1.6f);
-            float lateralNeeded = Mathf.Abs(targetY - y0);
-            float R = Mathf.Clamp(lateralNeeded, 1.55f, 2.6f);
+            float R = 1.12f;
+            float yLine = left ? -0.05f : (branchLockLat < -0.05f ? 0.05f : 0f);
+            var pts = new List<Vector2>();
+            pts.Add(Vector2.zero);
+            float xEndPre = Mathf.Max(0.05f, x0);
+            int preSteps = Mathf.Max(1, Mathf.CeilToInt(xEndPre / 0.20f));
+            for (int i = 1; i <= preSteps; i++)
+                pts.Add(new Vector2(xEndPre * i / preSteps, yLine));
+
+            Vector2 pos = new Vector2(xEndPre, yLine);
+            float heading = 0f;
             float arcLen = Mathf.PI * 0.5f * R;
-            float curSpeedCap = Mathf.Min(capSpeed, 0.58f);
-
-            // Start point exactly at x0 along base line.
-            Vector2 pos = new Vector2(x0, y0);
-            if (pts.Count == 0 || Vector2.Distance(pts[pts.Count - 1], pos) > 0.03f) pts.Add(pos);
-            pos = pts[pts.Count - 1];
-
-            float ds = 0.12f;
+            float ds = 0.10f;
             float travelled = 0f;
-            // Circular arc (90 degrees) integrated kinematically.
             while (travelled < arcLen)
             {
                 float step = Mathf.Min(ds, arcLen - travelled);
@@ -577,28 +810,20 @@ namespace PatrolV2
                 pos += new Vector2(Mathf.Cos(hMid), Mathf.Sin(hMid)) * step;
                 heading += k * step;
                 travelled += step;
-                if (pos.x > 0.05f && Vector2.Distance(Vector2.zero, pos) <= 6.55f)
-                {
-                    if (pts.Count == 0 || Vector2.Distance(pts[pts.Count - 1], pos) > 0.04f)
-                    {
-                        pts.Add(pos);
-                        if (pos.y > 4.2f || pos.y < -4.2f) break;
-                    }
-                }
+                if (Vector2.Distance(pts[pts.Count - 1], pos) > 0.03f)
+                    pts.Add(pos);
             }
-            // Straight continuation into the branch to the preview horizon.
             float maxLen = 6.55f;
             while (Vector2.Distance(Vector2.zero, pos) < maxLen)
             {
                 pos += new Vector2(Mathf.Cos(heading), Mathf.Sin(heading)) * ds;
                 if (Vector2.Distance(Vector2.zero, pos) > maxLen) break;
                 if (Mathf.Abs(pos.y) > 4.2f) break;
-                if (pts.Count == 0 || Vector2.Distance(pts[pts.Count - 1], pos) > 0.04f) pts.Add(pos);
+                if (pts.Count == 0 || Vector2.Distance(pts[pts.Count - 1], pos) > 0.03f) pts.Add(pos);
                 if (pos.x < -0.5f) break;
             }
             return pts;
         }
-
         private static float frameHalfWidth(List<Vector2> basePts, float x, float y0)
         {
             // Heuristic nominal lane half-width when raw edge samples are unavailable.

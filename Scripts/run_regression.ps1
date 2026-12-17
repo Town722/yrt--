@@ -12,7 +12,7 @@ $repo = Split-Path -Parent $PSScriptRoot
 $exe = Join-Path $repo 'Build\Patrol.exe'
 if (-not (Test-Path -LiteralPath $exe)) { Write-Host "FAIL: missing $exe"; exit 2 }
 $stamp = Get-Date -Format 'yyyyMMdd_HHmmss'
-if ([string]::IsNullOrWhiteSpace($OutRoot)) { $OutRoot = Join-Path $repo "Temp\regression_${stamp}_$PID" }
+if ([string]::IsNullOrWhiteSpace($OutRoot)) { $OutRoot = Join-Path $repo "Docs\Evidence\V22\regression_${stamp}" }
 elseif (-not [IO.Path]::IsPathRooted($OutRoot)) { $OutRoot = Join-Path $repo $OutRoot }
 New-Item -ItemType Directory -Force -Path $OutRoot | Out-Null
 $log = New-Object System.Collections.Generic.List[string]
@@ -98,13 +98,13 @@ function Test-Summary([string]$name, [string]$dir) {
             $need = @(
                 @('occlusion','stop'), @('occlusion','recover'),
                 @('dropframes','stop'), @('dropframes','recover'),
-                @('no_road','stop'), @('lowconf','planner_unit'), @('reset','recover'))
+                @('no_road_static','stop'), @('lowconf','planner_unit'), @('reset','recover'))
             foreach ($pair in $need) {
                 $r = $rows | Where-Object { $_.test -eq $pair[0] -and $_.phase -eq $pair[1] }
                 if ($null -eq $r) { & $add "missing anomaly row $($pair[0])/$($pair[1])" }
                 elseif ([int]$r.passed -ne 1) { & $add "anomaly $($pair[0])/$($pair[1]) passed=$($r.passed)" }
             }
-            $nr = $rows | Where-Object { $_.test -eq 'no_road' -and $_.phase -eq 'stop' }
+            $nr = $rows | Where-Object { $_.test -eq 'no_road_static' -and $_.phase -eq 'stop' }
             if ($null -ne $nr) {
                 if ([double]$nr.hold_max_speed -ge 0.05) { & $add 'no_road hold_max_speed >=0.05' }
                 if ([double]$nr.plan_stop_delay_s -lt 0 -or [double]$nr.zero_cmd_delay_s -lt 0 -or [double]$nr.actual_stop_delay_s -lt 0) { & $add 'no_road missing real stop signals' }
@@ -113,7 +113,7 @@ function Test-Summary([string]$name, [string]$dir) {
             else {
                 $rr = @(Import-Csv $raw)
                 if ($rr.Count -lt 200) { & $add "anomalies_raw.csv too short ($($rr.Count))" }
-                foreach ($ph in @(@('occlusion','pre'), @('occlusion','fault'), @('no_road','pre'), @('no_road','fault'))) {
+                foreach ($ph in @(@('occlusion','pre'), @('occlusion','fault'), @('no_road_static','pre'), @('no_road_static','fault'))) {
                     $c = @($rr | Where-Object { $_.test -eq $ph[0] -and $_.phase -eq $ph[1] }).Count
                     if ($c -lt 5) { & $add "raw log missing $($ph[0])/$($ph[1]) ($c rows)" }
                 }
@@ -123,16 +123,34 @@ function Test-Summary([string]$name, [string]$dir) {
             $j = Read-JsonFile (Join-Path $dir 'branch_summary.json') 'branch'
             if ($null -eq $j) { & $add 'branch_summary.json missing/invalid'; break }
             if ($j.branch_pass -ne $true) { & $add 'branch_pass != true' }
-            if ($j.left_pass -ne $true -or $j.right_pass -ne $true) { & $add 'left_pass/right_pass false' }
+            if ([int]$j.normal_cases -ne 12 -or [int]$j.normal_cases_passed -ne 12) { & $add "normal_cases_passed=$($j.normal_cases_passed)/$($j.normal_cases)" }
+            if ([int]$j.out_of_bounds_runs -ne 0) { & $add "out_of_bounds_runs=$($j.out_of_bounds_runs)" }
+            if ([int]$j.collision_runs -ne 0) { & $add "collision_runs=$($j.collision_runs)" }
             if ($j.steer_signs_opposite -ne $true) { & $add 'steer_signs_opposite != true' }
-            if ([double]$j.left_branch_progress_m -lt 10.0) { & $add "left progress <10m ($($j.left_branch_progress_m))" }
-            if ([double]$j.right_branch_progress_m -lt 10.0) { & $add "right progress <10m ($($j.right_branch_progress_m))" }
-            if ($j.left_in_bounds -ne $true -or $j.right_in_bounds -ne $true) { & $add 'branch left/right out of bounds' }
-            foreach ($f in 'branch_trace_left.csv','branch_trace_right.csv','branch_left.png','branch_right.png') {
+            if ($j.missing_side_pass -ne $true) { & $add 'missing_side_pass != true' }
+            if ($j.occlusion_short_pass -ne $true) { & $add 'occlusion_short_pass != true' }
+            if ($j.occlusion_long_pass -ne $true) { & $add 'occlusion_long_pass != true' }
+            if ([double]$j.left_branch_progress_m -lt 10.0 -or [double]$j.right_branch_progress_m -lt 10.0) { & $add 'branch progress <10m' }
+            if ([double]$j.max_s_main_jump_m -gt 1.5) { & $add "max_s_main_jump_m=$($j.max_s_main_jump_m)" }
+            foreach ($f in 'branch_runs.csv','branch_left.png','branch_right.png') {
                 if (-not (Test-Path (Join-Path $dir $f))) { & $add "missing $f" }
             }
         }
-        'route' {
+        'terminal' {
+            $j = Read-JsonFile (Join-Path $dir 'terminal_summary.json') 'terminal'
+            if ($null -eq $j) { & $add 'terminal_summary.json missing/invalid'; break }
+            if ($j.terminal_pass -ne $true -or $j.occlusion_pass -ne $true -or $j.dropframes_pass -ne $true -or $j.extension_pass -ne $true) { & $add 'terminal suite checks failed' }
+        }
+        'slope' {
+            $j = Read-JsonFile (Join-Path $dir 'slope_summary.json') 'slope'
+            if ($null -eq $j) { & $add 'slope_summary.json missing/invalid'; break }
+            if ($j.pass -ne $true) { & $add 'slope pass != true' }
+        }
+        'noroad_moving' {
+            $j = Read-JsonFile (Join-Path $dir 'noroad_moving_summary.json') 'noroad_moving'
+            if ($null -eq $j) { & $add 'noroad_moving_summary.json missing/invalid'; break }
+            if ($j.pass -ne $true) { & $add 'noroad_moving pass != true' }
+        }        'route' {
             $j = Read-JsonFile (Join-Path $dir 'route_summary.json') 'route'
             if ($null -eq $j) { & $add 'route_summary.json missing/invalid'; break }
             if ($j.route_pass -ne $true) { & $add 'route_pass != true' }
@@ -222,14 +240,17 @@ $scenarios = @(
     @{ n = 'physics'; e = @(); t = 240 },
     @{ n = 'vision'; e = @('-duration','14'); t = 90 },
     @{ n = 'anomalies'; e = @(); t = 180 },
-    @{ n = 'branch'; e = @(); t = 180 },
+    @{ n = 'terminal'; e = @(); t = 180 },
+    @{ n = 'slope'; e = @(); t = 120 },
+    @{ n = 'noroad_moving'; e = @(); t = 120 },
+    @{ n = 'branch'; e = @(); t = 1200 },
     @{ n = 'frozen'; e = @(); t = 90 }
 )
 if ($Mode -eq 'full') {
     $scenarios += @{ n = 'route'; e = @('-duration','720'); t = 1200; v = $false }
     $scenarios += @{ n = 'perf'; e = @('-duration','600','-screen-width','1920','-screen-height','1080'); t = 900; v = $true }
     # shots must be a visible window: Windows ScreenCapture returns black for hidden windows.
-    $scenarios += @{ n = 'shots'; e = @('-screen-width','1920','-screen-height','1080'); t = 180; v = $true }
+    $scenarios += @{ n = 'shots'; e = @('-screen-width','1920','-screen-height','1080'); t = 240; v = $true }
     $scenarios += @{ n = 'demo'; e = @(); t = 240; v = $true }
 }
 foreach ($s in $scenarios) {

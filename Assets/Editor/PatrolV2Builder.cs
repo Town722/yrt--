@@ -45,7 +45,8 @@ namespace PatrolV2.EditorTools
                 PatrolWorldFactory.BuildRoads(route, mats, worldRoot.transform, out GameObject roadsGo);
                 PatrolWorldFactory.BuildMountains(mats, worldRoot.transform);
                 PatrolWorldFactory.BuildForest(route, mats, terrain, worldRoot.transform);
-                Debug.Log("[PatrolV2Builder] World built");
+                var terminalMarker = PatrolWorldFactory.BuildTerminalMarker(route, worldRoot.transform);
+                Debug.Log("[PatrolV2Builder] World built, branchVariant=" + route.branchVariantUsed);
 
                 // ---- Sun ----
                 var sunGo = new GameObject("Sun");
@@ -111,6 +112,7 @@ namespace PatrolV2.EditorTools
                 var gameGo = new GameObject("PatrolGame");
                 var game = gameGo.AddComponent<PatrolGame>();
                 game.route = route;
+                game.terminalMarker = terminalMarker.transform;
                 game.vehicle = vehicle;
                 game.vision = vision;
                 game.weather = weather;

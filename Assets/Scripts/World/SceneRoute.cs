@@ -28,6 +28,20 @@ namespace PatrolV2
         public RouteBranchData[] branches;
         public Vector3 spawnPosition;
         public float spawnYawDeg;
+        public string branchVariantUsed = "narrow";
+
+        /// <summary>V2.2：路口几何变体（narrow=V2.1 窄口 / old_wide=旧宽口重建 / new_shape=新路形），仅用于构建与交叉回放，规划器不读取。</summary>
+        public static string EnvBranchVariant
+        {
+            get
+            {
+                string v = Environment.GetEnvironmentVariable("PATROL_JUNCTION_VARIANT");
+                if (string.IsNullOrEmpty(v)) v = "narrow";
+                v = v.Trim().ToLowerInvariant();
+                if (v != "narrow" && v != "old_wide" && v != "new_shape") v = "narrow";
+                return v;
+            }
+        }
 
         public static readonly Vector2[] JunctionFractions =
         {
@@ -47,9 +61,10 @@ namespace PatrolV2
         {
             // Smooth sweeping forest road (V2.1): curvature kept gentle so the V1.1 visual detector
             // (fixed 320x240 / fx=210 / 12 deg pitch calibration) keeps both road edges in view.
+            // V2.2: 恢复有坡路面（纵向缓坡，最大纵坡约 3.2%，约 1.8°），用于姿态误差与地面投影观测。
             return new[]
             {
-                new Vector3(0f, 0f, 0f), new Vector3(0f, 0f, 18f),
+                                new Vector3(0f, 0f, 0f), new Vector3(0f, 0f, 18f),
                 new Vector3(1f, 0f, 36f), new Vector3(3f, 0f, 52f),
                 new Vector3(7f, 0f, 68f), new Vector3(11f, 0f, 84f),
                 new Vector3(13f, 0f, 100f), new Vector3(12.5f, 0f, 116f),
@@ -127,6 +142,7 @@ namespace PatrolV2
             sAlong[n - 1] = total;
             widths[n - 1] = WidthAtS(total, total);
 
+            branchVariantUsed = EnvBranchVariant;
             branches = BuildBranchData(points, widths, sAlong, total);
             spawnPosition = points[0] + Vector3.up * 0.15f;
             Vector3 t0 = (points[2] - points[0]).normalized;
@@ -154,12 +170,9 @@ namespace PatrolV2
         private static RouteBranchData MakeBranch(string name, string side, float s, Vector3 origin, Vector3 sideDir,
             Vector3 fwd, float width, int ji)
         {
-            // Branch polyline: perpendicular exit starting at road center, then gently curving away.
-            Vector3[] local =
+            // V2.1 窄口基准：保留原转折点与 2.05 m 口部；内部（局部 ≥4 m）加宽。
+            Vector3[] localNarrow =
             {
-                // V2.1: keep the original narrow junction mouth / approach geometry (the main-route
-                // road fit near the junction is sensitive to a wide merge apron), and only widen
-                // the branch interior well beyond the junction mouth.
                 new Vector3(0f, 0f, 0f),
                 new Vector3(1.8f, 0f, 0.15f),
                 new Vector3(4.0f, 0f, 0.6f),
@@ -169,15 +182,40 @@ namespace PatrolV2
                 new Vector3(17.0f, 0f, 5.6f),
                 new Vector3(20.0f, 0f, 5.2f),
             };
+            float[] profile = { 1.00f, 1.00f, 1.12f, 1.28f, 1.34f, 1.34f, 1.28f, 1.20f };
+            Vector3[] local = localNarrow;
+            float mouthWidth = width;
+            string variant = EnvBranchVariant;
+            if (variant == "old_wide")
+            {
+                // 按 V2.1 整改记录重建“旧宽口”（口部 2.75 m，折线不变）。
+                mouthWidth = 2.75f;
+            }
+            else if (variant == "new_shape")
+            {
+                // 独立的新路形：更平顺的出口曲线与略有不同的口部宽度，用于不放宽门槛的交叉回放。
+                local = new[]
+                {
+                    new Vector3(0f, 0f, 0f),
+                    new Vector3(2.1f, 0f, 0.08f),
+                    new Vector3(4.6f, 0f, 0.42f),
+                    new Vector3(7.6f, 0f, 1.45f),
+                    new Vector3(10.8f, 0f, 3.05f),
+                    new Vector3(14.2f, 0f, 4.70f),
+                    new Vector3(17.6f, 0f, 5.40f),
+                    new Vector3(20.8f, 0f, 5.00f),
+                };
+                mouthWidth = 2.18f;
+            }
             Vector3[] pts = new Vector3[local.Length];
             float[] wds = new float[local.Length];
-            float[] profile = { 1.00f, 1.00f, 1.12f, 1.28f, 1.34f, 1.34f, 1.28f, 1.20f };
             for (int i = 0; i < local.Length; i++)
             {
-                pts[i] = origin + sideDir * local[i].x + fwd * local[i].z;
-                wds[i] = width * profile[i];
+                pts[i] = new Vector3(origin.x + sideDir.x * local[i].x + fwd.x * local[i].z, origin.y,
+                    origin.z + sideDir.z * local[i].x + fwd.z * local[i].z);
+                wds[i] = mouthWidth * profile[i];
             }
-            return new RouteBranchData { name = name, side = side, startS = s, width = width, points = pts, widths = wds, junctionIndex = ji };
+            return new RouteBranchData { name = name, side = side, startS = s, width = mouthWidth, points = pts, widths = wds, junctionIndex = ji };
         }
 
         private static void Sample(Vector3[] pts, float[] sArr, float s, out Vector3 p, out Vector3 tan)

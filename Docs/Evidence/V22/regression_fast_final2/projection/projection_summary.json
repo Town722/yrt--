@@ -1,0 +1,8 @@
+{
+  "max_error_px": 0.7071,
+  "threshold_px": 2.0,
+  "pass": true,
+  "managed_struct_size": 3608,
+  "native_struct_size": 3608,
+  "native_version": 2
+}

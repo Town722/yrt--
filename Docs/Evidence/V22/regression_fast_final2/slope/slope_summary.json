@@ -1,0 +1,13 @@
+{
+  "samples_total": 27,
+  "samples_vision_ok": 27,
+  "max_abs_road_grade_deg": 0.000,
+  "max_abs_pitch_error_deg": 0.000,
+  "max_abs_roll_error_deg": 0.000,
+  "max_abs_lateral_projection_error_m": 0.128,
+  "attitude_threshold_status": "tentative_uncalibrated",
+  "projection_threshold_status": "tentative_uncalibrated",
+  "attitude_pass_tentative": true,
+  "projection_pass_tentative": true,
+  "pass": true
+}

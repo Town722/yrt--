@@ -18,6 +18,13 @@ namespace PatrolV2
         public VisionPerception vision;
         public WeatherController weather;
         public Camera mainCamera;
+        public Transform terminalMarker;
+        public float terminalTriggerRangeM = 1.15f;
+
+        [NonSerialized] public bool terminalStopLatched;
+        [NonSerialized] public float terminalStopRangeEstM = -1f;
+        [NonSerialized] public float terminalStopLatchedTime = -1f;
+        [NonSerialized] public string terminalStopReason = "";
 
         [Header("Runtime")]
         public bool autoMode = true;
@@ -118,10 +125,10 @@ namespace PatrolV2
             // Spawn 1 m inside the road so all four wheels rest on the road mesh
             // (the raw route endpoint sits at the cut edge of the strip).
             Vector3 p = route.SamplePosition(1.0f);
-            Vector3 t = route.SampleTangent(1.0f); t.y = 0f;
-            if (t.sqrMagnitude < 1e-6f) t = Vector3.forward;
-            t.Normalize();
-            Quaternion rot = Quaternion.LookRotation(t, Vector3.up);
+            Vector3 t3 = route.SampleTangent(1.0f);
+            if (t3.sqrMagnitude < 1e-6f) t3 = Vector3.forward;
+            // V2.2: align chassis attitude with longitudinal road grade (sloped road).
+            Quaternion rot = Quaternion.LookRotation(t3.normalized, Vector3.up);
             p += Vector3.up * 0.10f;
             vehicle.ResetTo(p, rot);
             if (resetPlanner)
@@ -130,6 +137,7 @@ namespace PatrolV2
                 pursuit.Reset();
                 currentPlan = new PlannerResult();
             }
+            ResetTerminalLatch();
             manualThrottle = 0f;
             manualSteer = 0f;
             manualBrake = false;
@@ -143,10 +151,14 @@ namespace PatrolV2
         {
             if (vehicle == null || route == null || route.points == null || route.points.Length < 3) return;
             Vector3 p = route.SamplePosition(s);
-            Vector3 t = route.SampleTangent(s); t.y = 0f; t.Normalize();
-            Vector3 right = new Vector3(t.z, 0f, -t.x);
+            Vector3 t3 = route.SampleTangent(s);
+            if (t3.sqrMagnitude < 1e-6f) t3 = Vector3.forward;
+            t3.Normalize();
+            Vector3 th = new Vector3(t3.x, 0f, t3.z).normalized;
+            Vector3 right = new Vector3(th.z, 0f, -th.x);
             Vector3 pos = p + right * lateral + Vector3.up * lift;
-            Quaternion rot = Quaternion.LookRotation(t, Vector3.up);
+            // V2.2: align chassis with road grade so wheels/camera sit on the sloped surface.
+            Quaternion rot = Quaternion.LookRotation(t3, Vector3.up);
             if (vehicle.Body != null)
             {
                 vehicle.ResetTo(pos, rot);
@@ -154,9 +166,37 @@ namespace PatrolV2
             planner.Reset();
             pursuit.Reset();
             currentPlan = new PlannerResult();
+            ResetTerminalLatch();
             if (vision != null) vision.plannerReset();
             hasLastPos = false;
             snapCamera = true;
+        }
+
+        public void ResetTerminalLatch()
+        {
+            terminalStopLatched = false;
+            terminalStopRangeEstM = -1f;
+            terminalStopLatchedTime = -1f;
+            terminalStopReason = "";
+        }
+
+        /// <summary>任务/测试配置：把可感知终点标志布置到路线某里程（仅移动场景标志，算法不读取其真值坐标）。</summary>
+        public void SetTerminalMarkerAtS(float s, float lift = 0f)
+        {
+            if (terminalMarker == null || route == null) return;
+            Vector3 p = route.SamplePosition(s);
+            Vector3 t = route.SampleTangent(s); t.y = 0f; t.Normalize();
+            terminalMarker.position = p + Vector3.up * lift;
+            terminalMarker.rotation = Quaternion.LookRotation(t, Vector3.up);
+            ResetTerminalLatch();
+        }
+
+        public float TerminalMarkerTrueS()
+        {
+            if (terminalMarker == null || route == null) return route != null ? route.totalLength - 18.0f : 0f;
+            float sOut, lat; Vector3 cp;
+            route.ProjectToMain(terminalMarker.position, out sOut, out cp, out lat);
+            return sOut;
         }
 
         public void ResetVehicle()
@@ -388,6 +428,25 @@ namespace PatrolV2
             float lat;
             currentPlan = planner.Build(vision.latest, vision.AgeSeconds, vehicle.actualSpeed, branchTarget, cruiseSpeed, vehicle.profile, out lat, vehicle.actualYawRate);
             currentPlanLatencyMs = lat;
+            // V2.2 task arrival: a blue overhead terminal board is perceived from raw camera pixels.
+            // Only its apparent image width/range is used; no route/ground-truth position is read here.
+            var pf = vision.latest;
+            if (!terminalStopLatched && pf != null && pf.terminalDetected && pf.status != 3 &&
+                pf.terminalRangeEstM > 0f && pf.terminalRangeEstM <= terminalTriggerRangeM)
+            {
+                terminalStopLatched = true;
+                terminalStopRangeEstM = pf.terminalRangeEstM;
+                terminalStopLatchedTime = Time.time;
+                terminalStopReason = "到站停车：视觉终点标志";
+            }
+            if (terminalStopLatched)
+            {
+                currentPlan.valid = true;
+                currentPlan.stop = true;
+                currentPlan.targetSpeed = 0f;
+                currentPlan.stopReason = terminalStopReason;
+                currentPlan.branchNote = "terminal_range_est=" + terminalStopRangeEstM.ToString("F2", CultureInfo.InvariantCulture) + "m";
+            }
             if (currentPlan.stop) planStopDuration += dt; else planStopDuration = 0f;
             if (autoMode)
             {
