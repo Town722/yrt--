@@ -1,0 +1,6 @@
+seed: 20261217
+small_area: 0.01
+max_hamming: 5
+dfire: data/raw/dfire/dfire.zip
+wildfire: data/raw/wildfire_v2
+overrides: configs/groups.csv

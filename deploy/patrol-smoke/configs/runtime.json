@@ -1,0 +1,18 @@
+{
+  "classes": {"0": "smoke"},
+  "device": "sim01",
+  "model": "baseline",
+  "input": "images",
+  "layout": "NCHW RGB float32 /255",
+  "letterbox": {"padding": 114, "interpolation": "linear", "align": "center"},
+  "moving": 320,
+  "unknown": 320,
+  "stopped": 640,
+  "full_scan_seconds": 1,
+  "output": "detections[1,100,6] xyxy score class",
+  "nms_in_graph": false,
+  "threshold": 0.25,
+  "weak_ratio": 0.65,
+  "merge_iou": 0.45,
+  "seconds": {"enter": 0.6, "review": 2, "escalate": 5, "exit": 3, "gap": 1, "cooldown": 1}
+}

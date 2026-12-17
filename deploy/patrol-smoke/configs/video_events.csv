@@ -1,0 +1,13 @@
+file,visible_from_s,scene
+testpos01.817.avi,0,grass
+testpos08.824.avi,0,yard
+testpos09.825.avi,0,park
+testpos11.827.avi,0,trees
+testpos13.829.avi,0,wall
+testneg01.807.avi,,clouds-trees
+testneg02.808.avi,,snow-people
+testneg04.810.avi,,backlit-trees
+testneg05.811.avi,,reeds
+testneg06.812.avi,,traffic
+testneg07.813.avi,,clouds
+testneg09.815.avi,,highway

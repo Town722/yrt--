@@ -1,0 +1,5 @@
+board,os,runtime,model,resolution,threads,navigation_concurrent,cpu_load,rss_bytes,p50_ms,p95_ms,p99_ms,fps,drop_rate,control_jitter_us,RTT_mean_ms,RTT_p99_ms,control_failures,status
+FT-Pi-V3,Linux ARM64,,distill-int8,320,1,no,,,,,,,,,,,,pending
+FT-Pi-V3,Linux ARM64,,distill-int8,320,2,yes,,,,,,,,,,,,pending
+FT-Pi-V3,Linux ARM64,,distill-int8,640,1,no,,,,,,,,,,,,pending
+FT-Pi-V3,Linux ARM64,,distill-int8,640,2,yes,,,,,,,,,,,,pending
