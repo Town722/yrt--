@@ -69,6 +69,29 @@ def test_black_or_occluded():
     assert d.process(im,2,3,occluded=True)['reason']=='occluded'
 
 
+@pytest.mark.parametrize('profile,sweeps',[('off',0),('low',2),('high',6)])
+def test_tile_only(profile,sweeps):
+    d=Detector(scan=profile)
+    im=np.arange(150*210*3,dtype=np.uint8).reshape(150,210,3)
+    def detect(im,n,roi=None):
+        return ([dict(box(),roi=roi)] if roi and roi[:2]==(0,0) else []),{}
+    d.detect=detect
+    rows=[d.process(im,i,1+i*100000000,'moving') for i in range(21)]
+    assert sum(len(r['stages'])==5 for r in rows)==sweeps
+    assert [e['event']['state'] for r in rows for e in r['changes']]==(['suspected','review'] if sweeps else [])
+    assert len(d.process(im,21,3*NS,'unknown')['stages'])==1
+
+
+def test_view_changes():
+    t=Tracker()
+    events=[]
+    for i in range(70):
+        k=1+i%2
+        d=dict(xyxy=[k*x for x in [10,10,25,30]],score=.8,roi=None if k==1 else (0,0,80,80))
+        events+=t.update(1+i*100000000,[d],(100*k,100*k),'stopped' if k==2 else 'moving')
+    assert len(events)==3 and len({r['event']['event_id'] for r in events})==1
+
+
 def test_failed_evidence(tmp_path,monkeypatch):
     monkeypatch.setattr(cv2,'imencode',lambda *args:(False,None))
     with pytest.raises(IOError): replay('samples/demo.mp4',tmp_path,video=False)

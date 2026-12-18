@@ -7,8 +7,7 @@ from prepare_data import phash
 
 with open("data/frozen.jsonl") as f:
     train = [(r["phash"],r["id"]) for r in map(json.loads,f) if r["split"]=="train"]
-with open("configs/video_events.csv") as f:
-    clips = [next(Path("data/raw/videos/firesense").rglob(r["file"])) for r in csv.DictReader(f)]
+clips = sorted(Path("data/raw/videos/firesense").rglob("*.avi"))
 with open("logs/video-overlap.csv","w",newline="") as f:
     w = csv.writer(f)
     w.writerow(["clip","frame","min_hamming","nearest_train","review"])

@@ -99,12 +99,16 @@ def train(args):
     (out/"command.txt").write_text("python "+" ".join(sys.argv)+"\n")
     rows,val = dataset("train"),dataset("val")
     cache = np.load("data/cache320.npy",mmap_mode="r")
+    intervention = args.stage in ("control","multi","context","groups","hard")
+    if intervention:
+        from interventions import Curriculum
+        curriculum = Curriculum(args.stage,rows,cache)
     if args.stage=="overfit":
         rows = [r for r in rows if r["boxes"]][:8]
         val = rows
     elif args.limit:
         rows,val = rows[:args.limit],val[:min(args.limit,512)]
-    weights = "yolo26s.pt" if args.stage=="teacher" else "yolo26n.pt"
+    weights = "yolo26s.pt" if args.stage in ("teacher","teacher11") else "yolo26n.pt"
     source = Path("weights/pretrained")/weights
     if not source.exists():
         raise FileNotFoundError(source)
@@ -117,6 +121,10 @@ def train(args):
         cfg["head"][9][2] = "DWConv"
     net = model_from(cfg)
     net.load(pretrained,verbose=False)
+    if intervention:
+        parent = torch.load("runs/direct30/best.pt",map_location="cpu",weights_only=True)
+        assert parent["frozen"]==run["frozen"]
+        net.load_state_dict(parent["model"])
     net.args.epochs = args.epochs
     net = net.to(device)
     params = list(net.parameters())
@@ -132,12 +140,13 @@ def train(args):
         project = nn.Conv2d(64,128,1,bias=False).to(device)
         params.extend(project.parameters())
     opt = torch.optim.AdamW(params,lr=args.lr,weight_decay=.0005,fused=device=="cuda")
-    start,best = 0,-1
+    start,best,best_epoch = 0,-1,0
     if args.resume:
         d = torch.load(out/"last.pt",map_location=device,weights_only=True)
         net.load_state_dict(d["model"])
         opt.load_state_dict(d["opt"])
         start,best = d["epoch"],d["best"]
+        best_epoch = d.get("best_epoch",start)
         if project is not None:
             project.load_state_dict(d["project"])
     net.criterion = net.init_criterion()
@@ -148,6 +157,8 @@ def train(args):
         begin = time.monotonic()
         rng = random.Random(seed+epoch)
         order = rng.sample(rows,len(rows))
+        if intervention:
+            curriculum.start(order,seed+epoch)
         net.train()
         totals = []
         peak_grad = 0
@@ -155,6 +166,8 @@ def train(args):
             part = order[k:k+args.batch]
             flip = args.stage!="overfit" and rng.random()<.5
             batch = build_batch(cache,part,device,flip)
+            if intervention:
+                curriculum.transform(batch,part,flip)
             opt.zero_grad(set_to_none=True)
             scale = min(1,(epoch*len(rows)+k+args.batch)/(args.batch*30)) if args.stage!="overfit" else 1.
             opt.param_groups[0]["lr"] = args.lr*scale*(1-.8*epoch/args.epochs)
@@ -190,13 +203,19 @@ def train(args):
         saved = dict(model=net.state_dict(),cfg=cfg,epoch=epoch+1,ap50=result["ap50"],frozen=run["frozen"])
         if result["ap50"] > best:
             best = result["ap50"]
+            best_epoch = epoch+1
             atomic(saved,out/"best.pt")
-        atomic(dict(**saved,opt=opt.state_dict(),project=project.state_dict() if project is not None else None,best=best),out/"last.pt")
+        atomic(dict(**saved,opt=opt.state_dict(),project=project.state_dict() if project is not None else None,best=best,best_epoch=best_epoch),out/"last.pt")
+        if args.patience and epoch+1-best_epoch>=args.patience:
+            print("early stop",best_epoch,best,flush=True)
+            break
 
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
-    parser.add_argument("--stage",choices=["overfit","baseline","teacher","distill","tiny"],required=True)
+    parser.add_argument("--stage",choices=["overfit","baseline","teacher","distill","tiny","direct30","teacher11",
+                                           "control","multi","context","groups","hard"],required=True)
+    parser.add_argument("--patience",type=int,default=0)
     parser.add_argument("--epochs",type=int,default=5)
     parser.add_argument("--batch",type=int,default=24)
     parser.add_argument("--lr",type=float,default=.0006)

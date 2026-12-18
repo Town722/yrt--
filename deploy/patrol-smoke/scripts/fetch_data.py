@@ -106,6 +106,13 @@ def main():
                      digest(p) if p.is_file() else "", p.stat().st_size if p.is_file() else 0,"" if complete else failure])
     for url, purpose in [("Ema8FFze8mFIlM1Hn81BUUgBE3vnnmK4SQxybS-nHRt2pA?e=6rk0aN","split"),("EhT2Jy6L-YlGvZv-gXH2SnYBENQsnUW96LpZtv_6PngjYQ","surveillance")]:
         rows.append(["manual/"+purpose, DF+url,"D-Fire","verify before sharing",purpose,"",0,"OneDrive failed on reference PC; manual folder"])
+    for r in old.values():
+        if r["purpose"]=="road-eval":
+            path = Path(r["path"])
+            ok = path.is_file() and digest(path)==r["sha256"]
+            r["failure"] = "" if ok else "missing or wrong hash; run python scripts/roads.py"
+            failed += int(not ok and args.only is None)
+            rows.append(list(r.values()))
     with manifest.open("w",newline="",encoding="utf8") as f:
         w = csv.writer(f)
         w.writerow("path,url,version,license,purpose,sha256,bytes,failure".split(","))

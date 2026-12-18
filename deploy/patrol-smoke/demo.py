@@ -112,8 +112,8 @@ def annotate(im,row):
     return out
 
 
-def replay(path,out,mode="moving",model="baseline",base=NS,rate=0,speed=0,threshold=.25,threads=2,video=True,device="sim01"):
-    det = Detector(model,threads,threshold,device=device)
+def replay(path,out,mode="moving",model="baseline",base=NS,rate=0,speed=0,threshold=.25,threads=2,video=True,device="sim01",scan="off"):
+    det = Detector(model,threads,threshold,device=device,scan=scan)
     root = Path(out)
     (root/"evidence").mkdir(parents=True,exist_ok=True)
     stats = dict(processed=0,dropped=0,events=0,source=Path(path).name,base_ns=base)
@@ -179,6 +179,7 @@ if __name__=="__main__":
     p.add_argument("--input",dest="path",required=True)
     p.add_argument("--out",required=True)
     p.add_argument("--mode",choices=MODES,default="unknown")
+    p.add_argument("--scan",choices=["off","low","high"],default="off")
     p.add_argument("--device",default="sim01")
     p.add_argument("--model",default="baseline")
     p.add_argument("--threads",type=int,default=2)

@@ -1,4 +1,45 @@
-# 山林巡查车：白天 RGB 烟雾检测 V1.0
+# 山林巡查车：白天 RGB 烟雾检测 V1.1
+
+**仅供离线研究和人工复核，不判断火灾，不发送指令。** 下文分为现行 V1.1 与存档 V1。仅源码不含权重。请解压 `smoke-runtime-v11.zip`，在包根目录执行 `.\run.ps1`（Windows 标准 x64 Python 3.12）或 `sh run.sh`（Linux Python 3.12，需 venv 和 OpenCV 系统依赖）。初次在 `.venv-runtime` 安装依赖，需联网或事先准备轮子。脚本按脚本目录解析相对路径，外部素材建议绝对路径。不要覆盖旧版目录。
+
+```powershell
+.\run.ps1 -Mode moving -Scan low -Video 'D:\录像\山路 1.mp4' -Output 'D:\结果\复查 1'
+.\run.ps1 -Mode stopped -Model baseline -Output runs\fallback
+.\.venv-runtime\Scripts\python.exe environment.py candidate
+.\.venv-runtime\Scripts\python.exe demo.py --model candidate --mode unknown --input samples/demo.mp4 --no-video --out runs/unknown
+```
+
+启动脚本默认 `candidate`，`baseline` 回退 V1 直接学生权重，仍保留 P0 时序修复。裸 Python API 和 demo.py 为兼容旧调用保留 baseline 默认，使用新模型请显式传 `Detector("candidate",scan="low")` 或 `--model candidate`。原版算法整体回退请用独立 V1 包。自检会加载两张图；DLL 失败先退出 Anaconda，使用独立标准 CPython；按需安装微软官方 x64 运行库 https://aka.ms/vs/17/release/vc_redist.x64.exe 。不替换 DLL，不改全局 PATH。Windows 预载仅限系统目录。若脚本受限，可手工 `py -3.12 -m venv .venv-runtime` 再 `.\.venv-runtime\Scripts\python.exe -m pip install -r requirements-runtime.txt`。
+
+逐帧 `detections.jsonl` 的 tracking 记录强命中、观测数、最长缺失、分数、空间相似度及支持时长。最近 2 秒强命中至少 3 次、占比至少 65%、最长空窗 0.45 秒、平均关联度至少 .25；只累加相邻强命中的间隔，每帧至多 .8 秒。弱框短时协助关联，不推迟 3 秒解除。断流、无效帧、遮挡或大于 1 秒的间隔丢弃累计证据，保留已有事件 ID。不得把升级理解为火灾确认。`events.jsonl` 保持旧版字段，仅在证据写入且可回读后发布离线记录，完整协议请用 `AlertEvent(**row).record()` 补协议默认值后再反序列化。
+
+`--scan off|low|high`（Linux 脚本第五参数）只改变 moving，周期分别为关闭、2、0.4 秒，每轮四个重叠原图区域覆盖 100%，重叠宽高各约 20%，最强独立命中间帧回扫对应区域，原图坐标 IoU>.45 去重。stopped 外部给定，保留每秒 640 全图及中间帧 ROI；unknown 不按停稳处理。候选、配置和验证细节见 V1.1_REVIEW.md 与 TEST_REPORT.md。
+
+## V1.1 训练与复审
+
+请使用全新独立目录。按下方 V1 锁文件安装训练 `.venv`。从可信 V1 本地交接 `data/{frozen.jsonl,cache320.npy,raw}`、`weights/pretrained`、`samples` 和 `models/baseline-{320,640}.onnx`，或按存档步骤从 D-Fire 镜像重新准备并核对冻结哈希。不要把 V2 放进本次拆分。`python scripts/roads.py` 续传并校验两段道路素材。V2 若能获得须在另一实验目录中重做事件、时间、相机、SHA、pHash 核验，旧冻结测试优先；不确定的跨源冲突直接隔离。OneDrive 视频另放 `data/raw/videos/dfire`。未提供已确认的镜像时不要以其他版本替代。
+
+```bash
+python freeze.py
+python scripts/video_overlap.py
+python train.py --stage direct30 --epochs 30 --patience 4
+python interventions.py
+python experiment.py arms choose
+python experiment.py teacher
+python experiment.py quantize evaluate
+python regress.py videos
+python regress.py timing
+python -m pytest -sv
+python scripts/pack.py --runtime-only
+python scripts/verify_pack.py
+python scripts/pack.py
+```
+
+`--resume` 接在原训练指令后。保留同一初始权重、冻结集和阶段配置。`arms` 每组独立从 direct30 最佳点出发，缺少完整上轮结果时要求相同的 `runs/direct30/best.pt`。`interventions.py` 只使用原训练集的空标图片；`configs/hard.txt` 为这批 V1 模型候选的抽检清单。`evaluate` 先锁验证阈值，再一次性评分。`ALERT_SOURCE_REPO` 指向含真实协议提交的可信仓库。打包需已提交的 Git 模块，解压验证脚本依赖本机 Windows、uv 和离线缓存。视频/性能由单独脚本生成；证据包是本次实际执行的记录。
+
+---
+
+## 以下是 V1 历史复现说明（不适用于 V1.1 运行包）
 
 仅供离线研究与人工复核。模型漏掉大量小烟，不能独立值守或确认火灾。没有网络告警、车辆控制、传感器读取或导航依赖。默认使用真实训练的直接学生 FP32。只需要推理时，解压 `smoke-runtime.zip` 即可，无需教师、训练集、PyTorch 或 GPU。
 

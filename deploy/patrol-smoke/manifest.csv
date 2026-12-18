@@ -4,6 +4,8 @@ data/raw/dfire/dfire.zip,https://www.kaggle.com/api/v1/datasets/download/sayedga
 data/raw/videos/firesense.zip,https://zenodo.org/records/836749/files/smoke_videos.1407.zip,FIRESENSE 836749,CC BY 4.0,video,876035a132f81119504e9fa53634d56215dd84b29c986d373bff4ee638b37eea,197589846,
 weights/pretrained/yolo26n.pt,https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n.pt,8.4.0,AGPL-3.0,student,9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef,5544453,
 weights/pretrained/yolo26s.pt,https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26s.pt,8.4.0,AGPL-3.0,teacher,646f8bc3fe0a656803d95c294f7852321748cb29d13466a1af8862e2db384a1b,20422725,
-data/raw/wildfire_v2,https://drive.google.com/drive/folders/1IKXN2-hxTrEQsIIKOxiUAuLgoxubA9Wq,AI For Mankind HPWREN V2.0,CC BY-NC-SA 4.0,wildfire,,0,incomplete; Google Drive connection timed out on reference PC
+data/raw/wildfire_v2,https://drive.google.com/drive/folders/1IKXN2-hxTrEQsIIKOxiUAuLgoxubA9Wq,AI For Mankind HPWREN V2.0,CC BY-NC-SA 4.0,wildfire,,0,CalledProcessError: see gdown stderr
 manual/split,https://1drv.ms/f/c/c0bd25b6b048b01d/Ema8FFze8mFIlM1Hn81BUUgBE3vnnmK4SQxybS-nHRt2pA?e=6rk0aN,D-Fire,verify before sharing,split,,0,OneDrive failed on reference PC; manual folder
-manual/surveillance,https://1drv.ms/f/c/c0bd25b6b048b01d/EhT2Jy6L-YlGvZv-gXH2SnYBENQsnUW96LpZtv_6PngjYQ,D-Fire,verify before sharing,surveillance,,0,OneDrive failed on reference PC; manual folder
+manual/surveillance,https://1drv.ms/f/c/c0bd25b6b048b01d/EhT2Jy6L-YlGvZv-gXH2SnYBENQsnUW96LpZtv_6PngjYQ,D-Fire,verify before sharing,surveillance,,0,curl 28 twice; see logs/onedrive.log
+data/raw/videos/beaver.webm,https://upload.wikimedia.org/wikipedia/commons/f/fb/Driving_in_The_Beaver_Dam_Wash_National_Conservation_Area.webm,Thomas Farley,CC0,road-eval,d8b8b3c2ff2432b77fe627d0da6d4fd0f34c36997970625e6e65e5cb91055599,440221980,
+data/raw/videos/mountain.webm,https://upload.wikimedia.org/wikipedia/commons/c/cd/Volkswagen_Touareg_2014_3.0_V6_TDI_-_Mountain_drive_POV.webm,Miha Lesjak,CC BY 3.0,road-eval,e241881dfc2a8446bcaebb866deed2a7f4b45640f11d229b5ccb96e08795e2a7,1732986986,

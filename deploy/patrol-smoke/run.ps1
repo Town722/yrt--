@@ -1,7 +1,8 @@
 param(
     [string]$Video="samples/demo.mp4",
     [ValidateSet("moving","stopped","unknown")][string]$Mode="moving",
-    [string]$Model="baseline",
+    [string]$Model="candidate",
+    [ValidateSet("off","low","high")][string]$Scan="off",
     [string]$Output="runs/playback"
 )
 $ErrorActionPreference="Stop"
@@ -19,7 +20,7 @@ try {
     }
     & $py environment.py $Model
     if ($LASTEXITCODE) {throw "Preflight failed"}
-    & $py demo.py --input $Video --mode $Mode --model $Model --out $Output
+    & $py demo.py --input $Video --mode $Mode --model $Model --out $Output --scan $Scan
     if ($LASTEXITCODE) {throw "Replay failed"}
     Write-Output (Resolve-Path "$Output/demo.mp4")
 } finally {

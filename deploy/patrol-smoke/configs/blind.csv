@@ -1,0 +1,9 @@
+file,visible_from_s,scene,end_s
+testpos02.818.avi,0,building,55
+testpos03.819.avi,0,wall,21
+testpos04.820.avi,0,grass,52
+testpos06.822.avi,0,courtyard,20
+testpos10.826.avi,0,forest-road,48
+testpos12.828.avi,0,alley,12
+testneg03.809.avi,,office,6
+testneg08.814.avi,,flags,30

@@ -1,7 +1,11 @@
 {
   "classes": {"0": "smoke"},
   "device": "sim01",
-  "model": "baseline",
+  "model": "candidate",
+  "fallback": "baseline",
+  "scan": "off",
+  "sweep_seconds": {"low":2,"high":0.4},
+  "tracker": {"window":2,"min_ratio":0.65,"min_hits":3,"max_miss":0.45,"frame_cap":0.8,"min_affinity":0.25},
   "input": "images",
   "layout": "NCHW RGB float32 /255",
   "letterbox": {"padding": 114, "interpolation": "linear", "align": "center"},

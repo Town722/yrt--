@@ -8,14 +8,14 @@ import sys
 import time
 import cv2
 import numpy as np
-import onnxruntime as ort
+from environment import ort
 import psutil
 from smoke import Detector
 
 
 def bench(args):
     cv2.setNumThreads(1)
-    detector = Detector(args.model,args.threads)
+    detector = Detector(args.model,args.threads,scan=args.scan)
     if args.size!=320:
         detector.sessions.clear()
     detector.session(args.size)
@@ -29,14 +29,21 @@ def bench(args):
     cap.release()
     if not images:
         raise ValueError(args.input)
+    def step(i):
+        im = images[i%len(images)]
+        if not args.full:
+            return detector.detect(im,args.size)[1]
+        row = detector.process(im,i,1+round(i*1e9/24),args.full)
+        return dict(total=row["elapsed_ms"],infer=sum(s["ms"]["infer"] for s in row["stages"]),
+                    calls=len(row["stages"]))
     for i in range(15):
-        detector.detect(images[i%len(images)],args.size)
+        step(i)
     proc = psutil.Process()
     peak = 0
     times = []
     begin = time.perf_counter()
     for i in range(args.frames):
-        times.append(detector.detect(images[i%len(images)],args.size)[1])
+        times.append(step(i+15))
         info = proc.memory_info()
         peak = max(peak,getattr(info,"peak_wset",info.rss))
     duration = time.perf_counter()-begin
@@ -49,7 +56,8 @@ def bench(args):
     for key in times[0]:
         for q in (50,95,99):
             result[f"{key}_p{q}"] = float(np.percentile([r[key] for r in times],q))
-    with open(f"logs/latency-{args.model}-{args.size}-{args.threads}.csv","w",newline="") as f:
+    result.update(mode=args.full or "model",scan=args.scan,calls=sum(t.get("calls",1) for t in times))
+    with open(f"logs/latency-{args.model}-{args.size}-{args.threads}-{result['mode']}-{args.scan}.csv","w",newline="") as f:
         writer = csv.DictWriter(f,fieldnames=times[0])
         writer.writeheader()
         writer.writerows(times)
@@ -64,14 +72,16 @@ if __name__=="__main__":
     ap.add_argument("--frames",type=int,default=200)
     ap.add_argument("--threads",type=int)
     ap.add_argument("--size",type=int)
+    ap.add_argument("--full",choices=["moving","stopped"])
+    ap.add_argument("--scan",choices=["off","low","high"],default="off")
     a = ap.parse_args()
     Path("logs").mkdir(exist_ok=True)
     if a.threads and a.size:
         bench(a)
     else:
-        with open(f"logs/benchmark-{a.model}.csv","w",newline="") as f:
+        with open(f"logs/benchmark-{a.model}-{a.full or 'model'}-{a.scan}.csv","w",newline="") as f:
             writer = None
-            for n in (320,640):
+            for n in ([320] if a.full else [320,640]):
                 for t in (1,2):
                     cmd = [sys.executable,*sys.argv,"--threads",str(t),"--size",str(n)]
                     result = json.loads(subprocess.check_output(cmd,text=True))

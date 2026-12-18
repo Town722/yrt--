@@ -1,0 +1,12 @@
+{
+  "seed": 20261217,
+  "frozen": "c28edaa5ce6c0ca1e9828a8cd7ef3cce146f7ee7b5a2033bb27b60203de61411",
+  "A": "baseline 320 validation and final test, original and revised tracker",
+  "B": "student 320 batch 24, 30 epochs, stop after 4 without validation AP50 improvement",
+  "C": "matched short fine-tuning from B best, control and cumulative interventions (multi,context,groups,hard); 2 epochs each",
+  "D": "validation FP budget 175; compare 320,640,320 + 4 overlapping tiles on selected student; moving off/low/high",
+  "E": "stronger teacher pilot up to 10 epochs, patience 3; KD gated on both validation recalls at 175 FP",
+  "F": "train only, 48 vs 192 vs 192 with sensitive layers floating; no board recommendation",
+  "selection": "student validation recall + 0.5 * small recall at <=175 FP, ties by AP50; choose before final test",
+  "blind_candidates": ["testpos02.818.avi","testpos03.819.avi","testpos04.820.avi","testpos05.821.avi","testpos06.822.avi","testpos07.823.avi","testpos10.826.avi","testpos12.828.avi","testneg03.809.avi","testneg08.814.avi"]
+}

@@ -92,7 +92,7 @@ class Tracker:
         # Credit only adjacent strong observations. Clear frames never add evidence.
         if h and strong and h[-1][1]:
             t.support += min(ts-h[-1][0],self.cap)
-        if not strong and ts-t.last>self.max_miss or strong and h and not h[-1][1] and ts-t.last>self.max_miss:
+        if (not strong or (h and not h[-1][1])) and ts-t.last>self.max_miss:
             t.support = 0
         if strong:
             t.last = ts
@@ -173,6 +173,8 @@ class Tracker:
             t = pending.pop(i)
             t.box,t.score,t.missing = b,det["score"],0
             if self.observe(t,ts,True,quality):
+                if not t.eid and any(other.eid and iou(b,other.box)>.2 for other in self.tracks):
+                    continue
                 emit(t,STATES[t.version],"persistent_visual_evidence")
         for t in pending:
             self.observe(t,ts,False)
@@ -219,14 +221,31 @@ def decode(pred,meta,threshold):
     return [dict(xyxy=u.tolist(),score=float(min(v[4],1.))) for u,v in zip(xy,p) if u[2]>u[0] and u[3]>u[1]]
 
 
+def tiles(w,h):
+    a,b = math.ceil(.6*w),math.ceil(.6*h)
+    return [(x,y,x+a,y+b) for y in (0,h-b) for x in (0,w-a)]
+
+
+def merge(boxes):
+    result = []
+    for d in sorted(boxes,key=lambda d:-d["score"]):
+        if not any(iou(d["xyxy"],e["xyxy"])>.45 for e in result):
+            result.append(d)
+    return result
+
+
 class Detector:
-    def __init__(self,model="baseline",threads=2,threshold=.25,root="models",period=1.,**tracking):
+    def __init__(self,model="baseline",threads=2,threshold=.25,root="models",period=1.,scan="off",**tracking):
         self.sessions = {}
         self.ids = {}
         self.root = Path(root)
         self.model,self.threads,self.threshold = model,threads,threshold
         self.tracker = Tracker(**tracking)
         self.last_full = 0
+        self.scan = scan
+        self.scan_ns = round({"off":0,"low":2.,"high":.4}[scan]*NS)
+        self.last_tile = 0
+        self.follow = None
         self.period = int(period*NS)
         if not 0<threshold<=1 or threads<1 or self.period<=0:
             raise ValueError("threshold, period or threads")
@@ -237,7 +256,7 @@ class Detector:
             key = self.model.removesuffix("-int8")
             p = self.root/f"{key}-{n}{'-int8' if key!=self.model else ''}.onnx"
             if not p.is_file():
-                raise FileNotFoundError(p)
+                raise FileNotFoundError(f"{p.resolve()}: extract runtime package or export this stage first")
             self.ids[n] = hashlib.sha256(p.read_bytes()).hexdigest()
             opt = ort.SessionOptions()
             opt.intra_op_num_threads = self.threads
@@ -260,6 +279,8 @@ class Detector:
 
     def process(self,bgr,frame_no,sampled_at_ns,mode="unknown",*,occluded=False,thermal=None):
         start = time.perf_counter()
+        if type(sampled_at_ns) is not int or sampled_at_ns<=self.tracker.prev:
+            raise ValueError("strictly increasing positive ns required")
         if type(frame_no) is not int or frame_no<0 or mode not in MODES:
             raise ValueError("frame or mode")
         valid = (not occluded and isinstance(bgr,np.ndarray) and bgr.ndim==3 and bgr.shape[2]==3
@@ -269,8 +290,24 @@ class Detector:
             det,ms = self.detect(bgr,n,roi)
             stages.append(dict(size=n,roi=roi,ms=ms))
             boxes.extend(det)
+        if not valid or mode!="moving" or sampled_at_ns-self.tracker.prev>self.tracker.gap:
+            self.last_tile,self.follow = 0,None
         if valid:
             scan(320)
+            h,w = bgr.shape[:2]
+            if mode=="moving" and self.scan_ns:
+                # Whole field periodically, then confirm strong tile-only hits between sweeps.
+                start_tile = len(boxes)
+                if not self.last_tile or sampled_at_ns-self.last_tile>=self.scan_ns:
+                    for region in tiles(w,h):
+                        scan(320,region)
+                    self.last_tile = sampled_at_ns
+                elif self.follow and self.follow[0]==(w,h):
+                    scan(320,self.follow[1])
+                best = max((b for b in boxes[start_tile:] if not b["weak"] and
+                            not any(iou(b["xyxy"],c["xyxy"])>.45 for c in boxes[:start_tile])),
+                           key=lambda b:b["score"],default=None)
+                self.follow = ((w,h),best["roi"]) if best else None
             if mode=="stopped":
                 h,w = bgr.shape[:2]
                 if not self.last_full or sampled_at_ns-self.last_full>=self.period:
@@ -289,10 +326,9 @@ class Detector:
                             break
             else:
                 self.last_full = 0
-        merged = []
-        for d in sorted(boxes,key=lambda d:-d["score"]):
-            if not any(iou(d["xyxy"],e["xyxy"])>.45 for e in merged):
-                merged.append(d)
+        else:
+            self.last_full = 0
+        merged = merge(boxes)
         interrupted = self.tracker.prev and (not self.tracker.available or sampled_at_ns-self.tracker.prev>self.tracker.gap)
         changes = self.tracker.update(sampled_at_ns,merged,bgr.shape if valid else (),mode,valid)
         active = [dict(event_id=t.eid,state=t.state) for t in self.tracker.tracks if t.eid]
@@ -301,5 +337,5 @@ class Detector:
                             if not valid else "reconnected" if interrupted else "sample"),
                     tracking=[dict(event_id=t.eid,box=t.box,**t.stats) for t in self.tracker.tracks],
                     state="unavailable" if not valid else max((r["state"] for r in active),key=STATES.index,default="candidate" if merged else "clear"),
-                    active=active,model=self.model,sha256=self.ids.copy(),boxes=merged,stages=stages,changes=changes,
+                    active=active,model=self.model,scan=self.scan,sha256=self.ids.copy(),boxes=merged,stages=stages,changes=changes,
                     elapsed_ms=(time.perf_counter()-start)*1000)

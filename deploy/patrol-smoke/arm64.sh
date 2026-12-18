@@ -5,6 +5,6 @@ case "$(uname -m)" in aarch64|arm64) ;; *) echo "ARM64 hardware required" >&2; e
 mkdir -p logs
 uname -a > logs/arm64-host.txt
 lscpu >> logs/arm64-host.txt
-for model in baseline distill distill-int8; do
-    .venv/bin/python benchmark.py --device cpu --model "$model" --input "${1:-samples/demo.mp4}"
+for model in baseline candidate; do
+    .venv-runtime/bin/python benchmark.py --device cpu --model "$model" --input "${1:-samples/demo.mp4}"
 done

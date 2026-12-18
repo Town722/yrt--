@@ -1,5 +1,11 @@
 # 许可与署名
 
+V1.1 新增两段仅用于回放的 Wikimedia Commons 道路视频。原片不随包分发。`runs/road-*/` 中的接触表和证据只做抽帧、缩放、标时或叠框，沿用原素材许可。原文件下载地址和 SHA256 见 manifest.csv，发布方 SHA1 见 logs/roads.csv。
+
+- Thomas Farley，Driving in The Beaver Dam Wash National Conservation Area，CC0，https://commons.wikimedia.org/?curid=90652007 。
+- Miha Lesjak，Volkswagen Touareg 2014 3.0 V6 TDI - Mountain drive POV，CC BY 3.0，https://commons.wikimedia.org/?curid=115915227 ，https://creativecommons.org/licenses/by/3.0/ 。
+- FIRESENSE 另含 Database 836749 其余片段的回放、接触表和失败证据，署名与许可同下。没有将道路视频或 FIRESENSE 用于训练。
+
 本模块配套源码、训练逻辑及 Ultralytics 派生模型按 AGPL-3.0 交接，全文见 LICENSE。仅限本次本地研究交接，运行包和对应源码包应配套保留。不要据此推定整车工程、原始媒体或第三方库也采用相同许可；对外分发、网络服务或闭源商用前需核对全部权利及 Ultralytics Enterprise 许可需求。无外部发布。
 
 - Ultralytics YOLO26n/s v8.4.0，https://github.com/ultralytics/assets/releases/tag/v8.4.0 ，框架 8.4.80，https://www.ultralytics.com/license 。预训练权重本身不是烟雾检测器，源码包不含权重。
