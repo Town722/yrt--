@@ -570,7 +570,7 @@ namespace PatrolV2.EditorTools
         // V2.5 field body, rebuilt from the 2026-12-17 real-vehicle photos:
         // open silver aluminium frame with perforated-look top deck, rounded white elliptical GPS/AP dome on a pedestal
         // (215 x 205 x 100 mm, y=0.220..0.320), front black stereo camera bar at optical centre z=0.3537/y=0.240,
-        // black electronics + visible labels, red/black power cables + yellow XT60, dual motors, twin rear antennas.
+        // black electronics + visible labels, red/black power cables + yellow XT60, dual motors, front antenna pair.
         // NOTE: bodyVisual is shifted +wheelbase/2 (0.15935 m) at runtime, so every z below is authored relative to
         // the chassis midpoint while the logical z comment is referenced to the rear-axle origin.
         public static Mesh BuildFieldBodyMeshV25(string assetPath)
@@ -719,19 +719,41 @@ namespace PatrolV2.EditorTools
                 Cyl(mb, GRAPH, new Vector3(sx * 0.060f, 0.240f, Z(0.3638f)), new Vector3(sx * 0.060f, 0.240f, Z(0.3650f)), 0.0045f, 0.0045f, 12);
             }
 
-            // ---------------- twin rear antennas: left top 0.570 m, right top 0.500 m ----------------
-            for (int sx = -1; sx <= 1; sx += 2)
+            // ---------------- front antenna pair (2026-12-17 photos): left tip 0.570 m, right tip 0.500 m ----------------
+            // Coordinates are rear-axle ground frame. The bases sit on the front top plate behind the
+            // stereo-camera bar; the two magnetic mounts are slightly staggered longitudinally as in
+            // the upright side photo. Antennas are visual-only and have no collider.
+            var antennaMounts = new[]
             {
-                float topY = sx < 0 ? 0.570f : 0.500f;
-                float mx = sx * 0.112f, mz = -0.028f;
-                // deck mount base + spring + whip tilted slightly rearward
-                Cyl(mb, METAL, new Vector3(mx, 0.230f, Z(mz)), new Vector3(mx, 0.245f, Z(mz)), 0.013f, 0.012f, 14);
-                Cyl(mb, GRAPH, new Vector3(mx, 0.245f, Z(mz)), new Vector3(mx, 0.292f, Z(mz)), 0.0085f, 0.0065f, 12);
-                Cyl(mb, GRAPH, new Vector3(mx, 0.292f, Z(mz)), new Vector3(mx, 0.310f, Z(mz)), 0.012f, 0.010f, 12);
-                Cyl(mb, GRAPH, new Vector3(mx, 0.310f, Z(mz)), new Vector3(mx + sx * 0.010f, topY, Z(mz - 0.030f)), 0.0048f, 0.0028f, 10);
-                Cyl(mb, GRAPH, new Vector3(mx + sx * 0.010f, topY, Z(mz - 0.030f)), new Vector3(mx + sx * 0.011f, topY + 0.006f, Z(mz - 0.031f)), 0.0040f, 0.0030f, 8);
-                // coax lead from mount to top module
-                Cbl(RUBBER, new[] { new Vector3(mx, 0.246f, Z(mz)), new Vector3(sx * 0.084f, 0.240f, Z(-0.008f)), new Vector3(sx * 0.066f, 0.238f, Z(0.030f)) }, 0.0028f);
+                new { sx = -1, x = -0.104f, z = 0.274f, topY = 0.570f }, // driving-direction left (+X is right)
+                new { sx =  1, x =  0.104f, z = 0.298f, topY = 0.500f }  // driving-direction right
+            };
+            foreach (var ant in antennaMounts)
+            {
+                float mx = ant.x, mz = ant.z, topY = ant.topY;
+                // magnetic puck / flared base and short strain relief
+                Cyl(mb, GRAPH, new Vector3(mx, 0.2330f, Z(mz)), new Vector3(mx, 0.2385f, Z(mz)), 0.0180f, 0.0160f, 18);
+                Cyl(mb, GRAPH, new Vector3(mx, 0.2385f, Z(mz)), new Vector3(mx, 0.2520f, Z(mz)), 0.0100f, 0.0055f, 14);
+                Cyl(mb, RUBBER, new Vector3(mx, 0.2520f, Z(mz)), new Vector3(mx, 0.2700f, Z(mz)), 0.0048f, 0.0040f, 10);
+                // lower whip; spring/coil sleeve is scaled to each antenna length, tip ends exactly at topY.
+                float coil0 = Mathf.Min(0.318f, topY - 0.145f);
+                float coil1 = coil0 + 0.034f;
+                Cyl(mb, GRAPH, new Vector3(mx, 0.270f, Z(mz)), new Vector3(mx, coil0, Z(mz)), 0.0034f, 0.0030f, 8);
+                for (int c = 0; c < 6; c++)
+                {
+                    float cy = Mathf.Lerp(coil0, coil1, c / 5f);
+                    Cyl(mb, GRAPH, new Vector3(mx, cy - 0.0022f, Z(mz)), new Vector3(mx, cy + 0.0022f, Z(mz)), 0.0052f, 0.0052f, 10);
+                }
+                Cyl(mb, GRAPH, new Vector3(mx, coil1, Z(mz)), new Vector3(mx, topY - 0.018f, Z(mz)), 0.0030f, 0.0024f, 8);
+                Cyl(mb, GRAPH, new Vector3(mx, topY - 0.018f, Z(mz)), new Vector3(mx, topY, Z(mz)), 0.0038f, 0.0018f, 8);
+                // coax lead from magnetic base to the front camera/USB hub area
+                Cbl(RUBBER, new[]
+                {
+                    new Vector3(mx, 0.239f, Z(mz)),
+                    new Vector3(mx * 0.92f, 0.237f, Z(mz + 0.018f)),
+                    new Vector3(ant.sx * 0.070f, 0.238f, Z(0.322f)),
+                    new Vector3(ant.sx * 0.052f, 0.244f, Z(0.337f))
+                }, 0.0026f);
             }
 
             // ---------------- visible power wiring, XT60 plugs and cable bundles ----------------
