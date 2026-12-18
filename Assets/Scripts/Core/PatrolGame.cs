@@ -62,6 +62,7 @@ namespace PatrolV2
 
         private LocalPlanner planner = new LocalPlanner();
         private PurePursuitController pursuit = new PurePursuitController();
+        private GcsMissionDriver gcsMission = new GcsMissionDriver();
         private Vector3 lastPos;
         private bool hasLastPos;
         private float stepResumeAtSim = -1f;
@@ -76,6 +77,7 @@ namespace PatrolV2
         public float CurrentTimeScale { get { return slowValues[slowIndex]; } }
         public PurePursuitController Pursuit { get { return pursuit; } }
         public LocalPlanner Planner { get { return planner; } }
+        public GcsMissionDriver GcsMission { get { return gcsMission; } }
         public float VisualAge { get { return vision != null ? vision.AgeSeconds : 999f; } }
 
         private void Awake()
@@ -135,6 +137,7 @@ namespace PatrolV2
             {
                 planner.Reset();
                 pursuit.Reset();
+                gcsMission.ResetProgress();
                 currentPlan = new PlannerResult();
             }
             ResetTerminalLatch();
@@ -165,6 +168,7 @@ namespace PatrolV2
             }
             planner.Reset();
             pursuit.Reset();
+            gcsMission.ResetProgress();
             currentPlan = new PlannerResult();
             ResetTerminalLatch();
             if (vision != null) vision.plannerReset();
@@ -375,6 +379,7 @@ namespace PatrolV2
         private void Update()
         {
             if (!initialized) return;
+            gcsMission.Poll(Time.unscaledDeltaTime);
             if (paused && stepResumeAtSim > 0f && Time.time >= stepResumeAtSim)
             {
                 stepResumeAtSim = -1f;
@@ -387,14 +392,15 @@ namespace PatrolV2
             if (Input.GetKeyDown(KeyCode.R)) ResetVehicle();
             if (Input.GetKeyDown(KeyCode.P)) SetPaused(!paused);
             if (Input.GetKeyDown(KeyCode.N)) StepOnce();
-            if (Input.GetKeyDown(KeyCode.T)) CycleSlowMotion();
+            if (Input.GetKeyDown(KeyCode.Y)) CycleSlowMotion();
             if (Input.GetKeyDown(KeyCode.Tab)) leftWindowZoom = !leftWindowZoom;
             if (Input.GetKeyDown(KeyCode.F)) showRawInLeft = !showRawInLeft;
             if (Input.GetKeyDown(KeyCode.V)) CycleView();
             if (Input.GetKeyDown(KeyCode.Alpha1)) SetBranchTarget(0);
             if (Input.GetKeyDown(KeyCode.Alpha2)) SetBranchTarget(1);
             if (Input.GetKeyDown(KeyCode.Alpha3)) SetBranchTarget(2);
-            if (Input.GetKeyDown(KeyCode.W) && weather != null) weather.NextWeather();
+            if (Input.GetKeyDown(KeyCode.T) && weather != null) weather.NextWeather();
+            if (Input.GetKeyDown(KeyCode.G)) gcsMission.Enabled = !gcsMission.Enabled;
             if (Input.GetKeyDown(KeyCode.E)) ExportFrozenFrame();
             if (Input.GetKeyDown(KeyCode.H)) hudVisible = !hudVisible;
             if (Input.GetKeyDown(KeyCode.F1)) vehicle.ApplyProfile(0);
@@ -447,6 +453,11 @@ namespace PatrolV2
                 currentPlan.stopReason = terminalStopReason;
                 currentPlan.branchNote = "terminal_range_est=" + terminalStopRangeEstM.ToString("F2", CultureInfo.InvariantCulture) + "m";
             }
+            if (autoMode && gcsMission.Enabled && gcsMission.HasMission)
+            {
+                PlannerResult gcsPlan = gcsMission.Build(vehicle.transform.position, vehicle.transform.forward, vehicle.actualSpeed);
+                if (gcsPlan != null) currentPlan = gcsPlan;
+            }
             if (currentPlan.stop) planStopDuration += dt; else planStopDuration = 0f;
             if (autoMode)
             {
@@ -459,6 +470,8 @@ namespace PatrolV2
             }
             else
             {
+                // 纯手动优先：视觉规划结果不接管油门/转向，也不触发自动 AEB。
+                // Space 是驾驶员主动刹车；树木、护栏和车辆碰撞仍由物理 Collider 处理。
                 pursuitLookahead = 0f;
                 pursuitLookaheadPoint = Vector2.zero;
                 vehicle.commandSteerRad = manualSteer * vehicle.MaxEquivalentSteerRad;

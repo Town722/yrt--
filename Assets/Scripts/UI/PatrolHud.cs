@@ -178,7 +178,9 @@ namespace PatrolV2
                 Label(new Rect(titleRect.x + 18f * s, titleRect.y + 53f * s, rightW - 30f * s, 24f * s), "纯视觉局部规划 · Pure Pursuit · 物理四轮阿克曼", 18, ColDim);
                 string modeStr = game.autoMode ? "自动循迹" : "手动驾驶";
                 DrawBadge(new Rect(titleRect.x + 18f * s, titleRect.y + 84f * s, 104f * s, 28f * s), modeStr, game.autoMode ? ColCyan : ColOrange);
-                DrawBadge(new Rect(titleRect.x + 130f * s, titleRect.y + 84f * s, 178f * s, 28f * s), "无地图 · 仅局部循迹", ColText);
+                bool gcsActive = game.GcsMission != null && game.GcsMission.Enabled && game.GcsMission.HasMission;
+                DrawBadge(new Rect(titleRect.x + 130f * s, titleRect.y + 84f * s, 178f * s, 28f * s),
+                    gcsActive ? "地面站航点跟踪" : "无地图 · 仅局部循迹", gcsActive ? ColGreen : ColText);
                 string br = game.branchTarget == 0 ? "直行" : (game.branchTarget == 1 ? "左分支" : "右分支");
                 DrawBadge(new Rect(titleRect.x + 316f * s, titleRect.y + 84f * s, 112f * s, 28f * s), "目标:" + br, plan.targetBranchAvailable ? ColGreen : (plan.branchTarget == 0 ? ColText : ColYellow));
                 string status = latest == null ? "感知未就绪" : latest.StatusText;
@@ -228,7 +230,7 @@ namespace PatrolV2
                 Panel(bar, ColPanel);
                 DrawToolbar(bar, veh, game);
                 Label(new Rect(rightX, Screen.height - margin - barH - 26f * s, rightW, 22f * s),
-                    "WASD/方向键 手动 · 空格 急停 · R 复位 · P 暂停 · N 单步 · T 慢放 · Tab 放大左窗 · F 原图/叠加 · V 视角 · 1/2/3 分支 · W 天气 · E 冻结单帧 · F1/F2/F3 底盘配置",
+                    "WASD/方向键 手动 · 空格 刹车 · R 复位 · P 暂停 · N 单步 · Y 慢放 · G 地面站航点 · Tab 放大左窗 · F 原图/叠加 · V 视角 · 1/2/3 分支 · T 天气 · E 冻结单帧 · F1/F2/F3 底盘配置",
                     14, new Color(0.86f, 0.90f, 0.88f, 0.92f), false, TextAnchor.MiddleRight);
                 // View name
                 Rect vr = new Rect(rightX + rightW - 250f * s, Screen.height - margin - barH - 56f * s, 250f * s, 26f * s);
@@ -522,10 +524,10 @@ namespace PatrolV2
             if (Button(new Rect(x, y, 88f * s, h), "冻结 E")) game.ExportFrozenFrame();
             x += 96f * s;
             if (x + 76f * s > bar.xMax - pad) return;
-            if (Button(new Rect(x, y, 76f * s, h), "慢放 T")) game.CycleSlowMotion();
+            if (Button(new Rect(x, y, 76f * s, h), "慢放 Y")) game.CycleSlowMotion();
             x += 84f * s;
             if (x + 74f * s > bar.xMax - pad) return;
-            if (Button(new Rect(x, y, 74f * s, h), "天气 W") && game.weather != null) game.weather.NextWeather();
+            if (Button(new Rect(x, y, 74f * s, h), "天气 T") && game.weather != null) game.weather.NextWeather();
             x += 82f * s;
             if (x + 78f * s > bar.xMax - pad) return;
             if (Button(new Rect(x, y, 78f * s, h), "配置 ↻")) veh.ApplyProfile((veh.profileIndex + 1) % VehicleProfiles.All.Length);

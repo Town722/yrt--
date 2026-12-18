@@ -1,0 +1,63 @@
+Linux RK3588 6.1.118 #28 SMP Tue Dec  1 16:42:09 CST 2026 aarch64 aarch64 aarch64 GNU/Linux
+0-7
+# CONFIG_RPMSG_TTY is not set
+CONFIG_ROCKCHIP_MBOX=y
+# CONFIG_ROCKCHIP_MBOX_DEMO is not set
+# CONFIG_REMOTEPROC is not set
+CONFIG_RPMSG=y
+# CONFIG_RPMSG_CHAR is not set
+# CONFIG_RPMSG_CTRL is not set
+CONFIG_RPMSG_NS=y
+# CONFIG_RPMSG_QCOM_GLINK_RPM is not set
+CONFIG_RPMSG_ROCKCHIP_MBOX=y
+# CONFIG_RPMSG_ROCKCHIP_SOFTIRQ is not set
+# CONFIG_RPMSG_ROCKCHIP_TEST is not set
+CONFIG_RPMSG_VIRTIO=y
+CONFIG_ROCKCHIP_AMP=y
+/proc/device-tree/mailbox@fec60000/status:disabled
+/proc/device-tree/mailbox@fec70000/status:disabled
+/proc/device-tree/mailbox@fece0000/status:disabled
+/dev/disk/by-partlabel:
+总计 0
+lrwxrwxrwx 1 root root 15 12月 18 20:08 backup -> ../../mmcblk0p5
+lrwxrwxrwx 1 root root 15 12月 18 20:08 boot -> ../../mmcblk0p3
+lrwxrwxrwx 1 root root 15 12月 18 20:08 logo -> ../../mmcblk0p8
+lrwxrwxrwx 1 root root 15 12月 18 20:08 misc -> ../../mmcblk0p2
+lrwxrwxrwx 1 root root 15 12月 18 20:08 oem -> ../../mmcblk0p7
+lrwxrwxrwx 1 root root 15 12月 18 20:08 recovery -> ../../mmcblk0p4
+lrwxrwxrwx 1 root root 15 12月 18 20:08 rootfs -> ../../mmcblk0p9
+lrwxrwxrwx 1 root root 15 12月 18 20:08 uboot -> ../../mmcblk0p1
+lrwxrwxrwx 1 root root 15 12月 18 20:08 userdata -> ../../mmcblk0p6
+
+/sys/bus/platform/drivers/rockchip-amp:
+总计 0
+--w------- 1 root root 4096 12月 18 21:58 bind
+--w------- 1 root root 4096 12月 18 20:08 uevent
+--w------- 1 root root 4096 12月 18 21:58 unbind
+
+/sys/bus/rpmsg/devices:
+总计 0
+#address-cells
+cma
+drm-cubic-lut@0
+drm-logo@0
+minidump-mem@c000000
+minidump-smem@1f0000
+name
+ramoops@110000
+ranges
+#size-cells
+storagemedia=emmc androidboot.storagemedia=emmc androidboot.mode=normal  androidboot.verifiedbootstate=orange rw rootwait earlycon=uart8250,mmio32,0xfeb50000 console=ttyFIQ0 irqchip.gicv3_pseudo_nmi=0 root=PARTUUID=614e0000-0000 rcupdate.rcu_expedited=1 rcu_nocbs=all androidboot.fwver=ddr-v1.19-ff1a08bde6,spl-v1.13,bl31-v1.51,bl32-v1.20,uboot-12/01/2026
+
+# NAME	PATH
+package-file	package-file
+parameter	parameter.txt
+bootloader	MiniLoaderAll.bin
+uboot	uboot.img
+misc	misc.img
+boot	boot.img
+recovery	recovery.img
+backup	RESERVED
+userdata	userdata.img
+oem	oem.img
+rootfs	rootfs.img

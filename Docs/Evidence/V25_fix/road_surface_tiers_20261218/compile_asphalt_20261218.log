@@ -1,0 +1,406 @@
+VBCSCompilerServerWatchdog: watching VBCSCompiler (PID 44140)
+[Licensing::Module] Trying to connect to existing licensing client channel...
+Built from '6000.3/staging' branch; Version is '6000.3.30f1 (2fdaaa454674) revision 3136170'; Using compiler version '194234433'; Build Type 'Release'
+[Licensing::IpcConnector] Channel LicenseClient-Lenovo doesn't exist
+OS: 'Windows 11  (10.0.22621) CoreCountrySpecific' Language: 'zh' Physical Memory: 16064 MB
+BatchMode: 1, IsHumanControllingUs: 0, StartBugReporterOnCrash: 0, Is64bit: 1
+System  architecture: x64
+Process architecture: x64
+Date: 2026-12-18T13:52:35Z
+[Licensing::Module] Successfully launched the LicensingClient (PId: 49804)
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Lenovo" at "2026-12-18T13:52:35.4471044Z"
+[Licensing::Client] Code 10 while verifying Licensing Client signature (process Id: 49804, path: "D:/G/ProfessionalSoftware/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client.exe")
+[Licensing::Module] LicensingClient has failed validation; ignoring
+
+COMMAND LINE ARGUMENTS:
+D:\G\ProfessionalSoftware\Editor\Unity.exe
+-batchmode
+-nographics
+-projectPath
+D:\融合通信项目\07-开发\PatrolForestV22
+-quit
+-logFile
+Docs\Evidence\V25_fix\road_surface_tiers_20261218\compile_asphalt_20261218.log
+Successfully changed project path to: D:\融合通信项目\07-开发\PatrolForestV22
+D:/融合通信项目/07-开发/PatrolForestV22
+[UnityMemory] Configuration Parameters - Can be set up in boot.config
+    "memorysetup-temp-allocator-size-nav-mesh-worker=65536"
+    "memorysetup-temp-allocator-size-audio-worker=65536"
+    "memorysetup-temp-allocator-size-gfx=262144"
+    "memorysetup-allocator-temp-initial-block-size-main=262144"
+    "memorysetup-allocator-temp-initial-block-size-worker=262144"
+    "memorysetup-temp-allocator-size-background-worker=32768"
+    "memorysetup-temp-allocator-size-job-worker=262144"
+    "memorysetup-temp-allocator-size-preload-manager=33554432"
+    "memorysetup-remapper-allocator-initial-capacity=32768"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-bucket-allocator-granularity=16"
+    "memorysetup-bucket-allocator-bucket-count=8"
+    "memorysetup-bucket-allocator-block-size=33554432"
+    "memorysetup-bucket-allocator-block-count=8"
+    "memorysetup-main-allocator-block-size=16777216"
+    "memorysetup-thread-allocator-block-size=16777216"
+    "memorysetup-gfx-main-allocator-block-size=16777216"
+    "memorysetup-gfx-thread-allocator-block-size=16777216"
+    "memorysetup-cache-allocator-block-size=4194304"
+    "memorysetup-typetree-allocator-block-size=2097152"
+    "memorysetup-profiler-bucket-allocator-granularity=16"
+    "memorysetup-profiler-bucket-allocator-bucket-count=8"
+    "memorysetup-profiler-bucket-allocator-block-size=33554432"
+    "memorysetup-profiler-bucket-allocator-block-count=8"
+    "memorysetup-profiler-allocator-block-size=16777216"
+    "memorysetup-profiler-editor-allocator-block-size=1048576"
+    "memorysetup-temp-allocator-size-main=16777216"
+    "memorysetup-job-temp-allocator-block-size=2097152"
+    "memorysetup-job-temp-allocator-block-size-background=1048576"
+    "memorysetup-job-temp-allocator-reduction-small-platforms=262144"
+    "memorysetup-temp-allocator-size-cloud-worker=32768"
+[Licensing::Client] Handshaking with LicensingClient:
+  Version:                 1.19.0+4cc3dda
+  Session Id:              ef1b9ad86c9f441082b23b42e26e0dc4
+  Correlation Id:          3e59166241093656b317faf212b3ee7b
+  External correlation Id: 5262616033138137364
+  Machine Id:              7CaGMV3OyoCm4BdX+3JRhqQWyg0=
+[Licensing::Module] Successfully connected to LicensingClient on channel: "LicenseClient-Lenovo" (connect: 0.16s, validation: 0.27s, handshake: 0.07s)
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Lenovo-notifications" at "2026-12-18T13:52:35.7865151Z"
+[Licensing::Module] Connected to LicensingClient (PId: 49804, launch time: 0.10, total connection time: 0.50s)
+[Licensing::Module] Error: Access token is unavailable; failed to update
+Player connection [15616]  Target information:
+
+Player connection [15616]  * "[IP] 192.168.137.10 [Port] 55504 [Flags] 2 [Guid] 540263907 [EditorId] 540263907 [Version] 1048832 [Id] WindowsEditor(7,YRTR9000P) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+
+Player connection [15616]  * "[IP] 192.168.56.1 [Port] 55504 [Flags] 2 [Guid] 540263907 [EditorId] 540263907 [Version] 1048832 [Id] WindowsEditor(7,YRTR9000P) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+
+Player connection [15616]  * "[IP] 172.26.109.124 [Port] 55504 [Flags] 2 [Guid] 540263907 [EditorId] 540263907 [Version] 1048832 [Id] WindowsEditor(7,YRTR9000P) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+
+Player connection [15616] Host joined multi-casting on [225.0.0.222:54997]...
+Player connection [15616] Host joined alternative multi-casting on [225.0.0.222:34997]...
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] License group:
+  Id: F4-K6Z9-4UWK-879Q-X38R-XXXX
+  Product: Unity Personal
+  Type: ULF
+  Expiration: 2027-01-25T14:26:21Z
+[Licensing::Client] Successfully updated license, isAsync: True, time: 0.01
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] Licensing Background thread has ended after 0.69s
+[Package Manager] Connected to IPC stream "Upm-21596" after 0.4 seconds.
+[Licensing::Client] Successfully resolved entitlement details
+Library Redirect Path: Library/
+[Physics::Module] Selected backend.
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+Refreshing native plugins compatible for Editor in 153.08 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Initialize engine version: 6000.3.30f1 (2fdaaa454674)
+[Subsystems] Discovering subsystems at path D:/G/ProfessionalSoftware/Editor/Data/Resources/UnitySubsystems
+[Subsystems] Discovering subsystems at path D:/融合通信项目/07-开发/PatrolForestV22/Assets
+Forcing GfxDevice: Null
+GfxDevice: creating device client; kGfxThreadingModeNonThreaded
+NullGfxDevice:
+    Version:  NULL 1.0 [1.0]
+    Renderer: Null Device
+    Vendor:   Unity Technologies
+Initialize mono
+Mono path[0] = 'D:/G/ProfessionalSoftware/Editor/Data/Managed'
+Mono path[1] = 'D:/G/ProfessionalSoftware/Editor/Data/MonoBleedingEdge/lib/mono/unityjit-win32'
+Mono config path = 'D:/G/ProfessionalSoftware/Editor/Data/MonoBleedingEdge/etc'
+Using monoOptions --debugger-agent=transport=dt_socket,embedding=1,server=y,suspend=n,address=127.0.0.1:56596
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
+ImportWorker Server TCP listen port: 0
+AcceleratorClientConnectionCallback - disconnected - :0
+Begin MonoManager ReloadAssembly
+Registering precompiled unity dll's ...
+Register platform support module: D:/G/ProfessionalSoftware/Editor/Data/PlaybackEngines/WindowsStandaloneSupport/UnityEditor.WindowsStandalone.Extensions.dll
+Registered in 0.005111 seconds.
+- Loaded All Assemblies, in  5.314 seconds
+Native extension for WindowsStandalone target not found
+Package Manager log level set to [2]
+ScheduleIndexationOnStartup MainProcess:False IndexOnStartup:True
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  0.348 seconds
+Domain Reload Profiling: 5662ms
+	BeginReloadAssembly (4927ms)
+		ExecutionOrderSort (0ms)
+		DisableScriptedObjects (0ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (0ms)
+		CreateAndSetChildDomain (13ms)
+	RebuildCommonClasses (55ms)
+	RebuildNativeTypeToScriptingClass (11ms)
+	initialDomainReloadingComplete (56ms)
+	LoadAllAssembliesAndSetupDomain (265ms)
+		LoadAssemblies (4917ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (257ms)
+			TypeCache.Refresh (255ms)
+				TypeCache.ScanAssembly (235ms)
+			BuildScriptInfoCaches (0ms)
+			ResolveRequiredComponents (1ms)
+	FinalizeReload (349ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (318ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (39ms)
+			SetLoadedEditorAssemblies (4ms)
+			BeforeProcessingInitializeOnLoad (64ms)
+			ProcessInitializeOnLoadAttributes (127ms)
+			ProcessInitializeOnLoadMethodAttributes (84ms)
+			AfterProcessingInitializeOnLoad (0ms)
+			EditorAssembliesLoaded (0ms)
+		ExecutionOrderSort2 (0ms)
+		AwakeInstancesAfterBackupRestoration (0ms)
+[Licensing::Client] Successfully resolved entitlement details
+Application.AssetDatabase Initial Refresh Start
+[Package Manager] Restoring resolved packages state from cache
+[Licensing::Client] Successfully resolved entitlement details
+[Package Manager] Registered 11 packages:
+  Built-in packages:
+    com.unity.modules.imgui@1.0.0 (location: D:\融合通信项目\07-开发\PatrolForestV22\Library\PackageCache\com.unity.modules.imgui)
+    com.unity.modules.physics@1.0.0 (location: D:\融合通信项目\07-开发\PatrolForestV22\Library\PackageCache\com.unity.modules.physics)
+    com.unity.modules.vehicles@1.0.0 (location: D:\融合通信项目\07-开发\PatrolForestV22\Library\PackageCache\com.unity.modules.vehicles)
+    com.unity.modules.audio@1.0.0 (location: D:\融合通信项目\07-开发\PatrolForestV22\Library\PackageCache\com.unity.modules.audio)
+    com.unity.modules.imageconversion@1.0.0 (location: D:\融合通信项目\07-开发\PatrolForestV22\Library\PackageCache\com.unity.modules.imageconversion)
+    com.unity.modules.screencapture@1.0.0 (location: D:\融合通信项目\07-开发\PatrolForestV22\Library\PackageCache\com.unity.modules.screencapture)
+    com.unity.modules.jsonserialize@1.0.0 (location: D:\融合通信项目\07-开发\PatrolForestV22\Library\PackageCache\com.unity.modules.jsonserialize)
+    com.unity.modules.ui@1.0.0 (location: D:\融合通信项目\07-开发\PatrolForestV22\Library\PackageCache\com.unity.modules.ui)
+    com.unity.modules.uielements@1.0.0 (location: D:\融合通信项目\07-开发\PatrolForestV22\Library\PackageCache\com.unity.modules.uielements)
+    com.unity.modules.animation@1.0.0 (location: D:\融合通信项目\07-开发\PatrolForestV22\Library\PackageCache\com.unity.modules.animation)
+    com.unity.modules.hierarchycore@1.0.0 (location: D:\融合通信项目\07-开发\PatrolForestV22\Library\PackageCache\com.unity.modules.hierarchycore)
+[Subsystems] No new subsystems found in resolved package list.
+[Package Manager] Done registering packages in 0.07 seconds
+[ScriptCompilation] Requested script compilation because: Assetdatabase observed changes in script compilation related files
+Starting: D:\G\ProfessionalSoftware\Editor\Data\Tools\BuildPipeline\bee_backend.exe --ipc --defer-dag-verification --dagfile="Library/Bee/1900b0aE.dag" --continue-on-failure --profile="Library/Bee/backend1.traceevents" ScriptAssemblies
+WorkingDir: D:/融合通信项目/07-开发/PatrolForestV22
+DisplayProgressbar: Compiling Scripts
+ExitCode: 0 Duration: 6s441ms
+[149/155    4s] Csc Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp.dll (+2 others)
+Assets\Scripts\UI\PatrolHud.cs(36,38): warning CS0618: 'Object.FindObjectOfType<T>()' is obsolete: 'Object.FindObjectOfType has been deprecated. Use Object.FindFirstObjectByType instead or if finding any instance is acceptable the faster Object.FindAnyObjectByType'
+
+Assets\Scripts\Core\PatrolGame.cs(100,44): warning CS0618: 'Object.FindObjectOfType<T>()' is obsolete: 'Object.FindObjectOfType has been deprecated. Use Object.FindFirstObjectByType instead or if finding any instance is acceptable the faster Object.FindAnyObjectByType'
+
+Assets\Scripts\Core\PatrolGame.cs(101,42): warning CS0618: 'Object.FindObjectOfType<T>()' is obsolete: 'Object.FindObjectOfType has been deprecated. Use Object.FindFirstObjectByType instead or if finding any instance is acceptable the faster Object.FindAnyObjectByType'
+
+Assets\Scripts\Core\PatrolGame.cs(102,40): warning CS0618: 'Object.FindObjectOfType<T>()' is obsolete: 'Object.FindObjectOfType has been deprecated. Use Object.FindFirstObjectByType instead or if finding any instance is acceptable the faster Object.FindAnyObjectByType'
+
+Assets\Scripts\Core\PatrolGame.cs(103,44): warning CS0618: 'Object.FindObjectOfType<T>()' is obsolete: 'Object.FindObjectOfType has been deprecated. Use Object.FindFirstObjectByType instead or if finding any instance is acceptable the faster Object.FindAnyObjectByType'
+
+Assets\Scripts\Tests\TestHarness.cs(61,38): warning CS0618: 'Object.FindObjectOfType<T>()' is obsolete: 'Object.FindObjectOfType has been deprecated. Use Object.FindFirstObjectByType instead or if finding any instance is acceptable the faster Object.FindAnyObjectByType'
+
+Assets\Scripts\Vehicle\VehiclePhysicsController.cs(159,13): warning CS0618: 'Rigidbody.drag' is obsolete: 'Please use Rigidbody.linearDamping instead. (UnityUpgradable) -> linearDamping'
+
+Assets\Scripts\Vehicle\VehiclePhysicsController.cs(160,13): warning CS0618: 'Rigidbody.angularDrag' is obsolete: 'Please use Rigidbody.angularDamping instead. (UnityUpgradable) -> angularDamping'
+
+Assets\Scripts\Vehicle\VehiclePhysicsController.cs(357,13): warning CS0618: 'Rigidbody.velocity' is obsolete: 'Please use Rigidbody.linearVelocity instead. (UnityUpgradable) -> linearVelocity'
+
+Assets\Scripts\Vehicle\VehiclePhysicsController.cs(362,13): warning CS0618: 'Rigidbody.velocity' is obsolete: 'Please use Rigidbody.linearVelocity instead. (UnityUpgradable) -> linearVelocity'
+
+Assets\Scripts\Tests\TestHarness.cs(78,29): warning CS0618: 'Object.FindObjectsOfType<T>()' is obsolete: 'Object.FindObjectsOfType has been deprecated. Use Object.FindObjectsByType instead which lets you decide whether you need the results sorted or not.  FindObjectsOfType sorts the results by InstanceID but if you do not need this using FindObjectSortMode.None is considerably faster.'
+
+Assets\Scripts\Vehicle\VehiclePhysicsController.cs(415,39): warning CS0618: 'Rigidbody.velocity' is obsolete: 'Please use Rigidbody.linearVelocity instead. (UnityUpgradable) -> linearVelocity'
+
+Assets\Scripts\Tests\TestHarness.cs(157,38): warning CS0618: 'Object.FindObjectOfType<T>()' is obsolete: 'Object.FindObjectOfType has been deprecated. Use Object.FindFirstObjectByType instead or if finding any instance is acceptable the faster Object.FindAnyObjectByType'
+
+Assets\Scripts\Tests\TestHarness.cs(285,18): warning CS0219: The variable 'firstJson' is assigned but its value is never used
+
+Assets\Scripts\Tests\TestHarness.cs(2864,34): warning CS0618: 'Rigidbody.velocity' is obsolete: 'Please use Rigidbody.linearVelocity instead. (UnityUpgradable) -> linearVelocity'
+
+Assets\Scripts\Tests\TestHarness.cs(2874,29): warning CS0618: 'Rigidbody.velocity' is obsolete: 'Please use Rigidbody.linearVelocity instead. (UnityUpgradable) -> linearVelocity'
+
+Assets\Scripts\Tests\TestHarness.cs(2875,42): warning CS0618: 'Rigidbody.velocity' is obsolete: 'Please use Rigidbody.linearVelocity instead. (UnityUpgradable) -> linearVelocity'
+
+Assets\Scripts\Tests\TestHarness.cs(2875,61): warning CS0618: 'Rigidbody.velocity' is obsolete: 'Please use Rigidbody.linearVelocity instead. (UnityUpgradable) -> linearVelocity'
+
+Assets\Scripts\Tests\TestHarness.cs(2902,42): warning CS0618: 'Rigidbody.velocity' is obsolete: 'Please use Rigidbody.linearVelocity instead. (UnityUpgradable) -> linearVelocity'
+
+Assets\Scripts\Tests\TestHarness.cs(2902,61): warning CS0618: 'Rigidbody.velocity' is obsolete: 'Please use Rigidbody.linearVelocity instead. (UnityUpgradable) -> linearVelocity'
+
+Assets\Scripts\Tests\TestHarness.cs(2915,433): warning CS0618: 'Rigidbody.velocity' is obsolete: 'Please use Rigidbody.linearVelocity instead. (UnityUpgradable) -> linearVelocity'
+
+Assets\Scripts\Planning\LocalPlanner.cs(80,23): warning CS0414: The field 'LocalPlanner.lastVisionTime' is assigned but its value is never used
+
+Assets\Scripts\Vision\VisionPerception.cs(143,23): warning CS0414: The field 'VisionPerception.tempCfgPathAscii' is assigned but its value is never used
+
+Assets\Scripts\Core\PatrolGame.cs(74,24): warning CS0414: The field 'PatrolGame.freezeCounter' is assigned but its value is never used
+[150/155    0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp.pdb
+[151/155    0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp.dll
+[152/155    1s] Csc Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp-Editor.dll (+2 others)
+Assets\Editor\PatrolVehicleFactory.cs(373,51): warning CS0219: The variable 'H' is assigned but its value is never used
+
+Assets\Editor\PatrolVehicleFactory.cs(374,67): warning CS0219: The variable 'TW' is assigned but its value is never used
+
+Assets\Editor\PatrolWorldFactory.cs(685,35): warning CS0168: The variable '_' is declared but never used
+
+Assets\Editor\PatrolWorldFactory.cs(753,35): warning CS0168: The variable '_' is declared but never used
+
+Assets\Editor\PatrolWorldFactory.cs(820,31): warning CS0168: The variable 'ry' is declared but never used
+
+Assets\Editor\PatrolWorldFactory.cs(679,17): warning CS0219: The variable 'spawnArea' is assigned but its value is never used
+
+Assets\Editor\PatrolVehicleFactory.cs(842,13): warning CS0618: 'Rigidbody.drag' is obsolete: 'Please use Rigidbody.linearDamping instead. (UnityUpgradable) -> linearDamping'
+
+Assets\Editor\PatrolVehicleFactory.cs(843,13): warning CS0618: 'Rigidbody.angularDrag' is obsolete: 'Please use Rigidbody.angularDamping instead. (UnityUpgradable) -> angularDamping'
+[153/155    0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp-Editor.pdb
+[154/155    0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp-Editor.dll
+*** Tundra build success (6.36 seconds), 6 items updated, 155 evaluated
+[ApiUpdater] Total time: 2109ms, Parse response file: 166ms, Collect updater configs: 444ms, Update: 1492ms, Save: 7ms Files: 2 modified / 2 visited / 13 total (Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp.dll).
+[ApiUpdater] Total time: 1080ms, Parse response file: 51ms, Collect updater configs: 225ms, Update: 800ms, Save: 4ms Files: 1 modified / 1 visited / 6 total (Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp-Editor.dll).
+[API Updater] Updated Files:
+Skipping ScriptUpdater consent dialog. Consent declined based on command line parameters.
+Finished running ScriptUpdaters
+Total cache size 0
+Assets\Scripts\UI\PatrolHud.cs(36,38): warning CS0618: 'Object.FindObjectOfType<T>()' is obsolete: 'Object.FindObjectOfType has been deprecated. Use Object.FindFirstObjectByType instead or if finding any instance is acceptable the faster Object.FindAnyObjectByType'
+Assets\Scripts\Core\PatrolGame.cs(100,44): warning CS0618: 'Object.FindObjectOfType<T>()' is obsolete: 'Object.FindObjectOfType has been deprecated. Use Object.FindFirstObjectByType instead or if finding any instance is acceptable the faster Object.FindAnyObjectByType'
+Assets\Scripts\Core\PatrolGame.cs(101,42): warning CS0618: 'Object.FindObjectOfType<T>()' is obsolete: 'Object.FindObjectOfType has been deprecated. Use Object.FindFirstObjectByType instead or if finding any instance is acceptable the faster Object.FindAnyObjectByType'
+Assets\Scripts\Core\PatrolGame.cs(102,40): warning CS0618: 'Object.FindObjectOfType<T>()' is obsolete: 'Object.FindObjectOfType has been deprecated. Use Object.FindFirstObjectByType instead or if finding any instance is acceptable the faster Object.FindAnyObjectByType'
+Assets\Scripts\Core\PatrolGame.cs(103,44): warning CS0618: 'Object.FindObjectOfType<T>()' is obsolete: 'Object.FindObjectOfType has been deprecated. Use Object.FindFirstObjectByType instead or if finding any instance is acceptable the faster Object.FindAnyObjectByType'
+Assets\Scripts\Tests\TestHarness.cs(61,38): warning CS0618: 'Object.FindObjectOfType<T>()' is obsolete: 'Object.FindObjectOfType has been deprecated. Use Object.FindFirstObjectByType instead or if finding any instance is acceptable the faster Object.FindAnyObjectByType'
+Assets\Scripts\Vehicle\VehiclePhysicsController.cs(159,13): warning CS0618: 'Rigidbody.drag' is obsolete: 'Please use Rigidbody.linearDamping instead. (UnityUpgradable) -> linearDamping'
+Assets\Scripts\Vehicle\VehiclePhysicsController.cs(160,13): warning CS0618: 'Rigidbody.angularDrag' is obsolete: 'Please use Rigidbody.angularDamping instead. (UnityUpgradable) -> angularDamping'
+Assets\Scripts\Vehicle\VehiclePhysicsController.cs(357,13): warning CS0618: 'Rigidbody.velocity' is obsolete: 'Please use Rigidbody.linearVelocity instead. (UnityUpgradable) -> linearVelocity'
+Assets\Scripts\Vehicle\VehiclePhysicsController.cs(362,13): warning CS0618: 'Rigidbody.velocity' is obsolete: 'Please use Rigidbody.linearVelocity instead. (UnityUpgradable) -> linearVelocity'
+Assets\Scripts\Tests\TestHarness.cs(78,29): warning CS0618: 'Object.FindObjectsOfType<T>()' is obsolete: 'Object.FindObjectsOfType has been deprecated. Use Object.FindObjectsByType instead which lets you decide whether you need the results sorted or not.  FindObjectsOfType sorts the results by InstanceID but if you do not need this using FindObjectSortMode.None is considerably faster.'
+Assets\Scripts\Vehicle\VehiclePhysicsController.cs(415,39): warning CS0618: 'Rigidbody.velocity' is obsolete: 'Please use Rigidbody.linearVelocity instead. (UnityUpgradable) -> linearVelocity'
+Assets\Scripts\Tests\TestHarness.cs(157,38): warning CS0618: 'Object.FindObjectOfType<T>()' is obsolete: 'Object.FindObjectOfType has been deprecated. Use Object.FindFirstObjectByType instead or if finding any instance is acceptable the faster Object.FindAnyObjectByType'
+Assets\Scripts\Tests\TestHarness.cs(285,18): warning CS0219: The variable 'firstJson' is assigned but its value is never used
+Assets\Scripts\Tests\TestHarness.cs(2864,34): warning CS0618: 'Rigidbody.velocity' is obsolete: 'Please use Rigidbody.linearVelocity instead. (UnityUpgradable) -> linearVelocity'
+Assets\Scripts\Tests\TestHarness.cs(2874,29): warning CS0618: 'Rigidbody.velocity' is obsolete: 'Please use Rigidbody.linearVelocity instead. (UnityUpgradable) -> linearVelocity'
+Assets\Scripts\Tests\TestHarness.cs(2875,42): warning CS0618: 'Rigidbody.velocity' is obsolete: 'Please use Rigidbody.linearVelocity instead. (UnityUpgradable) -> linearVelocity'
+Assets\Scripts\Tests\TestHarness.cs(2875,61): warning CS0618: 'Rigidbody.velocity' is obsolete: 'Please use Rigidbody.linearVelocity instead. (UnityUpgradable) -> linearVelocity'
+Assets\Scripts\Tests\TestHarness.cs(2902,42): warning CS0618: 'Rigidbody.velocity' is obsolete: 'Please use Rigidbody.linearVelocity instead. (UnityUpgradable) -> linearVelocity'
+Assets\Scripts\Tests\TestHarness.cs(2902,61): warning CS0618: 'Rigidbody.velocity' is obsolete: 'Please use Rigidbody.linearVelocity instead. (UnityUpgradable) -> linearVelocity'
+Assets\Scripts\Tests\TestHarness.cs(2915,433): warning CS0618: 'Rigidbody.velocity' is obsolete: 'Please use Rigidbody.linearVelocity instead. (UnityUpgradable) -> linearVelocity'
+Assets\Scripts\Planning\LocalPlanner.cs(80,23): warning CS0414: The field 'LocalPlanner.lastVisionTime' is assigned but its value is never used
+Assets\Scripts\Vision\VisionPerception.cs(143,23): warning CS0414: The field 'VisionPerception.tempCfgPathAscii' is assigned but its value is never used
+Assets\Scripts\Core\PatrolGame.cs(74,24): warning CS0414: The field 'PatrolGame.freezeCounter' is assigned but its value is never used
+Assets\Editor\PatrolVehicleFactory.cs(373,51): warning CS0219: The variable 'H' is assigned but its value is never used
+Assets\Editor\PatrolVehicleFactory.cs(374,67): warning CS0219: The variable 'TW' is assigned but its value is never used
+Assets\Editor\PatrolWorldFactory.cs(685,35): warning CS0168: The variable '_' is declared but never used
+Assets\Editor\PatrolWorldFactory.cs(753,35): warning CS0168: The variable '_' is declared but never used
+Assets\Editor\PatrolWorldFactory.cs(820,31): warning CS0168: The variable 'ry' is declared but never used
+Assets\Editor\PatrolWorldFactory.cs(679,17): warning CS0219: The variable 'spawnArea' is assigned but its value is never used
+Assets\Editor\PatrolVehicleFactory.cs(842,13): warning CS0618: 'Rigidbody.drag' is obsolete: 'Please use Rigidbody.linearDamping instead. (UnityUpgradable) -> linearDamping'
+Assets\Editor\PatrolVehicleFactory.cs(843,13): warning CS0618: 'Rigidbody.angularDrag' is obsolete: 'Please use Rigidbody.angularDamping instead. (UnityUpgradable) -> angularDamping'
+Total cache size after purge 0, took 00:00:00.0085558
+AssetDatabase: script compilation time: 8.187901s
+Begin MonoManager ReloadAssembly
+- Loaded All Assemblies, in  0.581 seconds
+Start importing Assets/Art/Runtime/PolyHaven/asphalt_02 using Guid(a985ce9a21013dc45b6b402eb82b9f76) (DefaultImporter) -> (artifact id: 'daf62e154013e3744a6dd4b6122e5d0a') in 0.0360379 seconds
+Refreshing native plugins compatible for Editor in 1.26 ms, found 2 plugins.
+Native extension for WindowsStandalone target not found
+ScheduleIndexationOnStartup MainProcess:True IndexOnStartup:True
+Mono: successfully reloaded assembly
+- Finished resetting the current domain, in  0.335 seconds
+Domain Reload Profiling: 917ms
+	BeginReloadAssembly (502ms)
+		ExecutionOrderSort (0ms)
+		DisableScriptedObjects (46ms)
+		BackupInstance (0ms)
+		ReleaseScriptingObjects (0ms)
+		CreateAndSetChildDomain (40ms)
+	RebuildCommonClasses (37ms)
+	RebuildNativeTypeToScriptingClass (10ms)
+	initialDomainReloadingComplete (14ms)
+	LoadAllAssembliesAndSetupDomain (19ms)
+		LoadAssemblies (396ms)
+		RebuildTransferFunctionScriptingTraits (0ms)
+		AnalyzeDomain (7ms)
+			TypeCache.Refresh (4ms)
+				TypeCache.ScanAssembly (1ms)
+			BuildScriptInfoCaches (1ms)
+			ResolveRequiredComponents (1ms)
+	FinalizeReload (336ms)
+		ReleaseScriptCaches (0ms)
+		RebuildScriptCaches (0ms)
+		SetupLoadedEditorAssemblies (231ms)
+			LogAssemblyErrors (0ms)
+			InitializePlatformSupportModulesInManaged (16ms)
+			SetLoadedEditorAssemblies (4ms)
+			BeforeProcessingInitializeOnLoad (75ms)
+			ProcessInitializeOnLoadAttributes (95ms)
+			ProcessInitializeOnLoadMethodAttributes (37ms)
+			AfterProcessingInitializeOnLoad (2ms)
+			EditorAssembliesLoaded (0ms)
+		ExecutionOrderSort2 (0ms)
+		AwakeInstancesAfterBackupRestoration (18ms)
+Start importing Assets/Art/Runtime/PolyHaven/asphalt_02/asphalt_02_rough_1k.jpg using Guid(ebda44aa311a68542895c68a3f9c1a2a) (TextureImporter) -> (artifact id: 'd81ee7a71a515fdcaac4f43994016e1f') in 0.057826 seconds
+Start importing Assets/Art/Runtime/PolyHaven/asphalt_02/asphalt_02_nor_gl_1k.jpg using Guid(5ca7294428a53434cb39c06059bca54b) (TextureImporter) -> (artifact id: 'ad2f27ff7bd89b20c361ed98762088b6') in 0.0457828 seconds
+Start importing Assets/Art/Runtime/PolyHaven/asphalt_02/asphalt_02_ao_1k.jpg using Guid(cc1112cc95babda4ea2ab8eb1add2ac4) (TextureImporter) -> (artifact id: '0c4e07507c46d3d971a4c901650fce15') in 0.0344237 seconds
+Start importing Assets/Art/Runtime/PolyHaven/asphalt_02/asphalt_02_diff_1k.jpg using Guid(2d33ef080f160754981c51b15c6656c1) (TextureImporter) -> (artifact id: '5aab1838fd01b50be5c9819aa5d58258') in 0.0431747 seconds
+Start importing Assets/Art/Runtime/PolyHaven/README_LICENSE.txt using Guid(0380d1b4b69e94d47a0e6e07b33f4fda) (TextScriptImporter) -> (artifact id: 'b2d4014ca33207981f22b1f068ce0149') in 0.0097172 seconds
+Start importing Assets/Art/Runtime/PolyHaven/manifest.csv using Guid(c5198e002b7937a4fbc23dd2018fa5ff) (TextScriptImporter) -> (artifact id: '1408523118985ed908fcbef094e36537') in 0.0100864 seconds
+Refreshing native plugins compatible for Editor in 1.14 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=db3014d5c48697d49866a37178725f37): Total: 9.897 seconds - Initiated by InitialRefreshV2(ForceSynchronousImport)
+	Summary:
+		Imports: total=7 (actual=7, local cache=0, cache server=0)
+		Asset DB Process Time: managed=9 ms, native=969 ms
+		Asset DB Callback time: managed=50 ms, native=93 ms
+		Scripting: domain reloads=1, domain reload time=581 ms, compile time=8190 ms, other=2 ms
+		Project Asset Count: scripts=78, non-scripts=163
+		Asset File Changes: new=5, changed=9, moved=0, deleted=0
+		Scan Filter Count: 0
+	InvokeCustomDependenciesCallbacks: 0.001ms
+	InvokePackagesCallback: 100.737ms
+	ApplyChangesToAssetFolders: 0.973ms
+	Scan: 173.846ms
+	OnSourceAssetsModified: 0.996ms
+	CategorizeAssetsWithTransientArtifact: 0.178ms
+	ProcessAssetsWithTransientArtifactChanges: 1.841ms
+	CategorizeAssets: 1.843ms
+	ImportOutOfDateAssets: 585.850ms (-7849.167ms without children)
+		ImportManagerImport: 244.909ms (4.904ms without children)
+			ImportInProcess: 239.847ms
+			UpdateCategorizedAssets: 0.157ms
+		CompileScripts: 8189.573ms
+		ReloadNativeAssets: 0.000ms
+		UnloadImportedAssets: 0.176ms
+		ReloadImportedAssets: 0.004ms
+		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 0.027ms
+		InitializingProgressBar: 0.013ms
+		PostProcessAllAssetNotificationsAddChangedAssets: 0.001ms
+		OnDemandSchedulerStart: 0.313ms
+	PostProcessAllAssets: 51.634ms
+	Hotreload: 2.445ms
+	GatherAllCurrentPrimaryArtifactRevisions: 0.003ms
+	UnloadStreamsBegin: 0.975ms
+	PersistCurrentRevisions: 0.162ms
+	UnloadStreamsEnd: 0.002ms
+	GenerateScriptTypeHashes: 0.042ms
+	Untracked: 8975.515ms
+
+Application.AssetDatabase Initial Refresh End
+Scanning for USB devices : 4.634ms
+Initializing Unity extensions:
+[MODES] ModeService[none].Initialize
+[MODES] ModeService[none].LoadModes
+[MODES] Loading mode Default (0) for mode-current-id-Patrol
+Unloading 3 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 35 unused Assets / (506.6 KB). Loaded Objects now: 669.
+Memory consumption went from 93.8 MB to 93.3 MB.
+Total: 5.052500 ms (FindLiveObjects: 0.043400 ms CreateObjectMapping: 0.004500 ms MarkObjects: 4.800700 ms  DeleteObjects: 0.203300 ms)
+
+Batchmode quit successfully invoked - shutting down!
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input System polling thread exited.
+Input System module state changed to: Shutdown.
+[Licensing::IpcConnector] LicenseClient-Lenovo-notifications channel disconnected successfully.
+[Licensing::IpcConnector] LicenseClient-Lenovo channel disconnected successfully.
+AcceleratorClientConnectionCallback - disconnected - :0
+Cleanup mono
+Exiting batchmode successfully now!
+Exiting without the bug reporter. Application will terminate with return code 0

@@ -38,6 +38,7 @@ namespace PatrolV2.EditorTools
                 var routeGo = new GameObject("SceneRoute");
                 var route = routeGo.AddComponent<SceneRoute>();
                 route.BuildMainRouteFromControls();
+                PatrolRouteMapExporter.Export(route);
                 Debug.Log("[PatrolV2Builder] Route length=" + route.totalLength.ToString("F2") + " m, points=" + route.points.Length + ", branches=" + route.branches.Length);
 
                 GameObject terrainGo;

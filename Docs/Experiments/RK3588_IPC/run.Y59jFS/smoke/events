@@ -1,0 +1,4 @@
+{"device_id": "sim01", "event_id": 185249901851404673, "version": 1, "state": "suspected", "sampled_at_ns": 2666666666, "location_valid": false, "confidence_pct": 57, "media_ref": "evidence/185249901851404673-1.jpg"}
+{"device_id": "sim01", "event_id": 185249901851404673, "version": 2, "state": "review", "sampled_at_ns": 4125000000, "location_valid": false, "confidence_pct": 88, "media_ref": "evidence/185249901851404673-2.jpg"}
+{"device_id": "sim01", "event_id": 185249901851404673, "version": 3, "state": "escalate", "sampled_at_ns": 16208333333, "location_valid": false, "confidence_pct": 82, "media_ref": "evidence/185249901851404673-3.jpg"}
+{"device_id": "sim01", "event_id": 1840311240209022237, "version": 1, "state": "suspected", "sampled_at_ns": 2666666666, "location_valid": false, "confidence_pct": 57, "media_ref": "evidence/1840311240209022237-1.jpg"}

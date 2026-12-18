@@ -14,6 +14,8 @@ namespace PatrolV2
         public Vector3[] points;
         public float[] widths;
         public int junctionIndex;
+        public float mergeS;
+        public string role = "outbound"; // outbound | return_merge
     }
 
     /// <summary>
@@ -45,9 +47,11 @@ namespace PatrolV2
 
         public static readonly Vector2[] JunctionFractions =
         {
-            new Vector2(0.285f, 1), // right branch (1 = right)
-            new Vector2(0.435f, 3), // left + right cross
-            new Vector2(0.585f, 2), // left branch
+            new Vector2(0.285f, 1), // J1 right branch
+            new Vector2(0.435f, 3), // J2 left + right cross
+            new Vector2(0.585f, 2), // J3 left branch
+            new Vector2(0.715f, 1), // J4 additional right branch
+            new Vector2(0.835f, 2), // J5 additional left branch
         };
 
         public static Vector3 SampleCatmullRom(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, float t)
@@ -161,8 +165,18 @@ namespace PatrolV2
                 Sample(pts, sArr, s, out p, out tan);
                 Vector3 right = new Vector3(tan.z, 0f, -tan.x).normalized;
                 Vector3 fwd = new Vector3(tan.x, 0f, tan.z).normalized;
-                if ((mask & 2) != 0) list.Add(MakeBranch("J" + (ji + 1) + "_L", "left", s, p, -right, fwd, 2.05f, ji + 1));
-                if ((mask & 1) != 0) list.Add(MakeBranch("J" + (ji + 1) + "_R", "right", s, p, right, fwd, 2.05f, ji + 1));
+                if ((mask & 2) != 0)
+                {
+                    var outbound = MakeBranch("J" + (ji + 1) + "_L", "left", s, p, -right, fwd, 2.05f, ji + 1);
+                    list.Add(outbound);
+                    list.Add(MakeReturnMerge(outbound, "left_return", s, p, -right, fwd, pts, sArr, total, ji));
+                }
+                if ((mask & 1) != 0)
+                {
+                    var outbound = MakeBranch("J" + (ji + 1) + "_R", "right", s, p, right, fwd, 2.05f, ji + 1);
+                    list.Add(outbound);
+                    list.Add(MakeReturnMerge(outbound, "right_return", s, p, right, fwd, pts, sArr, total, ji));
+                }
             }
             return list.ToArray();
         }
@@ -215,7 +229,65 @@ namespace PatrolV2
                     origin.z + sideDir.z * local[i].x + fwd.z * local[i].z);
                 wds[i] = mouthWidth * profile[i];
             }
-            return new RouteBranchData { name = name, side = side, startS = s, width = mouthWidth, points = pts, widths = wds, junctionIndex = ji };
+            return new RouteBranchData
+            {
+                name = name,
+                side = side,
+                startS = s,
+                mergeS = s,
+                width = mouthWidth,
+                points = pts,
+                widths = wds,
+                junctionIndex = ji,
+                role = "outbound"
+            };
+        }
+
+        /// <summary>
+        /// Forward acceleration-lane style connector from a side-road end back into the main route.
+        /// It gives branch->main runs explicit geometry instead of treating every branch as a dead end.
+        /// </summary>
+        private static RouteBranchData MakeReturnMerge(RouteBranchData outbound, string side, float junctionS,
+            Vector3 junctionP, Vector3 outward, Vector3 junctionFwd,
+            Vector3[] mainPts, float[] mainS, float total, int ji)
+        {
+            float mergeS = Mathf.Min(total - 5f, junctionS + 25f + (ji % 3) * 2.5f);
+            Vector3 mergeP;
+            Vector3 mergeTan;
+            Sample(mainPts, mainS, mergeS, out mergeP, out mergeTan);
+            mergeTan.y = 0f;
+            mergeTan.Normalize();
+
+            Vector3 p0 = outbound.points[outbound.points.Length - 1];
+            Vector3 p3 = mergeP;
+            // Keep the first tangent aligned with the outbound curve and the final tangent aligned
+            // with the main road. The outer control points avoid an immediate hairpin at the branch end.
+            Vector3 p1 = p0 + junctionFwd * 7.0f + outward * 1.5f;
+            Vector3 p2 = p3 - mergeTan * 8.0f + outward * 5.0f;
+            const int n = 26;
+            var pts = new Vector3[n];
+            var wds = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = (float)i / (n - 1);
+                float u = 1f - t;
+                pts[i] = u * u * u * p0 + 3f * u * u * t * p1 + 3f * u * t * t * p2 + t * t * t * p3;
+                pts[i].y = 0f;
+                float taper = Mathf.Lerp(1.08f, 0.96f, t);
+                wds[i] = 2.05f * taper;
+            }
+            return new RouteBranchData
+            {
+                name = outbound.name + "_RETURN",
+                side = side,
+                startS = junctionS,
+                mergeS = mergeS,
+                width = 2.05f,
+                points = pts,
+                widths = wds,
+                junctionIndex = outbound.junctionIndex,
+                role = "return_merge"
+            };
         }
 
         private static void Sample(Vector3[] pts, float[] sArr, float s, out Vector3 p, out Vector3 tan)

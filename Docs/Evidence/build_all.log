@@ -1,4 +1,4 @@
-VBCSCompilerServerWatchdog: watching VBCSCompiler (PID 3088)
+VBCSCompilerServerWatchdog: watching VBCSCompiler (PID 41620)
 [Licensing::Module] Trying to connect to existing licensing client channel...
 Built from '6000.3/staging' branch; Version is '6000.3.30f1 (2fdaaa454674) revision 3136170'; Using compiler version '194234433'; Build Type 'Release'
 [Licensing::IpcConnector] Channel LicenseClient-Lenovo doesn't exist
@@ -6,8 +6,9 @@ OS: 'Windows 11  (10.0.22621) CoreCountrySpecific' Language: 'zh' Physical Memor
 BatchMode: 1, IsHumanControllingUs: 0, StartBugReporterOnCrash: 0, Is64bit: 1
 System  architecture: x64
 Process architecture: x64
-Date: 2026-12-18T10:42:45Z
-[Licensing::Module] Successfully launched the LicensingClient (PId: 17744)
+Date: 2026-12-18T14:31:22Z
+[Licensing::Module] Successfully launched the LicensingClient (PId: 49044)
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Lenovo" at "2026-12-18T14:31:22.7737268Z"
 
 COMMAND LINE ARGUMENTS:
 D:\G\ProfessionalSoftware\Editor\Unity.exe
@@ -58,44 +59,41 @@ D:/融合通信项目/07-开发/PatrolForestV22
     "memorysetup-job-temp-allocator-block-size-background=1048576"
     "memorysetup-job-temp-allocator-reduction-small-platforms=262144"
     "memorysetup-temp-allocator-size-cloud-worker=32768"
-Player connection [27992]  Target information:
+Player connection [39344]  Target information:
 
-Player connection [27992]  * "[IP] 192.168.137.10 [Port] 55504 [Flags] 2 [Guid] 40085374 [EditorId] 40085374 [Version] 1048832 [Id] WindowsEditor(7,YRTR9000P) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+Player connection [39344]  * "[IP] 192.168.137.10 [Port] 55504 [Flags] 2 [Guid] 3516649253 [EditorId] 3516649253 [Version] 1048832 [Id] WindowsEditor(7,YRTR9000P) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
 
-Player connection [27992]  * "[IP] 192.168.56.1 [Port] 55504 [Flags] 2 [Guid] 40085374 [EditorId] 40085374 [Version] 1048832 [Id] WindowsEditor(7,YRTR9000P) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+Player connection [39344]  * "[IP] 192.168.56.1 [Port] 55504 [Flags] 2 [Guid] 3516649253 [EditorId] 3516649253 [Version] 1048832 [Id] WindowsEditor(7,YRTR9000P) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
 
-Player connection [27992]  * "[IP] 172.26.109.124 [Port] 55504 [Flags] 2 [Guid] 40085374 [EditorId] 40085374 [Version] 1048832 [Id] WindowsEditor(7,YRTR9000P) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
+Player connection [39344]  * "[IP] 172.26.109.124 [Port] 55504 [Flags] 2 [Guid] 3516649253 [EditorId] 3516649253 [Version] 1048832 [Id] WindowsEditor(7,YRTR9000P) [Debug] 1 [PackageName] WindowsEditor [ProjectName] Editor" 
 
-Player connection [27992] Host joined multi-casting on [225.0.0.222:54997]...
-Player connection [27992] Host joined alternative multi-casting on [225.0.0.222:34997]...
+Player connection [39344] Host joined multi-casting on [225.0.0.222:54997]...
+Player connection [39344] Host joined alternative multi-casting on [225.0.0.222:34997]...
 Input System module state changed to: Initialized.
 [Physics::Module] Initialized fallback backend.
 [Physics::Module] Id: 0xdecafbad
-[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Lenovo" at "2026-12-18T10:42:45.7999177Z"
-[Licensing::Client] Code 10 while verifying Licensing Client signature (process Id: 17744, path: "D:/G/ProfessionalSoftware/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client.exe")
+[Licensing::Client] Code 10 while verifying Licensing Client signature (process Id: 49044, path: "D:/G/ProfessionalSoftware/Editor/Data/Resources/Licensing/Client/Unity.Licensing.Client.exe")
 [Licensing::Module] LicensingClient has failed validation; ignoring
 [Licensing::Client] Handshaking with LicensingClient:
   Version:                 1.19.0+4cc3dda
-  Session Id:              bde6992075904728a884791af45bf401
-  Correlation Id:          7f9db38763d16a767b423d969ba97a61
-  External correlation Id: 5277137607041886229
+  Session Id:              72060d8add284bf09300def553713689
+  Correlation Id:          027eca24aa44675a8c3ef1014e444265
+  External correlation Id: 5335844331288868617
   Machine Id:              7CaGMV3OyoCm4BdX+3JRhqQWyg0=
-[Licensing::Module] Successfully connected to LicensingClient on channel: "LicenseClient-Lenovo" (connect: 0.24s, validation: 0.13s, handshake: 0.07s)
-[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Lenovo-notifications" at "2026-12-18T10:42:45.9992375Z"
-[Licensing::Module] Connected to LicensingClient (PId: 17744, launch time: 0.07, total connection time: 0.44s)
+[Licensing::Module] Successfully connected to LicensingClient on channel: "LicenseClient-Lenovo" (connect: 0.16s, validation: 0.11s, handshake: 0.08s)
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-Lenovo-notifications" at "2026-12-18T14:31:22.9590012Z"
+[Licensing::Module] Connected to LicensingClient (PId: 49044, launch time: 0.05, total connection time: 0.34s)
 [Licensing::Module] Error: Access token is unavailable; failed to update
 [Licensing::Client] Successfully resolved entitlement details
 [Licensing::Module] License group:
   Id: F4-K6Z9-4UWK-879Q-X38R-XXXX
   Product: Unity Personal
   Type: ULF
-  Expiration: 2026-12-28T10:31:41Z
+  Expiration: 2027-01-25T14:52:48Z
 [Licensing::Client] Successfully updated license, isAsync: True, time: 0.01
-[Package Manager] Connected to IPC stream "Upm-33520" after 0.3 seconds.
-[Licensing::Module] Licensing is not yet initialized.
 [Licensing::Client] Successfully resolved entitlement details
-[Licensing::Module] Licensing Background thread has ended after 0.61s
-[Licensing::Module] Licensing is initialized (took 0.03s).
+[Licensing::Module] Licensing Background thread has ended after 0.48s
+[Package Manager] Connected to IPC stream "Upm-22024" after 0.4 seconds.
 [Licensing::Client] Successfully resolved entitlement details
 Library Redirect Path: Library/
 [Physics::Module] Selected backend.
@@ -104,7 +102,7 @@ Library Redirect Path: Library/
 [Physics::Module] SDK Version: 4.1.2
 [Physics::Module] Integration Version: 1.0.0
 [Physics::Module] Threading Mode: Multi-Threaded
-Refreshing native plugins compatible for Editor in 23.14 ms, found 2 plugins.
+Refreshing native plugins compatible for Editor in 26.80 ms, found 2 plugins.
 Preloading 0 native plugins for Editor in 0.00 ms.
 Initialize engine version: 6000.3.30f1 (2fdaaa454674)
 [Subsystems] Discovering subsystems at path D:/G/ProfessionalSoftware/Editor/Data/Resources/UnitySubsystems
@@ -119,7 +117,7 @@ Initialize mono
 Mono path[0] = 'D:/G/ProfessionalSoftware/Editor/Data/Managed'
 Mono path[1] = 'D:/G/ProfessionalSoftware/Editor/Data/MonoBleedingEdge/lib/mono/unityjit-win32'
 Mono config path = 'D:/G/ProfessionalSoftware/Editor/Data/MonoBleedingEdge/etc'
-Using monoOptions --debugger-agent=transport=dt_socket,embedding=1,server=y,suspend=n,address=127.0.0.1:56520
+Using monoOptions --debugger-agent=transport=dt_socket,embedding=1,server=y,suspend=n,address=127.0.0.1:56024
 Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
 Using cacheserver namespaces - metadata:defaultmetadata, artifacts:defaultartifacts
 ImportWorker Server TCP listen port: 0
@@ -127,41 +125,41 @@ AcceleratorClientConnectionCallback - disconnected - :0
 Begin MonoManager ReloadAssembly
 Registering precompiled unity dll's ...
 Register platform support module: D:/G/ProfessionalSoftware/Editor/Data/PlaybackEngines/WindowsStandaloneSupport/UnityEditor.WindowsStandalone.Extensions.dll
-Registered in 0.003407 seconds.
-- Loaded All Assemblies, in  0.688 seconds
+Registered in 0.003668 seconds.
+- Loaded All Assemblies, in  0.644 seconds
 Native extension for WindowsStandalone target not found
 Package Manager log level set to [2]
-ScheduleIndexationOnStartup MainProcess:False IndexOnStartup:False
+ScheduleIndexationOnStartup MainProcess:False IndexOnStartup:True
 Mono: successfully reloaded assembly
-- Finished resetting the current domain, in  0.281 seconds
-Domain Reload Profiling: 968ms
-	BeginReloadAssembly (408ms)
+- Finished resetting the current domain, in  0.279 seconds
+Domain Reload Profiling: 924ms
+	BeginReloadAssembly (399ms)
 		ExecutionOrderSort (0ms)
 		DisableScriptedObjects (0ms)
 		BackupInstance (0ms)
 		ReleaseScriptingObjects (0ms)
-		CreateAndSetChildDomain (17ms)
-	RebuildCommonClasses (46ms)
-	RebuildNativeTypeToScriptingClass (11ms)
-	initialDomainReloadingComplete (40ms)
-	LoadAllAssembliesAndSetupDomain (181ms)
+		CreateAndSetChildDomain (7ms)
+	RebuildCommonClasses (38ms)
+	RebuildNativeTypeToScriptingClass (9ms)
+	initialDomainReloadingComplete (36ms)
+	LoadAllAssembliesAndSetupDomain (161ms)
 		LoadAssemblies (397ms)
 		RebuildTransferFunctionScriptingTraits (0ms)
-		AnalyzeDomain (172ms)
-			TypeCache.Refresh (170ms)
-				TypeCache.ScanAssembly (155ms)
+		AnalyzeDomain (153ms)
+			TypeCache.Refresh (152ms)
+				TypeCache.ScanAssembly (137ms)
 			BuildScriptInfoCaches (0ms)
 			ResolveRequiredComponents (0ms)
-	FinalizeReload (281ms)
+	FinalizeReload (280ms)
 		ReleaseScriptCaches (0ms)
 		RebuildScriptCaches (0ms)
-		SetupLoadedEditorAssemblies (252ms)
+		SetupLoadedEditorAssemblies (251ms)
 			LogAssemblyErrors (0ms)
-			InitializePlatformSupportModulesInManaged (33ms)
+			InitializePlatformSupportModulesInManaged (31ms)
 			SetLoadedEditorAssemblies (3ms)
-			BeforeProcessingInitializeOnLoad (59ms)
-			ProcessInitializeOnLoadAttributes (98ms)
-			ProcessInitializeOnLoadMethodAttributes (59ms)
+			BeforeProcessingInitializeOnLoad (56ms)
+			ProcessInitializeOnLoadAttributes (100ms)
+			ProcessInitializeOnLoadMethodAttributes (60ms)
 			AfterProcessingInitializeOnLoad (0ms)
 			EditorAssembliesLoaded (0ms)
 		ExecutionOrderSort2 (0ms)
@@ -184,131 +182,131 @@ Application.AssetDatabase Initial Refresh Start
     com.unity.modules.animation@1.0.0 (location: D:\融合通信项目\07-开发\PatrolForestV22\Library\PackageCache\com.unity.modules.animation)
     com.unity.modules.hierarchycore@1.0.0 (location: D:\融合通信项目\07-开发\PatrolForestV22\Library\PackageCache\com.unity.modules.hierarchycore)
 [Subsystems] No new subsystems found in resolved package list.
-[Package Manager] Done registering packages in 0.06 seconds
+[Package Manager] Done registering packages in 0.05 seconds
 [ScriptCompilation] Requested script compilation because: Assetdatabase observed changes in script compilation related files
 Starting: D:\G\ProfessionalSoftware\Editor\Data\Tools\BuildPipeline\bee_backend.exe --ipc --defer-dag-verification --dagfile="Library/Bee/1900b0aE.dag" --continue-on-failure --profile="Library/Bee/backend1.traceevents" ScriptAssemblies
 WorkingDir: D:/融合通信项目/07-开发/PatrolForestV22
 DisplayProgressbar: Compiling Scripts
-ExitCode: 0 Duration: 1s260ms
+ExitCode: 0 Duration: 1s248ms
 [152/155    1s] Csc Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp-Editor.dll (+2 others)
 Assets\Editor\PatrolVehicleFactory.cs(373,51): warning CS0219: The variable 'H' is assigned but its value is never used
 
 Assets\Editor\PatrolVehicleFactory.cs(374,67): warning CS0219: The variable 'TW' is assigned but its value is never used
 
-Assets\Editor\PatrolWorldFactory.cs(679,35): warning CS0168: The variable '_' is declared but never used
+Assets\Editor\PatrolWorldFactory.cs(685,35): warning CS0168: The variable '_' is declared but never used
 
-Assets\Editor\PatrolWorldFactory.cs(747,35): warning CS0168: The variable '_' is declared but never used
+Assets\Editor\PatrolWorldFactory.cs(753,35): warning CS0168: The variable '_' is declared but never used
 
-Assets\Editor\PatrolWorldFactory.cs(814,31): warning CS0168: The variable 'ry' is declared but never used
+Assets\Editor\PatrolWorldFactory.cs(820,31): warning CS0168: The variable 'ry' is declared but never used
 
-Assets\Editor\PatrolWorldFactory.cs(673,17): warning CS0219: The variable 'spawnArea' is assigned but its value is never used
+Assets\Editor\PatrolWorldFactory.cs(679,17): warning CS0219: The variable 'spawnArea' is assigned but its value is never used
 
-Assets\Editor\PatrolVehicleFactory.cs(823,13): warning CS0618: 'Rigidbody.drag' is obsolete: 'Please use Rigidbody.linearDamping instead. (UnityUpgradable) -> linearDamping'
+Assets\Editor\PatrolVehicleFactory.cs(842,13): warning CS0618: 'Rigidbody.drag' is obsolete: 'Please use Rigidbody.linearDamping instead. (UnityUpgradable) -> linearDamping'
 
-Assets\Editor\PatrolVehicleFactory.cs(824,13): warning CS0618: 'Rigidbody.angularDrag' is obsolete: 'Please use Rigidbody.angularDamping instead. (UnityUpgradable) -> angularDamping'
+Assets\Editor\PatrolVehicleFactory.cs(843,13): warning CS0618: 'Rigidbody.angularDrag' is obsolete: 'Please use Rigidbody.angularDamping instead. (UnityUpgradable) -> angularDamping'
 [153/155    0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp-Editor.pdb
 [154/155    0s] CopyFiles Library/ScriptAssemblies/Assembly-CSharp-Editor.dll
 *** Tundra build success (1.21 seconds), 3 items updated, 155 evaluated
-[ApiUpdater] Total time: 1015ms, Parse response file: 39ms, Collect updater configs: 182ms, Update: 791ms, Save: 3ms Files: 1 modified / 1 visited / 5 total (Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp-Editor.dll).
+[ApiUpdater] Total time: 910ms, Parse response file: 37ms, Collect updater configs: 190ms, Update: 679ms, Save: 4ms Files: 1 modified / 1 visited / 7 total (Library/Bee/artifacts/1900b0aE.dag/Assembly-CSharp-Editor.dll).
 [API Updater] Updated Files:
 Skipping ScriptUpdater consent dialog. Consent declined based on command line parameters.
 Finished running ScriptUpdaters
+Total cache size 0
 Assets\Editor\PatrolVehicleFactory.cs(373,51): warning CS0219: The variable 'H' is assigned but its value is never used
 Assets\Editor\PatrolVehicleFactory.cs(374,67): warning CS0219: The variable 'TW' is assigned but its value is never used
-Assets\Editor\PatrolWorldFactory.cs(679,35): warning CS0168: The variable '_' is declared but never used
-Assets\Editor\PatrolWorldFactory.cs(747,35): warning CS0168: The variable '_' is declared but never used
-Assets\Editor\PatrolWorldFactory.cs(814,31): warning CS0168: The variable 'ry' is declared but never used
-Assets\Editor\PatrolWorldFactory.cs(673,17): warning CS0219: The variable 'spawnArea' is assigned but its value is never used
-Assets\Editor\PatrolVehicleFactory.cs(823,13): warning CS0618: 'Rigidbody.drag' is obsolete: 'Please use Rigidbody.linearDamping instead. (UnityUpgradable) -> linearDamping'
-Assets\Editor\PatrolVehicleFactory.cs(824,13): warning CS0618: 'Rigidbody.angularDrag' is obsolete: 'Please use Rigidbody.angularDamping instead. (UnityUpgradable) -> angularDamping'
-Total cache size 0
-AssetDatabase: script compilation time: 2.872844s
-Total cache size after purge 0, took 00:00:00.0084671
+Assets\Editor\PatrolWorldFactory.cs(685,35): warning CS0168: The variable '_' is declared but never used
+Assets\Editor\PatrolWorldFactory.cs(753,35): warning CS0168: The variable '_' is declared but never used
+Assets\Editor\PatrolWorldFactory.cs(820,31): warning CS0168: The variable 'ry' is declared but never used
+Assets\Editor\PatrolWorldFactory.cs(679,17): warning CS0219: The variable 'spawnArea' is assigned but its value is never used
+Assets\Editor\PatrolVehicleFactory.cs(842,13): warning CS0618: 'Rigidbody.drag' is obsolete: 'Please use Rigidbody.linearDamping instead. (UnityUpgradable) -> linearDamping'
+Assets\Editor\PatrolVehicleFactory.cs(843,13): warning CS0618: 'Rigidbody.angularDrag' is obsolete: 'Please use Rigidbody.angularDamping instead. (UnityUpgradable) -> angularDamping'
+Total cache size after purge 0, took 00:00:00.0078233AssetDatabase: script compilation time: 2.715227s
+
 Begin MonoManager ReloadAssembly
-- Loaded All Assemblies, in  0.552 seconds
-Refreshing native plugins compatible for Editor in 1.08 ms, found 2 plugins.
+- Loaded All Assemblies, in  0.582 seconds
+Refreshing native plugins compatible for Editor in 1.06 ms, found 2 plugins.
 Native extension for WindowsStandalone target not found
 ScheduleIndexationOnStartup MainProcess:True IndexOnStartup:True
 Mono: successfully reloaded assembly
-- Finished resetting the current domain, in  0.311 seconds
-Domain Reload Profiling: 863ms
-	BeginReloadAssembly (478ms)
+- Finished resetting the current domain, in  0.341 seconds
+Domain Reload Profiling: 923ms
+	BeginReloadAssembly (499ms)
 		ExecutionOrderSort (0ms)
-		DisableScriptedObjects (35ms)
+		DisableScriptedObjects (38ms)
 		BackupInstance (0ms)
 		ReleaseScriptingObjects (0ms)
-		CreateAndSetChildDomain (36ms)
-	RebuildCommonClasses (36ms)
-	RebuildNativeTypeToScriptingClass (10ms)
-	initialDomainReloadingComplete (13ms)
-	LoadAllAssembliesAndSetupDomain (15ms)
-		LoadAssemblies (389ms)
+		CreateAndSetChildDomain (63ms)
+	RebuildCommonClasses (41ms)
+	RebuildNativeTypeToScriptingClass (11ms)
+	initialDomainReloadingComplete (14ms)
+	LoadAllAssembliesAndSetupDomain (16ms)
+		LoadAssemblies (381ms)
 		RebuildTransferFunctionScriptingTraits (0ms)
 		AnalyzeDomain (6ms)
 			TypeCache.Refresh (4ms)
 				TypeCache.ScanAssembly (1ms)
-			BuildScriptInfoCaches (1ms)
+			BuildScriptInfoCaches (0ms)
 			ResolveRequiredComponents (0ms)
-	FinalizeReload (311ms)
+	FinalizeReload (341ms)
 		ReleaseScriptCaches (0ms)
 		RebuildScriptCaches (0ms)
-		SetupLoadedEditorAssemblies (207ms)
+		SetupLoadedEditorAssemblies (227ms)
 			LogAssemblyErrors (0ms)
-			InitializePlatformSupportModulesInManaged (16ms)
-			SetLoadedEditorAssemblies (4ms)
-			BeforeProcessingInitializeOnLoad (71ms)
-			ProcessInitializeOnLoadAttributes (80ms)
-			ProcessInitializeOnLoadMethodAttributes (34ms)
+			InitializePlatformSupportModulesInManaged (19ms)
+			SetLoadedEditorAssemblies (5ms)
+			BeforeProcessingInitializeOnLoad (75ms)
+			ProcessInitializeOnLoadAttributes (93ms)
+			ProcessInitializeOnLoadMethodAttributes (33ms)
 			AfterProcessingInitializeOnLoad (2ms)
 			EditorAssembliesLoaded (0ms)
 		ExecutionOrderSort2 (0ms)
-		AwakeInstancesAfterBackupRestoration (21ms)
-Refreshing native plugins compatible for Editor in 1.26 ms, found 2 plugins.
+		AwakeInstancesAfterBackupRestoration (19ms)
+Refreshing native plugins compatible for Editor in 1.05 ms, found 2 plugins.
 Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=e31dfff141f8d9548808256b107a6d2a): Total: 4.138 seconds - Initiated by InitialRefreshV2(ForceSynchronousImport)
+Asset Pipeline Refresh (id=f004763273ac89d44b5ff68926c900ec): Total: 3.934 seconds - Initiated by InitialRefreshV2(ForceSynchronousImport)
 	Summary:
 		Imports: total=0 (actual=0, local cache=0, cache server=0)
-		Asset DB Process Time: managed=0 ms, native=589 ms
-		Asset DB Callback time: managed=49 ms, native=68 ms
-		Scripting: domain reloads=1, domain reload time=552 ms, compile time=2875 ms, other=2 ms
-		Project Asset Count: scripts=77, non-scripts=159
+		Asset DB Process Time: managed=0 ms, native=533 ms
+		Asset DB Callback time: managed=40 ms, native=57 ms
+		Scripting: domain reloads=1, domain reload time=582 ms, compile time=2717 ms, other=2 ms
+		Project Asset Count: scripts=79, non-scripts=163
 		Asset File Changes: new=0, changed=1, moved=0, deleted=0
 		Scan Filter Count: 0
 	InvokeCustomDependenciesCallbacks: 0.001ms
-	InvokePackagesCallback: 76.196ms
-	ApplyChangesToAssetFolders: 0.587ms
-	Scan: 55.108ms
-	OnSourceAssetsModified: 0.776ms
-	CategorizeAssetsWithTransientArtifact: 0.177ms
-	ProcessAssetsWithTransientArtifactChanges: 0.692ms
-	CategorizeAssets: 1.028ms
-	ImportOutOfDateAssets: 313.921ms (-2561.426ms without children)
-		CompileScripts: 2875.122ms
-		ReloadNativeAssets: 0.000ms
-		UnloadImportedAssets: 0.096ms
-		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 0.018ms
+	InvokePackagesCallback: 65.396ms
+	ApplyChangesToAssetFolders: 0.643ms
+	Scan: 45.361ms
+	OnSourceAssetsModified: 0.773ms
+	CategorizeAssetsWithTransientArtifact: 0.161ms
+	ProcessAssetsWithTransientArtifactChanges: 0.720ms
+	CategorizeAssets: 0.946ms
+	ImportOutOfDateAssets: 343.792ms (-2373.064ms without children)
+		CompileScripts: 2716.619ms
+		ReloadNativeAssets: 0.001ms
+		UnloadImportedAssets: 0.102ms
+		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 0.020ms
 		InitializingProgressBar: 0.000ms
 		PostProcessAllAssetNotificationsAddChangedAssets: 0.000ms
-		OnDemandSchedulerStart: 0.109ms
-	PostProcessAllAssets: 49.624ms
-	Hotreload: 1.830ms
+		OnDemandSchedulerStart: 0.113ms
+	PostProcessAllAssets: 40.532ms
+	Hotreload: 1.481ms
 	GatherAllCurrentPrimaryArtifactRevisions: 0.002ms
-	UnloadStreamsBegin: 1.001ms
+	UnloadStreamsBegin: 0.897ms
 	PersistCurrentRevisions: 0.005ms
-	UnloadStreamsEnd: 0.001ms
-	GenerateScriptTypeHashes: 0.043ms
-	Untracked: 3637.006ms
+	UnloadStreamsEnd: 0.002ms
+	GenerateScriptTypeHashes: 0.036ms
+	Untracked: 3432.999ms
 
 Application.AssetDatabase Initial Refresh End
-Scanning for USB devices : 3.350ms
+Scanning for USB devices : 3.826ms
 Initializing Unity extensions:
 [MODES] ModeService[none].Initialize
 [MODES] ModeService[none].LoadModes
 [MODES] Loading mode Default (0) for mode-current-id-Patrol
 Unloading 3 Unused Serialized files (Serialized files now loaded: 0)
-Unloading 34 unused Assets / (506.6 KB). Loaded Objects now: 657.
-Memory consumption went from 92.2 MB to 91.7 MB.
-Total: 4.442400 ms (FindLiveObjects: 0.039400 ms CreateObjectMapping: 0.004200 ms MarkObjects: 4.198000 ms  DeleteObjects: 0.200300 ms)
+Unloading 37 unused Assets / (506.7 KB). Loaded Objects now: 669.
+Memory consumption went from 92.6 MB to 92.1 MB.
+Total: 4.073600 ms (FindLiveObjects: 0.043400 ms CreateObjectMapping: 0.004500 ms MarkObjects: 3.846600 ms  DeleteObjects: 0.178800 ms)
 
 [PatrolV2Builder] === BuildAll start ===
 UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
@@ -318,184 +316,185 @@ UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,st
 UnityEngine.Logger:Log (UnityEngine.LogType,object)
 UnityEngine.Debug:Log (object)
 PatrolV2.EditorTools.PatrolV2Builder:BuildAll () (at Assets/Editor/PatrolV2Builder.cs:21)
-PatrolV2.EditorTools.PatrolV2Builder:BuildAllAndPlayer () (at Assets/Editor/PatrolV2Builder.cs:149)
+PatrolV2.EditorTools.PatrolV2Builder:BuildAllAndPlayer () (at Assets/Editor/PatrolV2Builder.cs:150)
 
 (Filename: Assets/Editor/PatrolV2Builder.cs Line: 21)
 
-Asset Pipeline Refresh (id=93272d5365c75c84cbffc3c56f8c3a56): Total: 0.045 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=2c90dc19e9f9d0644b715ff1d02d25a0): Total: 0.075 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Refreshing native plugins compatible for Editor in 1.01 ms, found 2 plugins.
 Refreshing native plugins compatible for Editor in 0.96 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=1dfe9d7ae30aeb846bfe48cd88948380): Total: 0.031 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Refreshing native plugins compatible for Editor in 1.00 ms, found 2 plugins.
+Refreshing native plugins compatible for Editor in 1.01 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=b9ed72cc8730cb4459404c8bde81946a): Total: 0.024 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/road_dirt_albedo.png using Guid(ce0be55202723784289b2de1b4152f43) (TextureImporter) -> (artifact id: 'b0380006bf50ae2e3357c8fbce4e460e') in 0.0219955 seconds
+Refreshing native plugins compatible for Editor in 1.25 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=894d6626df64e004eb28e132a2af6feb): Total: 0.049 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/road_dirt_albedo.png using Guid(ce0be55202723784289b2de1b4152f43) (TextureImporter) -> (artifact id: 'b0380006bf50ae2e3357c8fbce4e460e') in 0.016987 seconds
+Refreshing native plugins compatible for Editor in 1.03 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=b93872ecb30e1b542ab9a63028aca3a3): Total: 0.041 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Curl error 35: Cert verify failed. Certificate could not be verified (either omitted or unsupported). UnityTls error code: 7
+Start importing Assets/Generated/Textures/road_dirt_normal.png using Guid(4b86e8bebc6438840ad1f07cfce323ce) (TextureImporter) -> (artifact id: '17d4902f1efbb099c4bc277c61c0852c') in 0.0175084 seconds
+Refreshing native plugins compatible for Editor in 1.15 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=82e7f8b566c524e4daa9d6b4906489db): Total: 0.041 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/road_dirt_normal.png using Guid(4b86e8bebc6438840ad1f07cfce323ce) (TextureImporter) -> (artifact id: '17d4902f1efbb099c4bc277c61c0852c') in 0.0155356 seconds
 Refreshing native plugins compatible for Editor in 0.98 ms, found 2 plugins.
 Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=32ab9bec68990a642a9461051f3db747): Total: 0.033 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Refreshing native plugins compatible for Editor in 1.03 ms, found 2 plugins.
-Refreshing native plugins compatible for Editor in 1.37 ms, found 2 plugins.
+Asset Pipeline Refresh (id=154492e3af9bc6b46a63f4f3168bc69b): Total: 0.041 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/ground_moss_albedo.png using Guid(fdbff4cbd47ef4341b8c4028f11eb7a1) (TextureImporter) -> (artifact id: 'bde536ece41f35341513306283730541') in 0.0159366 seconds
+Refreshing native plugins compatible for Editor in 1.07 ms, found 2 plugins.
 Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=c31c999671ad663448b8c22efb7f4ea5): Total: 0.028 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/road_dirt_albedo.png using Guid(ce0be55202723784289b2de1b4152f43) (TextureImporter) -> (artifact id: 'b0380006bf50ae2e3357c8fbce4e460e') in 0.0209903 seconds
+Asset Pipeline Refresh (id=aae6b510448addf43bf57ed2fc9bf97c): Total: 0.043 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/ground_moss_albedo.png using Guid(fdbff4cbd47ef4341b8c4028f11eb7a1) (TextureImporter) -> (artifact id: 'bde536ece41f35341513306283730541') in 0.0163992 seconds
+Refreshing native plugins compatible for Editor in 1.47 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=4975a5f4501da414d8e2b8752456a4b6): Total: 0.041 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/ground_soil_albedo.png using Guid(f1f681eae2e3e004c9953405eb268510) (TextureImporter) -> (artifact id: '640402807437d6c1f7abf391a2b3d720') in 0.015859 seconds
+Refreshing native plugins compatible for Editor in 1.43 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=06cd25c2b1250ae4b94d1b1fc58e2110): Total: 0.044 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/ground_soil_albedo.png using Guid(f1f681eae2e3e004c9953405eb268510) (TextureImporter) -> (artifact id: '640402807437d6c1f7abf391a2b3d720') in 0.015534 seconds
+Refreshing native plugins compatible for Editor in 0.98 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=f7d81113d8d7b82439e30484a6d85321): Total: 0.040 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/ground_normal.png using Guid(f62319853bcf20849bb9e1d064d9c4d2) (TextureImporter) -> (artifact id: 'ebda3472af7b08d62e57d18b237a4950') in 0.0359289 seconds
 Refreshing native plugins compatible for Editor in 1.14 ms, found 2 plugins.
 Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=fa404325771df114eae7f6712e113547): Total: 0.047 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/road_dirt_albedo.png using Guid(ce0be55202723784289b2de1b4152f43) (TextureImporter) -> (artifact id: 'b0380006bf50ae2e3357c8fbce4e460e') in 0.016645 seconds
+Asset Pipeline Refresh (id=d7b264ddc51c0b24692c22d341f71443): Total: 0.060 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/ground_normal.png using Guid(f62319853bcf20849bb9e1d064d9c4d2) (TextureImporter) -> (artifact id: 'ebda3472af7b08d62e57d18b237a4950') in 0.0152844 seconds
+Refreshing native plugins compatible for Editor in 0.99 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=f84eb678332b4094d942ec85df46f43d): Total: 0.039 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/leaf_albedo.png using Guid(3aa773110b238244ebeb2071a515d308) (TextureImporter) -> (artifact id: '8513975d6dac670a8165afecf34de052') in 0.0306594 seconds
+Refreshing native plugins compatible for Editor in 1.30 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=37bd34bbd7d71f447b59b6427396ecce): Total: 0.054 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/leaf_albedo.png using Guid(3aa773110b238244ebeb2071a515d308) (TextureImporter) -> (artifact id: '8513975d6dac670a8165afecf34de052') in 0.0109384 seconds
+Refreshing native plugins compatible for Editor in 1.33 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=b9617b05d17c8b54d898ef74bc04181d): Total: 0.035 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/leaf_normal.png using Guid(6205fc4fd85b6f34ca6ff57d5c4c1b2e) (TextureImporter) -> (artifact id: '24fe80ee6b0c59589e8910e556599d5e') in 0.0113142 seconds
 Refreshing native plugins compatible for Editor in 1.01 ms, found 2 plugins.
 Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=4eeca2d6b61f4da4e8b1d7a512281369): Total: 0.042 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/road_dirt_normal.png using Guid(4b86e8bebc6438840ad1f07cfce323ce) (TextureImporter) -> (artifact id: '17d4902f1efbb099c4bc277c61c0852c') in 0.0157092 seconds
+Asset Pipeline Refresh (id=20966802292bb8044995bac251c3d14c): Total: 0.035 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/leaf_normal.png using Guid(6205fc4fd85b6f34ca6ff57d5c4c1b2e) (TextureImporter) -> (artifact id: '24fe80ee6b0c59589e8910e556599d5e') in 0.011033 seconds
+Refreshing native plugins compatible for Editor in 1.02 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=e88b20f6941457b4ea50d304ad41319f): Total: 0.036 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/bark_albedo.png using Guid(8992431f81670754da72b0fd82438f6a) (TextureImporter) -> (artifact id: '6201e33e4d67b087019ea35616ff9013') in 0.0122297 seconds
+Refreshing native plugins compatible for Editor in 1.38 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=177ff181cd84a6e49b3ef58065eea3dd): Total: 0.084 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/bark_albedo.png using Guid(8992431f81670754da72b0fd82438f6a) (TextureImporter) -> (artifact id: '6201e33e4d67b087019ea35616ff9013') in 0.0114923 seconds
+Refreshing native plugins compatible for Editor in 1.06 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=54880a59c0df7c9419657ceb6a4325df): Total: 0.036 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/bark_normal.png using Guid(d5642584013d01c49887e4e095b6b427) (TextureImporter) -> (artifact id: '5aea26e81f506efc795671dd9687c1ba') in 0.0109942 seconds
 Refreshing native plugins compatible for Editor in 0.99 ms, found 2 plugins.
 Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=95d7bbe830ae934458cf22f2cd9979e0): Total: 0.039 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/road_dirt_normal.png using Guid(4b86e8bebc6438840ad1f07cfce323ce) (TextureImporter) -> (artifact id: '17d4902f1efbb099c4bc277c61c0852c') in 0.0172863 seconds
-Refreshing native plugins compatible for Editor in 1.18 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=a653ace61f548f645a2713dba13f17af): Total: 0.042 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/ground_moss_albedo.png using Guid(fdbff4cbd47ef4341b8c4028f11eb7a1) (TextureImporter) -> (artifact id: 'bde536ece41f35341513306283730541') in 0.0176671 seconds
-Refreshing native plugins compatible for Editor in 0.99 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=f1fca911059e16d4c8c0e8618c4ab95c): Total: 0.059 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/ground_moss_albedo.png using Guid(fdbff4cbd47ef4341b8c4028f11eb7a1) (TextureImporter) -> (artifact id: 'bde536ece41f35341513306283730541') in 0.0159062 seconds
-Refreshing native plugins compatible for Editor in 0.97 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=8283d44f973e0c049a9990f18201cc2a): Total: 0.040 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/ground_soil_albedo.png using Guid(f1f681eae2e3e004c9953405eb268510) (TextureImporter) -> (artifact id: '640402807437d6c1f7abf391a2b3d720') in 0.0156328 seconds
-Refreshing native plugins compatible for Editor in 1.60 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=2cc1d40a4c039e949a5a2709d63c3da9): Total: 0.041 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/ground_soil_albedo.png using Guid(f1f681eae2e3e004c9953405eb268510) (TextureImporter) -> (artifact id: '640402807437d6c1f7abf391a2b3d720') in 0.0168555 seconds
-Refreshing native plugins compatible for Editor in 1.10 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=6554fe5d4968f1141a191d042081f1ad): Total: 0.044 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/ground_normal.png using Guid(f62319853bcf20849bb9e1d064d9c4d2) (TextureImporter) -> (artifact id: 'ebda3472af7b08d62e57d18b237a4950') in 0.0163654 seconds
-Refreshing native plugins compatible for Editor in 1.05 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=cd21d4970da5c5e4c8ef0f9412050f68): Total: 0.044 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/ground_normal.png using Guid(f62319853bcf20849bb9e1d064d9c4d2) (TextureImporter) -> (artifact id: 'ebda3472af7b08d62e57d18b237a4950') in 0.018044 seconds
-Refreshing native plugins compatible for Editor in 1.23 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=cd032b517b927b2458bf10aefd1ee80d): Total: 0.042 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/leaf_albedo.png using Guid(3aa773110b238244ebeb2071a515d308) (TextureImporter) -> (artifact id: '8513975d6dac670a8165afecf34de052') in 0.012004 seconds
-Refreshing native plugins compatible for Editor in 0.99 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=d3d51df775f41f24d86e2a214a31dca7): Total: 0.038 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/leaf_albedo.png using Guid(3aa773110b238244ebeb2071a515d308) (TextureImporter) -> (artifact id: '8513975d6dac670a8165afecf34de052') in 0.0116034 seconds
-Refreshing native plugins compatible for Editor in 1.18 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=3cadb10a0295e90428f7fbd219d7c487): Total: 0.039 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/leaf_normal.png using Guid(6205fc4fd85b6f34ca6ff57d5c4c1b2e) (TextureImporter) -> (artifact id: '24fe80ee6b0c59589e8910e556599d5e') in 0.029547 seconds
-Refreshing native plugins compatible for Editor in 1.01 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=0d19de52cf564db47a32936ed0348a04): Total: 0.074 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/leaf_normal.png using Guid(6205fc4fd85b6f34ca6ff57d5c4c1b2e) (TextureImporter) -> (artifact id: '24fe80ee6b0c59589e8910e556599d5e') in 0.0360718 seconds
-Refreshing native plugins compatible for Editor in 1.52 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=025dcca534b52b74daf43a2643a69188): Total: 0.063 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/bark_albedo.png using Guid(8992431f81670754da72b0fd82438f6a) (TextureImporter) -> (artifact id: '6201e33e4d67b087019ea35616ff9013') in 0.0110604 seconds
-Refreshing native plugins compatible for Editor in 1.04 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=0400044c2ea2dcf45a2eb8e8f6534b78): Total: 0.062 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/bark_albedo.png using Guid(8992431f81670754da72b0fd82438f6a) (TextureImporter) -> (artifact id: '6201e33e4d67b087019ea35616ff9013') in 0.0115788 seconds
-Refreshing native plugins compatible for Editor in 1.20 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=c9b6eccbf9f1aaa40bd242cee94fb7ec): Total: 0.035 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/bark_normal.png using Guid(d5642584013d01c49887e4e095b6b427) (TextureImporter) -> (artifact id: '5aea26e81f506efc795671dd9687c1ba') in 0.0098656 seconds
-Refreshing native plugins compatible for Editor in 1.52 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=dfb52ad87bae06a41a58924760f050fc): Total: 0.036 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/bark_normal.png using Guid(d5642584013d01c49887e4e095b6b427) (TextureImporter) -> (artifact id: '5aea26e81f506efc795671dd9687c1ba') in 0.0114026 seconds
-Refreshing native plugins compatible for Editor in 1.13 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=3964d9895d961344181890838a8a6f1e): Total: 0.036 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/rock_albedo.png using Guid(a7919505872c340498f0d22f379747e3) (TextureImporter) -> (artifact id: '6e5e6f574734debb9b5180c21aa1532b') in 0.0105273 seconds
-Refreshing native plugins compatible for Editor in 1.00 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=e0a999fca2de76c4aa2ad8b677ea5d83): Total: 0.034 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/rock_albedo.png using Guid(a7919505872c340498f0d22f379747e3) (TextureImporter) -> (artifact id: '6e5e6f574734debb9b5180c21aa1532b') in 0.0108088 seconds
-Refreshing native plugins compatible for Editor in 0.95 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=eef4fed7d541cfb4a97f9973a5061aea): Total: 0.051 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/rock_normal.png using Guid(83eb17dd45aa7904b85bf192d9577a00) (TextureImporter) -> (artifact id: '32cd019b7bc1569911d1a0a2d26454ac') in 0.0114307 seconds
-Refreshing native plugins compatible for Editor in 0.98 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=515b2808126125243950b87811a6725e): Total: 0.035 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/rock_normal.png using Guid(83eb17dd45aa7904b85bf192d9577a00) (TextureImporter) -> (artifact id: '32cd019b7bc1569911d1a0a2d26454ac') in 0.0110895 seconds
-Refreshing native plugins compatible for Editor in 1.45 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=51a6c5cfdfb55aa4caaffdbb656fa4f9): Total: 0.036 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/metal_albedo.png using Guid(224c407e518dcdd4b881b9d9d7b5431b) (TextureImporter) -> (artifact id: '2fed34dae941af25154e295c288745ed') in 0.009447 seconds
-Refreshing native plugins compatible for Editor in 0.98 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=47e502c4a1500804e8467599bc189a88): Total: 0.033 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/metal_albedo.png using Guid(224c407e518dcdd4b881b9d9d7b5431b) (TextureImporter) -> (artifact id: '2fed34dae941af25154e295c288745ed') in 0.0444563 seconds
-Refreshing native plugins compatible for Editor in 0.95 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=9188516bfb19c4244bed92565259f7fd): Total: 0.067 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/tire_albedo.png using Guid(59617493ab3050e4fa3f391bc95f7cf3) (TextureImporter) -> (artifact id: '7e2ae72875b2e0a12b9c87e6db977e26') in 0.0448489 seconds
-Refreshing native plugins compatible for Editor in 1.03 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=2a55becce822b2043aaab871d55d0179): Total: 0.070 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Start importing Assets/Generated/Textures/tire_albedo.png using Guid(59617493ab3050e4fa3f391bc95f7cf3) (TextureImporter) -> (artifact id: '7e2ae72875b2e0a12b9c87e6db977e26') in 0.0095021 seconds
-Refreshing native plugins compatible for Editor in 1.00 ms, found 2 plugins.
-Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=8bf639a34c2e799438d998ee2c4e7328): Total: 0.033 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Launched and connected shader compiler UnityShaderCompiler.exe after 0.01 seconds
-Start importing Assets/Generated/Materials/Mat_Grass.mat using Guid(01fa034edb11df140b02fdc669a74c4a) (NativeFormatImporter) -> (artifact id: 'f50fcee63a440668185f748d76a6f16f') in 0.0065335 seconds
-Start importing Assets/Generated/Materials/Mat_CarRubber.mat using Guid(435325c35ada1f64b866c5b564975d9a) (NativeFormatImporter) -> (artifact id: '64ca9e2909cb030714c2c32ca8db60a3') in 0.0063201 seconds
-Start importing Assets/Generated/Materials/Mat_Sky.mat using Guid(a34f8673c1b6be6489caea035081d11b) (NativeFormatImporter) -> (artifact id: '58f9e8f06b946d4c15129ff71238bd8a') in 0.0054055 seconds
-Start importing Assets/Generated/Materials/Mat_FoliageShrub.mat using Guid(b393a9ca86bb65244b0e26818f9e1f90) (NativeFormatImporter) -> (artifact id: 'c5111969a99d4d65da9bd9d89c4c343a') in 0.0061194 seconds
-Start importing Assets/Generated/Materials/Mat_Mountain.mat using Guid(24d52f0fdb6ef92458fffaac188785e1) (NativeFormatImporter) -> (artifact id: 'b871169bebd130c3cf9a036ff3206792') in 0.0194152 seconds
-Start importing Assets/Generated/Materials/Mat_CarTail.mat using Guid(d4e3a8fd369a02441b284c5755933291) (NativeFormatImporter) -> (artifact id: '4e266c841d013dfcd8f28f8a31372293') in 0.0065019 seconds
-Start importing Assets/Generated/Materials/Mat_CarLight.mat using Guid(0542afc125f9a2b46a3f9ad224c09cae) (NativeFormatImporter) -> (artifact id: '14e14c5dfb5cb1bb4df13dab9f044987') in 0.0062773 seconds
-Start importing Assets/Generated/Materials/Mat_Marker.mat using Guid(25740ec4f9487524ba42c2a2774a81f8) (NativeFormatImporter) -> (artifact id: 'fbcc1c69b4ed4bf9639f70d59f81953d') in 0.0056789 seconds
-Start importing Assets/Generated/Materials/Mat_Road.mat using Guid(d5ff3fe0838ffe64d888502b68034237) (NativeFormatImporter) -> (artifact id: '8be9bccbb0ab2f51012c3e788cf0aff7') in 0.0058794 seconds
-Start importing Assets/Generated/Materials/Mat_CarMetal.mat using Guid(e54bbfb49994b5c469cb4c3837926d42) (NativeFormatImporter) -> (artifact id: 'd930f1c9e6afc227522f5bb820365151') in 0.0077646 seconds
-Start importing Assets/Generated/Materials/Mat_CarWhite.mat using Guid(d803b2c513a9af54c9a1f076e3fdbe13) (NativeFormatImporter) -> (artifact id: '0c152315c329df79da63b8b96bc89edf') in 0.0272261 seconds
-Start importing Assets/Generated/Materials/Mat_CarAccent.mat using Guid(2907a2e184fb0e143a7378896f67acdb) (NativeFormatImporter) -> (artifact id: 'cafe9ce070b0d013188f1df54bcf7c61') in 0.045956 seconds
-Start importing Assets/Generated/Materials/Mat_FoliageConifer.mat using Guid(79f3a1cb55ce03543b6ecdc646ddd505) (NativeFormatImporter) -> (artifact id: 'fc1c09ce010a5fff95162efc27727d61') in 0.0314139 seconds
-Start importing Assets/Generated/Materials/Mat_Rock.mat using Guid(b9d277b144b28f54f8265418836f481d) (NativeFormatImporter) -> (artifact id: 'ff7aacdee9d75edf0ee786469710842f') in 0.0068772 seconds
-Start importing Assets/Generated/Materials/Mat_Bark.mat using Guid(f9c3735ac3b177146a40e3472c0712ff) (NativeFormatImporter) -> (artifact id: '3c6de1aa34f2c6182ce61d61930c77fb') in 0.0071295 seconds
-Start importing Assets/Generated/Materials/Mat_Water.mat using Guid(da149c1a4ef62284497955d01a192b18) (NativeFormatImporter) -> (artifact id: '7e1627597f2abb2eb572bb028521a91d') in 0.0058217 seconds
-Start importing Assets/Generated/Materials/Mat_Ground.mat using Guid(8b1e0cab8f1f4f043badf5edbeb5aba6) (NativeFormatImporter) -> (artifact id: '44554ce56e35b675eabd097c8fb64115') in 0.0259508 seconds
-Start importing Assets/Generated/Materials/Mat_PostFX.mat using Guid(eba595a8e33c7be40adcce0409dc7b78) (NativeFormatImporter) -> (artifact id: 'ba9a71c28968b7bb31f31fce51391c6c') in 0.0072878 seconds
-Start importing Assets/Generated/Materials/Mat_CarPaint.mat using Guid(3c3599ce3ecc2be49ba1c1df9eb14e6e) (NativeFormatImporter) -> (artifact id: '8ac4b3172c2d8e3b36d16aac9aa42add') in 0.0067964 seconds
-Start importing Assets/Generated/Materials/Mat_Shoulder.mat using Guid(3cb510ff909d45045af53234a6fc6210) (NativeFormatImporter) -> (artifact id: 'a3e76227de972ad844d3669e261b99cd') in 0.0079595 seconds
-Start importing Assets/Generated/Materials/Mat_CarGlass.mat using Guid(bdddc51ef04b34144bdd87e877734602) (NativeFormatImporter) -> (artifact id: '655c758c250b678ceac0b248edfa4c08') in 0.006514 seconds
-Start importing Assets/Generated/Materials/Mat_CarGraphite.mat using Guid(ef5532a9cbb3319459c848d6db9b095c) (NativeFormatImporter) -> (artifact id: 'a6e7a161e8cc408411c46fc7cd614c49') in 0.0065417 seconds
-Start importing Assets/Generated/Materials/Mat_FoliageBroadleaf.mat using Guid(efbf316fcc1a0f84baa334901a6ce327) (NativeFormatImporter) -> (artifact id: '1693c30a7ef7f9fca59c14e77fccffb1') in 0.0067185 seconds
+Asset Pipeline Refresh (id=ca8334aa292f00b41a47164092f93932): Total: 0.035 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/bark_normal.png using Guid(d5642584013d01c49887e4e095b6b427) (TextureImporter) -> (artifact id: '5aea26e81f506efc795671dd9687c1ba') in 0.0101623 seconds
 Refreshing native plugins compatible for Editor in 1.09 ms, found 2 plugins.
 Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=c0e9bf0eaa9a8a44689a39aa3b0422b2): Total: 0.324 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=39648f56e73cffb41ba8e186f6db0630): Total: 0.035 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/rock_albedo.png using Guid(a7919505872c340498f0d22f379747e3) (TextureImporter) -> (artifact id: '6e5e6f574734debb9b5180c21aa1532b') in 0.0118065 seconds
+Refreshing native plugins compatible for Editor in 0.98 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=ed2b6828c33497443bfe9dab1e090d98): Total: 0.035 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/rock_albedo.png using Guid(a7919505872c340498f0d22f379747e3) (TextureImporter) -> (artifact id: '6e5e6f574734debb9b5180c21aa1532b') in 0.0108937 seconds
+Refreshing native plugins compatible for Editor in 1.00 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=417a00acea099ae4c847c513c251266f): Total: 0.040 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/rock_normal.png using Guid(83eb17dd45aa7904b85bf192d9577a00) (TextureImporter) -> (artifact id: '32cd019b7bc1569911d1a0a2d26454ac') in 0.0272493 seconds
+Refreshing native plugins compatible for Editor in 0.98 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=2912a5360310b8c49ad8508484659bda): Total: 0.050 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/rock_normal.png using Guid(83eb17dd45aa7904b85bf192d9577a00) (TextureImporter) -> (artifact id: '32cd019b7bc1569911d1a0a2d26454ac') in 0.0110871 seconds
+Refreshing native plugins compatible for Editor in 1.32 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=8c82206f222e18a479575499b379b673): Total: 0.035 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/metal_albedo.png using Guid(224c407e518dcdd4b881b9d9d7b5431b) (TextureImporter) -> (artifact id: '2fed34dae941af25154e295c288745ed') in 0.0092138 seconds
+Refreshing native plugins compatible for Editor in 1.00 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=5a24763d3a9b8cd46a0a72cdb26b5506): Total: 0.032 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/metal_albedo.png using Guid(224c407e518dcdd4b881b9d9d7b5431b) (TextureImporter) -> (artifact id: '2fed34dae941af25154e295c288745ed') in 0.0090978 seconds
+Refreshing native plugins compatible for Editor in 0.97 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=a248201975c4ea646b48b5772b69bb80): Total: 0.033 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/tire_albedo.png using Guid(59617493ab3050e4fa3f391bc95f7cf3) (TextureImporter) -> (artifact id: '7e2ae72875b2e0a12b9c87e6db977e26') in 0.0091269 seconds
+Refreshing native plugins compatible for Editor in 1.08 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=4242303eb02dc2141bad9e9f52f22b6f): Total: 0.035 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Start importing Assets/Generated/Textures/tire_albedo.png using Guid(59617493ab3050e4fa3f391bc95f7cf3) (TextureImporter) -> (artifact id: '7e2ae72875b2e0a12b9c87e6db977e26') in 0.0087071 seconds
+Refreshing native plugins compatible for Editor in 1.00 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=5e164d456642da248a3132ae889185bd): Total: 0.032 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Launched and connected shader compiler UnityShaderCompiler.exe after 0.01 seconds
+Start importing Assets/Generated/Materials/Mat_Grass.mat using Guid(01fa034edb11df140b02fdc669a74c4a) (NativeFormatImporter) -> (artifact id: 'f433f10a559d8bceea4c5a321728835a') in 0.0055485 seconds
+Start importing Assets/Generated/Materials/Mat_CarRubber.mat using Guid(435325c35ada1f64b866c5b564975d9a) (NativeFormatImporter) -> (artifact id: '64ca9e2909cb030714c2c32ca8db60a3') in 0.0052668 seconds
+Start importing Assets/Generated/Materials/Mat_Sky.mat using Guid(a34f8673c1b6be6489caea035081d11b) (NativeFormatImporter) -> (artifact id: '58f9e8f06b946d4c15129ff71238bd8a') in 0.0058207 seconds
+Start importing Assets/Generated/Materials/Mat_FoliageShrub.mat using Guid(b393a9ca86bb65244b0e26818f9e1f90) (NativeFormatImporter) -> (artifact id: '04ecbe6c0e23db2bbc6afe7e8a894358') in 0.0210828 seconds
+Start importing Assets/Generated/Materials/Mat_Mountain.mat using Guid(24d52f0fdb6ef92458fffaac188785e1) (NativeFormatImporter) -> (artifact id: 'b871169bebd130c3cf9a036ff3206792') in 0.0055458 seconds
+Start importing Assets/Generated/Materials/Mat_CarTail.mat using Guid(d4e3a8fd369a02441b284c5755933291) (NativeFormatImporter) -> (artifact id: '4e266c841d013dfcd8f28f8a31372293') in 0.0240554 seconds
+Start importing Assets/Generated/Materials/Mat_CarLight.mat using Guid(0542afc125f9a2b46a3f9ad224c09cae) (NativeFormatImporter) -> (artifact id: '14e14c5dfb5cb1bb4df13dab9f044987') in 0.0313438 seconds
+Start importing Assets/Generated/Materials/Mat_Marker.mat using Guid(25740ec4f9487524ba42c2a2774a81f8) (NativeFormatImporter) -> (artifact id: 'fbcc1c69b4ed4bf9639f70d59f81953d') in 0.0061446 seconds
+Start importing Assets/Generated/Materials/Mat_Road.mat using Guid(d5ff3fe0838ffe64d888502b68034237) (NativeFormatImporter) -> (artifact id: 'b12c676a4bf4f4f44d895388eaa51797') in 0.0239485 seconds
+Start importing Assets/Generated/Materials/Mat_CarMetal.mat using Guid(e54bbfb49994b5c469cb4c3837926d42) (NativeFormatImporter) -> (artifact id: 'd930f1c9e6afc227522f5bb820365151') in 0.0064765 seconds
+Start importing Assets/Generated/Materials/Mat_CarWhite.mat using Guid(d803b2c513a9af54c9a1f076e3fdbe13) (NativeFormatImporter) -> (artifact id: '0c152315c329df79da63b8b96bc89edf') in 0.0061342 seconds
+Start importing Assets/Generated/Materials/Mat_CarAccent.mat using Guid(2907a2e184fb0e143a7378896f67acdb) (NativeFormatImporter) -> (artifact id: 'cafe9ce070b0d013188f1df54bcf7c61') in 0.0186292 seconds
+Start importing Assets/Generated/Materials/Mat_FoliageConifer.mat using Guid(79f3a1cb55ce03543b6ecdc646ddd505) (NativeFormatImporter) -> (artifact id: '9a8552ad757d910632435abeb29bb296') in 0.0304856 seconds
+Start importing Assets/Generated/Materials/Mat_Rock.mat using Guid(b9d277b144b28f54f8265418836f481d) (NativeFormatImporter) -> (artifact id: 'ff7aacdee9d75edf0ee786469710842f') in 0.0086053 seconds
+Start importing Assets/Generated/Materials/Mat_Bark.mat using Guid(f9c3735ac3b177146a40e3472c0712ff) (NativeFormatImporter) -> (artifact id: '121a5dc3f7ee01e0d93b2a7a07f2816a') in 0.0064599 seconds
+Start importing Assets/Generated/Materials/Mat_Water.mat using Guid(da149c1a4ef62284497955d01a192b18) (NativeFormatImporter) -> (artifact id: '7e1627597f2abb2eb572bb028521a91d') in 0.0057643 seconds
+Start importing Assets/Generated/Materials/Mat_Ground.mat using Guid(8b1e0cab8f1f4f043badf5edbeb5aba6) (NativeFormatImporter) -> (artifact id: '673ac36a174442b1ff6acba78786fb6f') in 0.0063434 seconds
+Start importing Assets/Generated/Materials/Mat_PostFX.mat using Guid(eba595a8e33c7be40adcce0409dc7b78) (NativeFormatImporter) -> (artifact id: 'ba9a71c28968b7bb31f31fce51391c6c') in 0.005976 seconds
+Start importing Assets/Generated/Materials/Mat_CarPaint.mat using Guid(3c3599ce3ecc2be49ba1c1df9eb14e6e) (NativeFormatImporter) -> (artifact id: '8ac4b3172c2d8e3b36d16aac9aa42add') in 0.0054591 seconds
+Start importing Assets/Generated/Materials/Mat_Shoulder.mat using Guid(3cb510ff909d45045af53234a6fc6210) (NativeFormatImporter) -> (artifact id: '3fc1a92905104e030bc0922126d54419') in 0.0066666 seconds
+Start importing Assets/Generated/Materials/Mat_CarGlass.mat using Guid(bdddc51ef04b34144bdd87e877734602) (NativeFormatImporter) -> (artifact id: '655c758c250b678ceac0b248edfa4c08') in 0.0060508 seconds
+Start importing Assets/Generated/Materials/Mat_CarGraphite.mat using Guid(ef5532a9cbb3319459c848d6db9b095c) (NativeFormatImporter) -> (artifact id: 'a6e7a161e8cc408411c46fc7cd614c49') in 0.0061451 seconds
+Start importing Assets/Generated/Materials/Mat_FoliageBroadleaf.mat using Guid(efbf316fcc1a0f84baa334901a6ce327) (NativeFormatImporter) -> (artifact id: '47acd69602d0b12d4c9deea16b4d9d1a') in 0.005709 seconds
+Refreshing native plugins compatible for Editor in 0.94 ms, found 2 plugins.
+Preloading 0 native plugins for Editor in 0.00 ms.
+Asset Pipeline Refresh (id=9a4f97b5038967c4c9532d19d30b43eb): Total: 0.305 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
 	Summary:
 		Imports: total=23 (actual=23, local cache=0, cache server=0)
-		Asset DB Process Time: managed=1 ms, native=321 ms
+		Asset DB Process Time: managed=1 ms, native=302 ms
 		Asset DB Callback time: managed=0 ms, native=1 ms
 		Scripting: domain reloads=0, domain reload time=0 ms, compile time=0 ms, other=0 ms
-		Project Asset Count: scripts=77, non-scripts=159
+		Project Asset Count: scripts=79, non-scripts=163
 		Asset File Changes: new=0, changed=0, moved=0, deleted=0
 		Scan Filter Count: 26
 	InvokeCustomDependenciesCallbacks: 0.001ms
-	InvokePackagesCallback: 0.000ms
-	ApplyChangesToAssetFolders: 0.021ms
-	Scan: 30.676ms
-	OnSourceAssetsModified: 0.001ms
-	CategorizeAssetsWithTransientArtifact: 0.009ms
-	ProcessAssetsWithTransientArtifactChanges: 0.004ms
-	CategorizeAssets: 0.092ms
-	ImportOutOfDateAssets: 290.402ms (0.042ms without children)
-		ImportManagerImport: 289.878ms (14.858ms without children)
-			ImportInProcess: 274.945ms
-			UpdateCategorizedAssets: 0.075ms
-		ReloadNativeAssets: 0.019ms
-		UnloadImportedAssets: 0.299ms
-		ReloadImportedAssets: 0.005ms
-		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 0.027ms
-		InitializingProgressBar: 0.005ms
+	InvokePackagesCallback: 0.001ms
+	ApplyChangesToAssetFolders: 0.024ms
+	Scan: 29.824ms
+	OnSourceAssetsModified: 0.000ms
+	CategorizeAssetsWithTransientArtifact: 0.007ms
+	ProcessAssetsWithTransientArtifactChanges: 0.002ms
+	CategorizeAssets: 0.071ms
+	ImportOutOfDateAssets: 272.718ms (0.036ms without children)
+		ImportManagerImport: 272.251ms (12.114ms without children)
+			ImportInProcess: 260.065ms
+			UpdateCategorizedAssets: 0.071ms
+		ReloadNativeAssets: 0.015ms
+		UnloadImportedAssets: 0.220ms
+		ReloadImportedAssets: 0.006ms
+		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 0.030ms
+		InitializingProgressBar: 0.004ms
 		PostProcessAllAssetNotificationsAddChangedAssets: 0.000ms
-		OnDemandSchedulerStart: 0.127ms
-	PostProcessAllAssets: 0.733ms
-	Hotreload: 1.240ms
-	GatherAllCurrentPrimaryArtifactRevisions: 0.011ms
+		OnDemandSchedulerStart: 0.156ms
+	PostProcessAllAssets: 0.606ms
+	Hotreload: 1.058ms
+	GatherAllCurrentPrimaryArtifactRevisions: 0.012ms
 	UnloadStreamsBegin: 0.013ms
 	PersistCurrentRevisions: 0.005ms
-	UnloadStreamsEnd: 0.170ms
-	Untracked: 0.955ms
+	UnloadStreamsEnd: 0.163ms
+	Untracked: 0.984ms
 
 [PatrolV2Builder] Materials/textures done
 UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
@@ -505,11 +504,11 @@ UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,st
 UnityEngine.Logger:Log (UnityEngine.LogType,object)
 UnityEngine.Debug:Log (object)
 PatrolV2.EditorTools.PatrolV2Builder:BuildAll () (at Assets/Editor/PatrolV2Builder.cs:29)
-PatrolV2.EditorTools.PatrolV2Builder:BuildAllAndPlayer () (at Assets/Editor/PatrolV2Builder.cs:149)
+PatrolV2.EditorTools.PatrolV2Builder:BuildAllAndPlayer () (at Assets/Editor/PatrolV2Builder.cs:150)
 
 (Filename: Assets/Editor/PatrolV2Builder.cs Line: 29)
 
-Asset Pipeline Refresh (id=b2ff61ca4e048dd429e0492423552ab5): Total: 0.021 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=312a04e72d425174895d9423648c3467): Total: 0.020 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
 [PatrolV2Builder] Vehicle prefab done: True
 UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
 UnityEngine.StackTraceUtility:ExtractStackTrace ()
@@ -518,38 +517,65 @@ UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,st
 UnityEngine.Logger:Log (UnityEngine.LogType,object)
 UnityEngine.Debug:Log (object)
 PatrolV2.EditorTools.PatrolV2Builder:BuildAll () (at Assets/Editor/PatrolV2Builder.cs:32)
-PatrolV2.EditorTools.PatrolV2Builder:BuildAllAndPlayer () (at Assets/Editor/PatrolV2Builder.cs:149)
+PatrolV2.EditorTools.PatrolV2Builder:BuildAllAndPlayer () (at Assets/Editor/PatrolV2Builder.cs:150)
 
 (Filename: Assets/Editor/PatrolV2Builder.cs Line: 32)
 
 Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
-Unloading 136 unused Assets / (46.6 KB). Loaded Objects now: 661.
-Memory consumption went from 101.8 MB to 101.8 MB.
-Total: 4.369500 ms (FindLiveObjects: 0.033300 ms CreateObjectMapping: 0.005900 ms MarkObjects: 4.114600 ms  DeleteObjects: 0.215400 ms)
+Unloading 166 unused Assets / (Unknown). Loaded Objects now: 673.
+Memory consumption went from 114.6 MB to 116.5 MB.
+Total: 5.823200 ms (FindLiveObjects: 0.034300 ms CreateObjectMapping: 0.006000 ms MarkObjects: 5.305500 ms  DeleteObjects: 0.476800 ms)
 
-[PatrolV2Builder] Route length=346.45 m, points=693, branches=4
+[RouteMapExport] D:\融合通信项目\07-开发\map-review-a84c6c0\deploy\patrol-map-sim\web\v25_forest.json
 UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
 UnityEngine.StackTraceUtility:ExtractStackTrace ()
 UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
 UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
 UnityEngine.Logger:Log (UnityEngine.LogType,object)
 UnityEngine.Debug:Log (object)
+PatrolV2.EditorTools.PatrolRouteMapExporter:Export (PatrolV2.SceneRoute) (at Assets/Editor/PatrolRouteMapExporter.cs:120)
 PatrolV2.EditorTools.PatrolV2Builder:BuildAll () (at Assets/Editor/PatrolV2Builder.cs:41)
-PatrolV2.EditorTools.PatrolV2Builder:BuildAllAndPlayer () (at Assets/Editor/PatrolV2Builder.cs:149)
+PatrolV2.EditorTools.PatrolV2Builder:BuildAllAndPlayer () (at Assets/Editor/PatrolV2Builder.cs:150)
 
-(Filename: Assets/Editor/PatrolV2Builder.cs Line: 41)
+(Filename: Assets/Editor/PatrolRouteMapExporter.cs Line: 120)
 
-Asset Pipeline Refresh (id=4bd5a64d4d7c9314783f3fcebba6976b): Total: 0.032 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Asset Pipeline Refresh (id=254a2ff7ee0d08c4aa5237ffc612b1b9): Total: 0.023 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Asset Pipeline Refresh (id=f21ab4cd20412c64bb23ac71eb182ca0): Total: 0.041 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Asset Pipeline Refresh (id=297cba09ba9c79446adb828d10c7ccc6): Total: 0.028 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Asset Pipeline Refresh (id=e8e8d541df694244c874575166e18888): Total: 0.025 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Asset Pipeline Refresh (id=3b62d563ab33b6b418c5330a6f9086c8): Total: 0.021 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Asset Pipeline Refresh (id=9ce6eb231d9e1bd4c910a4fa27649f47): Total: 0.024 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Asset Pipeline Refresh (id=51bab03c98b720441a3f33facf25aeab): Total: 0.021 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Asset Pipeline Refresh (id=97a13bab3e2c24943ab470461625efa9): Total: 0.024 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Asset Pipeline Refresh (id=b4bc2a9ab7315d04486222d413d5cfd0): Total: 0.026 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Asset Pipeline Refresh (id=c75284f9290c56742bfea78ba0834c16): Total: 0.023 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+[RouteMapExport] nodes=12 branches=12
+UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+PatrolV2.EditorTools.PatrolRouteMapExporter:Export (PatrolV2.SceneRoute) (at Assets/Editor/PatrolRouteMapExporter.cs:126)
+PatrolV2.EditorTools.PatrolV2Builder:BuildAll () (at Assets/Editor/PatrolV2Builder.cs:41)
+PatrolV2.EditorTools.PatrolV2Builder:BuildAllAndPlayer () (at Assets/Editor/PatrolV2Builder.cs:150)
+
+(Filename: Assets/Editor/PatrolRouteMapExporter.cs Line: 126)
+
+[PatrolV2Builder] Route length=346.45 m, points=693, branches=12
+UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
+UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
+UnityEngine.Logger:Log (UnityEngine.LogType,object)
+UnityEngine.Debug:Log (object)
+PatrolV2.EditorTools.PatrolV2Builder:BuildAll () (at Assets/Editor/PatrolV2Builder.cs:42)
+PatrolV2.EditorTools.PatrolV2Builder:BuildAllAndPlayer () (at Assets/Editor/PatrolV2Builder.cs:150)
+
+(Filename: Assets/Editor/PatrolV2Builder.cs Line: 42)
+
+Asset Pipeline Refresh (id=83059940bc3363e4980ae91497110ad0): Total: 0.032 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=cc81bf2ddbc8f6945a26e765adeab0a3): Total: 0.022 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=e75bd39c1ad935c499f91a346d1d34b3): Total: 0.021 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=ea079474e351c4748938427da4e39eee): Total: 0.028 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=f7df9fcf61c7c4649a39a984a0c6baae): Total: 0.024 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=c97ed54ce601d9d40810a516b0c36d2e): Total: 0.023 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=813bfd5101187a44899fe233236c586d): Total: 0.020 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=6f15b0c98aa535f45a63cc12c980ccde): Total: 0.021 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=d1f96e86555e8b749aad3911b6ac9d94): Total: 0.023 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Curl error 35: Cert verify failed. Certificate could not be verified (either omitted or unsupported). UnityTls error code: 7
+Asset Pipeline Refresh (id=b9e1249b06f63c14187d73cd9f5a1066): Total: 0.060 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=5b556e6b9c3fe454eaee526a3d12861f): Total: 0.038 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
 [PatrolV2Builder] World built, branchVariant=narrow
 UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
 UnityEngine.StackTraceUtility:ExtractStackTrace ()
@@ -557,112 +583,112 @@ UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOpt
 UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
 UnityEngine.Logger:Log (UnityEngine.LogType,object)
 UnityEngine.Debug:Log (object)
-PatrolV2.EditorTools.PatrolV2Builder:BuildAll () (at Assets/Editor/PatrolV2Builder.cs:49)
-PatrolV2.EditorTools.PatrolV2Builder:BuildAllAndPlayer () (at Assets/Editor/PatrolV2Builder.cs:149)
+PatrolV2.EditorTools.PatrolV2Builder:BuildAll () (at Assets/Editor/PatrolV2Builder.cs:50)
+PatrolV2.EditorTools.PatrolV2Builder:BuildAllAndPlayer () (at Assets/Editor/PatrolV2Builder.cs:150)
 
-(Filename: Assets/Editor/PatrolV2Builder.cs Line: 49)
+(Filename: Assets/Editor/PatrolV2Builder.cs Line: 50)
 
-Start importing Assets/Generated/Meshes/Nature/Log_A.asset using Guid(105b592290e066a4d859f48da1712208) (NativeFormatImporter) -> (artifact id: '5dc22dbe6862ff8c48ab44a1dc7ef462') in 0.0064927 seconds
-Start importing Assets/Generated/Meshes/Nature/ForestChunk_4.asset using Guid(30bebfbe773795648962522c0069d3cb) (NativeFormatImporter) -> (artifact id: '76859a6a81944c64bf90c642138bb322') in 0.0066487 seconds
-Start importing Assets/Generated/Meshes/Nature/ForestChunk_8.asset using Guid(501ccd1cfe3419f4d847e653184f4e10) (NativeFormatImporter) -> (artifact id: '629a6904164763c1576afacd15525b2b') in 0.0078949 seconds
-Start importing Assets/Generated/Meshes/Nature/Rock_A_LOD0.asset using Guid(802e6037b88e7d1469955ae1a95bb497) (NativeFormatImporter) -> (artifact id: '31c78fdee57bf56a4263f0039667b5f8') in 0.0056642 seconds
-Start importing Assets/Generated/Meshes/FieldBody_V25_LOD0.asset using Guid(909d4c5b6c31e8144840e27d7d2299f5) (NativeFormatImporter) -> (artifact id: 'd81b81aba0933d0cb2e64cb8ad9defd4') in 0.009089 seconds
-Start importing Assets/Generated/Meshes/Nature/ForestChunk_19.asset using Guid(21b2c1d8e68a8cb4fa6d3864ceb69b70) (NativeFormatImporter) -> (artifact id: '76095708dffcb55051b59dbef05b5502') in 0.0072928 seconds
-Start importing Assets/Generated/Meshes/Nature/ForestChunk_12.asset using Guid(313f0f97ed656314fac64dc095b5e533) (NativeFormatImporter) -> (artifact id: '5fb8fc7d80eafbc90bb1f7c04328ed0c') in 0.0061093 seconds
-Start importing Assets/Generated/Meshes/Nature/Broadleaf_B_LOD2.asset using Guid(51d9947ba1994cc47ae609aac2f7e500) (NativeFormatImporter) -> (artifact id: '873a2afc12cc2286dc1e82474cbd404c') in 0.0061976 seconds
-Start importing Assets/Generated/Meshes/Nature/ForestChunk_11.asset using Guid(61b13f4751b0bf3419c2c94c71b7e2ff) (NativeFormatImporter) -> (artifact id: 'c51e4b9ace661eaaf5617941c259dd96') in 0.0061153 seconds
-Start importing Assets/Generated/Meshes/Nature/GrassChunk_13.asset using Guid(22811408fedf6dd4f8e31771e38c6ac0) (NativeFormatImporter) -> (artifact id: '9e23fad18688f10d9712ce14c5e7323d') in 0.0072849 seconds
-Start importing Assets/Generated/Meshes/Nature/ForestChunk_7.asset using Guid(921e108473f8391438e40ccf8c9c339f) (NativeFormatImporter) -> (artifact id: '3d6a4f3ef860a52e57d93ad12532a3e3') in 0.0078745 seconds
-Start importing Assets/Generated/Meshes/Nature/ForestChunk_18.asset using Guid(b2c35d53c533db747b6626e7593d000e) (NativeFormatImporter) -> (artifact id: '76cf659964fba51d48f29730b6052df4') in 0.0078849 seconds
-Start importing Assets/Generated/Meshes/Nature/ForestChunk_16.asset using Guid(b24c902c6e7774a49a2c336923aaf1ef) (NativeFormatImporter) -> (artifact id: '181dd0aa1ca5b83401215e814fea55c4') in 0.0060523 seconds
-Start importing Assets/Generated/Meshes/Nature/ForestChunk_14.asset using Guid(e3a13a2ad2d45844a9b2ae3f7c4e90b4) (NativeFormatImporter) -> (artifact id: 'a14c46981e4162bb0fa6f0d8ed32c8d0') in 0.0067663 seconds
-Start importing Assets/Generated/Meshes/Nature/ForestChunk_0.asset using Guid(1462183e3ef23b7479b8f25baba2a54c) (NativeFormatImporter) -> (artifact id: '8545cbdc4414e0f419759de63a8b9234') in 0.0072402 seconds
-Start importing Assets/Generated/Meshes/Nature/GrassChunk_6.asset using Guid(64f21fda580c5f7418a4c5d6bbf1e658) (NativeFormatImporter) -> (artifact id: 'ba39575035f731f0779a7f79a4793a48') in 0.0352441 seconds
-Start importing Assets/Generated/Meshes/Nature/Shrub_A_LOD0.asset using Guid(94f9f66aef89011479db08facd52969a) (NativeFormatImporter) -> (artifact id: '9c1be26fa99add2ee77c4c11cb719e1c') in 0.0061424 seconds
-Start importing Assets/Generated/Meshes/Nature/ForestChunk_5.asset using Guid(c4aeed2754adbaa459e4798e361b8882) (NativeFormatImporter) -> (artifact id: '86ee6b583b08d39d9b8adba12cc7051d') in 0.0060634 seconds
-Start importing Assets/Generated/Meshes/Nature/Conifer_B_LOD0.asset using Guid(e4b6324621019d94aa2b8201cc93c92d) (NativeFormatImporter) -> (artifact id: '4d1206f97dac1f3ee6b044bc4ac5159b') in 0.005838 seconds
-Start importing Assets/Generated/Meshes/Nature/ForestChunk_9.asset using Guid(e45f6565673d9714ea70387f8e10a68b) (NativeFormatImporter) -> (artifact id: '8ffb67c67cf6486e33c48cc0115c7a3f') in 0.0058942 seconds
-Start importing Assets/Generated/Meshes/Terrain_V2.asset using Guid(053d55804906efd48a254766ce49da3e) (NativeFormatImporter) -> (artifact id: '570d3bf8fc29d3d50ecef1737437416c') in 0.0137589 seconds
-Start importing Assets/Generated/Meshes/Nature/ForestChunk_15.asset using Guid(55a7cbf546f584e48806f62b2cdd127b) (NativeFormatImporter) -> (artifact id: '3f3263a215bfc8a5bca865e42eba8b2f') in 0.0075272 seconds
-Start importing Assets/Generated/Meshes/Nature/ForestChunk_6.asset using Guid(55ef26381d5d54543a944b9e4406b67e) (NativeFormatImporter) -> (artifact id: '0c153a40b4889baeece46d3e3637358c') in 0.0065255 seconds
-Start importing Assets/Generated/Meshes/Nature/GrassChunk_14.asset using Guid(85298091623f03d438df1a985d545932) (NativeFormatImporter) -> (artifact id: 'bf75c3ee0ecf6137b056cb6605ea5bc2') in 0.0067909 seconds
-Start importing Assets/Generated/Meshes/Nature/Rock_B_LOD0.asset using Guid(b5a6e2d32da14d941b199f06c7b595b8) (NativeFormatImporter) -> (artifact id: 'dc40b6b9c9fd3e3156b3fe4612961512') in 0.006263 seconds
-Start importing Assets/Generated/Meshes/Nature/Broadleaf_B_LOD0.asset using Guid(e51647b5eaa2acd4caa3d7b17ffa19da) (NativeFormatImporter) -> (artifact id: '6515be249cdf656ce075b3a00b54ef23') in 0.0057586 seconds
-Start importing Assets/Generated/Meshes/Nature/Shrub_A_LOD1.asset using Guid(a6f3502cae6d7b54381a2574c20f168a) (NativeFormatImporter) -> (artifact id: '14270b373ffbcc0108eb6560b32dbffa') in 0.006828 seconds
-Start importing Assets/Generated/Meshes/Nature/GrassChunk_9.asset using Guid(b6d28b55d5f0e78438543ca48461164c) (NativeFormatImporter) -> (artifact id: '6e281a0d880488cfee0f5e12fca56cbc') in 0.0068396 seconds
-Start importing Assets/Generated/Meshes/FieldWheel_V25_LOD0.asset using Guid(a7553e1e014e49f4abd285b544969cfe) (NativeFormatImporter) -> (artifact id: 'ee8ab7ef964864e826309a306e7a645e') in 0.0212215 seconds
-Start importing Assets/Generated/Meshes/Nature/Conifer_B_LOD2.asset using Guid(b75408fa8ef22f84abf75e233d701f58) (NativeFormatImporter) -> (artifact id: '28451a0e98547081e2d68ae95c782481') in 0.006162 seconds
-Start importing Assets/Generated/Meshes/Nature/Rock_B_LOD1.asset using Guid(e7c7ed71c40f34540bc219cb4cd9f8a7) (NativeFormatImporter) -> (artifact id: 'd25e90920e301e740031903c83feb853') in 0.0056318 seconds
-Start importing Assets/Generated/Meshes/Nature/Rock_A_LOD2.asset using Guid(f7f7315859441fa46a642f5db06e90f0) (NativeFormatImporter) -> (artifact id: '5a76511b4ecfaa14e6e3a0b9f108c867') in 0.0060984 seconds
-Start importing Assets/Generated/Meshes/Nature/Sign_1.asset using Guid(8802d2f87ca4a9c48a1aefa077188e76) (NativeFormatImporter) -> (artifact id: '7d981a109a7114a4fe7f88c91074e1c9') in 0.0069086 seconds
-Start importing Assets/Generated/Meshes/Mountains_V2.asset using Guid(19a516d177b83de4c9c18806740438f3) (NativeFormatImporter) -> (artifact id: '286ad58299fea6195891a3932483523d') in 0.0057902 seconds
-Start importing Assets/Generated/Meshes/Nature/ForestChunk_3.asset using Guid(3953f1cd69d163f41befdea91a0098d2) (NativeFormatImporter) -> (artifact id: 'dcca8a669d1d01e45d998721df574597') in 0.0057649 seconds
-Start importing Assets/Generated/Meshes/Nature/GrassChunk_2.asset using Guid(a90edfe211a5d9c439767154b37f7cf2) (NativeFormatImporter) -> (artifact id: 'c682315f9d7133b0580cc4ac23cbc2f0') in 0.0241264 seconds
-Start importing Assets/Generated/Meshes/Nature/Rock_A_LOD1.asset using Guid(e9301438bc6c823469948ea563e16028) (NativeFormatImporter) -> (artifact id: '85481d68ea8e6c57a7d72b290e77875b') in 0.0310634 seconds
-Start importing Assets/Generated/Meshes/Nature/Sign_0.asset using Guid(2a378312294d58447a8dc72489130c9f) (NativeFormatImporter) -> (artifact id: '18361eea5296e2926918d9c0f5ba0a8d') in 0.0070285 seconds
-Start importing Assets/Generated/Meshes/Nature/Sign_2.asset using Guid(7a1d166ba241264468db2c0756a3a213) (NativeFormatImporter) -> (artifact id: '4162a32979b2bcdf87b8a10cdd6c1a60') in 0.0060964 seconds
-Start importing Assets/Generated/Meshes/Nature/Broadleaf_A_LOD0.asset using Guid(da4c75f3c5e19fc4d8f3f720b476d547) (NativeFormatImporter) -> (artifact id: '5d8005e51671b82d6e6f07da11b68fc7') in 0.01735 seconds
-Start importing Assets/Generated/Meshes/Nature/Broadleaf_A_LOD1.asset using Guid(eafaa8d259e30c441b6dfcf375347992) (NativeFormatImporter) -> (artifact id: '9d4b9369fb18bce5d550ff73aa86a63d') in 0.0055945 seconds
-Start importing Assets/Generated/Meshes/Nature/ForestChunk_1.asset using Guid(0b92ce34cbe1159459aeef72f9081432) (NativeFormatImporter) -> (artifact id: '10f76a9a1a2eaee177b0fb41220d80f0') in 0.0071708 seconds
-Start importing Assets/Generated/Meshes/Nature/Conifer_A_LOD2.asset using Guid(1b2ee4e73457fdd40a9a1d049f73f411) (NativeFormatImporter) -> (artifact id: '8c7b8c876475d45af3f8cf9a196d85ba') in 0.0062718 seconds
-Start importing Assets/Generated/Meshes/Nature/Conifer_A_LOD0.asset using Guid(9b7fdb677bb29384ba679bcee5a16d7a) (NativeFormatImporter) -> (artifact id: '4eea897083100d1ea9854a43822301d7') in 0.0060713 seconds
-Start importing Assets/Generated/Meshes/Nature/ForestChunk_13.asset using Guid(bb6470784ce3f0c4ab298c788a086329) (NativeFormatImporter) -> (artifact id: '1093617161fe4d4f8511c6bf3a73d0dc') in 0.0066346 seconds
-Start importing Assets/Generated/Meshes/Puddles_V2.asset using Guid(cc9ddfe42acb5964dac9c6d387c1e4d0) (NativeFormatImporter) -> (artifact id: '84e4459866cbb7b87ba0dcabf7841952') in 0.006643 seconds
-Start importing Assets/Generated/Meshes/Nature/ForestChunk_17.asset using Guid(dcf3940795a46a44b99ffda5d0648cd3) (NativeFormatImporter) -> (artifact id: '1989b6cc31efe3f575a97ee3b81d0f4e') in 0.006448 seconds
-Start importing Assets/Generated/Meshes/Nature/GrassChunk_5.asset using Guid(ec850abeb60c6ed4dbe4e8a492f6ada5) (NativeFormatImporter) -> (artifact id: 'bd3b7b8e2f901489a300e01cbe0fa5e7') in 0.0057095 seconds
-Start importing Assets/Generated/Meshes/Nature/ForestChunk_10.asset using Guid(4d47d5ecc1ca16e4a9634e12640029e1) (NativeFormatImporter) -> (artifact id: 'e53f01b3986022c1c1db0b304803686d') in 0.0058344 seconds
-Start importing Assets/Generated/Meshes/RoadNetwork_V2.asset using Guid(6d4b4b7849e3fdb47979166f00459c99) (NativeFormatImporter) -> (artifact id: '134be723f26bdc2343d416f6ce2d8d04') in 0.0071701 seconds
-Start importing Assets/Generated/Meshes/Nature/GrassChunk_1.asset using Guid(dda379afdf930674c80a8b3a78efc527) (NativeFormatImporter) -> (artifact id: 'aed3e01032077c8944e30bcce4c81185') in 0.0054517 seconds
-Start importing Assets/Generated/Meshes/Nature/Broadleaf_A_LOD2.asset using Guid(dd8c64a5fc31e9f4e99d7afc77154af4) (NativeFormatImporter) -> (artifact id: '9073347667ab68ce7a4de8db7229ad05') in 0.0054987 seconds
-Start importing Assets/Generated/Meshes/Nature/ForestChunk_2.asset using Guid(1e66c47a044b47945b07ee1d0a58bbb6) (NativeFormatImporter) -> (artifact id: '8d0d520be4ee265babcd4640effd544c') in 0.0058642 seconds
-Start importing Assets/Generated/Meshes/Nature/Broadleaf_B_LOD1.asset using Guid(2fff02b377399614fb9fb729290f6be0) (NativeFormatImporter) -> (artifact id: '100b20f70296e2111c9221a5b45a380b') in 0.0056705 seconds
-Start importing Assets/Generated/Meshes/Nature/GrassChunk_10.asset using Guid(5ffdc6e3f6c3c224496214abdf029e45) (NativeFormatImporter) -> (artifact id: '4bd4ec82cf9089682d55a80e62a0ea68') in 0.0058043 seconds
-Start importing Assets/Generated/Meshes/Nature/GrassChunk_17.asset using Guid(7f70708169481ea49ac4a35f9149c285) (NativeFormatImporter) -> (artifact id: 'b885aa081d706ee160e833e2e2453914') in 0.0059506 seconds
-Start importing Assets/Generated/Meshes/Nature/Conifer_B_LOD1.asset using Guid(af95d9f0d6fbd72459c3d1ff4e362f68) (NativeFormatImporter) -> (artifact id: '64ba539826116daa5ceef77e0b401b5d') in 0.0049732 seconds
-Start importing Assets/Generated/Meshes/Nature/Conifer_A_LOD1.asset using Guid(ff1b6f2dfdd75f944bfb575bc537a630) (NativeFormatImporter) -> (artifact id: '7bb41fd4d592dc07a4dee45549b5966f') in 0.0050552 seconds
-Refreshing native plugins compatible for Editor in 0.93 ms, found 2 plugins.
+Start importing Assets/Generated/Meshes/Nature/Log_A.asset using Guid(105b592290e066a4d859f48da1712208) (NativeFormatImporter) -> (artifact id: '5dc22dbe6862ff8c48ab44a1dc7ef462') in 0.0094493 seconds
+Start importing Assets/Generated/Meshes/Nature/ForestChunk_4.asset using Guid(30bebfbe773795648962522c0069d3cb) (NativeFormatImporter) -> (artifact id: 'a833b3cdf821f3753233618fc67b8a72') in 0.0217024 seconds
+Start importing Assets/Generated/Meshes/Nature/ForestChunk_8.asset using Guid(501ccd1cfe3419f4d847e653184f4e10) (NativeFormatImporter) -> (artifact id: '07b97533335db26429d3a6f8e524723e') in 0.0072662 seconds
+Start importing Assets/Generated/Meshes/Nature/Rock_A_LOD0.asset using Guid(802e6037b88e7d1469955ae1a95bb497) (NativeFormatImporter) -> (artifact id: '31c78fdee57bf56a4263f0039667b5f8') in 0.0062072 seconds
+Start importing Assets/Generated/Meshes/FieldBody_V25_LOD0.asset using Guid(909d4c5b6c31e8144840e27d7d2299f5) (NativeFormatImporter) -> (artifact id: 'd40d35482468ca177dac942bd011ed74') in 0.0079804 seconds
+Start importing Assets/Generated/Meshes/Nature/ForestChunk_19.asset using Guid(21b2c1d8e68a8cb4fa6d3864ceb69b70) (NativeFormatImporter) -> (artifact id: '5406e5e1a31424b45c2a32d38a8b391b') in 0.0065915 seconds
+Start importing Assets/Generated/Meshes/Nature/ForestChunk_12.asset using Guid(313f0f97ed656314fac64dc095b5e533) (NativeFormatImporter) -> (artifact id: '04ae5152f4053ead27615cd1d1f5f344') in 0.0061252 seconds
+Start importing Assets/Generated/Meshes/Nature/Broadleaf_B_LOD2.asset using Guid(51d9947ba1994cc47ae609aac2f7e500) (NativeFormatImporter) -> (artifact id: '873a2afc12cc2286dc1e82474cbd404c') in 0.0059607 seconds
+Start importing Assets/Generated/Meshes/Nature/ForestChunk_11.asset using Guid(61b13f4751b0bf3419c2c94c71b7e2ff) (NativeFormatImporter) -> (artifact id: 'a68d2a12b0b6144e2f549f743cff78a4') in 0.0061943 seconds
+Start importing Assets/Generated/Meshes/Nature/GrassChunk_13.asset using Guid(22811408fedf6dd4f8e31771e38c6ac0) (NativeFormatImporter) -> (artifact id: '98498a38861ce89078ce28de530a2b48') in 0.006124 seconds
+Start importing Assets/Generated/Meshes/Nature/ForestChunk_7.asset using Guid(921e108473f8391438e40ccf8c9c339f) (NativeFormatImporter) -> (artifact id: '5cf36acc1701a11b0517830855cdc257') in 0.0065639 seconds
+Start importing Assets/Generated/Meshes/Nature/ForestChunk_18.asset using Guid(b2c35d53c533db747b6626e7593d000e) (NativeFormatImporter) -> (artifact id: 'd9845b145914553afab482d0294d3cf1') in 0.0070065 seconds
+Start importing Assets/Generated/Meshes/Nature/ForestChunk_16.asset using Guid(b24c902c6e7774a49a2c336923aaf1ef) (NativeFormatImporter) -> (artifact id: '68ad866fd8383e44209821631c9cc111') in 0.0059796 seconds
+Start importing Assets/Generated/Meshes/Nature/ForestChunk_14.asset using Guid(e3a13a2ad2d45844a9b2ae3f7c4e90b4) (NativeFormatImporter) -> (artifact id: '2370087f30ec301b5b6c6e7aa6f2dfcc') in 0.0062834 seconds
+Start importing Assets/Generated/Meshes/Nature/ForestChunk_0.asset using Guid(1462183e3ef23b7479b8f25baba2a54c) (NativeFormatImporter) -> (artifact id: '3bed5c712552b0aa23098db966dfd545') in 0.0063078 seconds
+Start importing Assets/Generated/Meshes/Nature/GrassChunk_6.asset using Guid(64f21fda580c5f7418a4c5d6bbf1e658) (NativeFormatImporter) -> (artifact id: '89c4e82838d7dd7df93048ce8cd0c842') in 0.0200295 seconds
+Start importing Assets/Generated/Meshes/Nature/Shrub_A_LOD0.asset using Guid(94f9f66aef89011479db08facd52969a) (NativeFormatImporter) -> (artifact id: '9c1be26fa99add2ee77c4c11cb719e1c') in 0.0082897 seconds
+Start importing Assets/Generated/Meshes/Nature/ForestChunk_5.asset using Guid(c4aeed2754adbaa459e4798e361b8882) (NativeFormatImporter) -> (artifact id: '3901a15c1cd3bf43d01dfacad97e1635') in 0.0225137 seconds
+Start importing Assets/Generated/Meshes/Nature/Conifer_B_LOD0.asset using Guid(e4b6324621019d94aa2b8201cc93c92d) (NativeFormatImporter) -> (artifact id: '4d1206f97dac1f3ee6b044bc4ac5159b') in 0.0084288 seconds
+Start importing Assets/Generated/Meshes/Nature/ForestChunk_9.asset using Guid(e45f6565673d9714ea70387f8e10a68b) (NativeFormatImporter) -> (artifact id: '7872d9d80cc30ac7b3623bfff50960dc') in 0.0214863 seconds
+Start importing Assets/Generated/Meshes/Terrain_V2.asset using Guid(053d55804906efd48a254766ce49da3e) (NativeFormatImporter) -> (artifact id: '31e5e2581712be3073247d0111300971') in 0.0095551 seconds
+Start importing Assets/Generated/Meshes/Nature/ForestChunk_15.asset using Guid(55a7cbf546f584e48806f62b2cdd127b) (NativeFormatImporter) -> (artifact id: '037ed603c405e030ad7db5e1acce9a7a') in 0.0058292 seconds
+Start importing Assets/Generated/Meshes/Nature/ForestChunk_6.asset using Guid(55ef26381d5d54543a944b9e4406b67e) (NativeFormatImporter) -> (artifact id: '56a869ab734f297f7ce68ecb1b56aad3') in 0.0056671 seconds
+Start importing Assets/Generated/Meshes/Nature/GrassChunk_14.asset using Guid(85298091623f03d438df1a985d545932) (NativeFormatImporter) -> (artifact id: '8c5088a304d97d59782dad7a3bcdfd81') in 0.006749 seconds
+Start importing Assets/Generated/Meshes/Nature/Rock_B_LOD0.asset using Guid(b5a6e2d32da14d941b199f06c7b595b8) (NativeFormatImporter) -> (artifact id: 'dc40b6b9c9fd3e3156b3fe4612961512') in 0.0059156 seconds
+Start importing Assets/Generated/Meshes/Nature/Broadleaf_B_LOD0.asset using Guid(e51647b5eaa2acd4caa3d7b17ffa19da) (NativeFormatImporter) -> (artifact id: '6515be249cdf656ce075b3a00b54ef23') in 0.0055794 seconds
+Start importing Assets/Generated/Meshes/Nature/Shrub_A_LOD1.asset using Guid(a6f3502cae6d7b54381a2574c20f168a) (NativeFormatImporter) -> (artifact id: '14270b373ffbcc0108eb6560b32dbffa') in 0.0054818 seconds
+Start importing Assets/Generated/Meshes/Nature/GrassChunk_9.asset using Guid(b6d28b55d5f0e78438543ca48461164c) (NativeFormatImporter) -> (artifact id: 'cac6aa3b6ae7cfbb8f308c81c2875d51') in 0.0066728 seconds
+Start importing Assets/Generated/Meshes/FieldWheel_V25_LOD0.asset using Guid(a7553e1e014e49f4abd285b544969cfe) (NativeFormatImporter) -> (artifact id: '3d8bacfa1a11f7b11ad4a8d4847e4bd0') in 0.0077197 seconds
+Start importing Assets/Generated/Meshes/Nature/Conifer_B_LOD2.asset using Guid(b75408fa8ef22f84abf75e233d701f58) (NativeFormatImporter) -> (artifact id: '28451a0e98547081e2d68ae95c782481') in 0.0069716 seconds
+Start importing Assets/Generated/Meshes/Nature/Rock_B_LOD1.asset using Guid(e7c7ed71c40f34540bc219cb4cd9f8a7) (NativeFormatImporter) -> (artifact id: 'd25e90920e301e740031903c83feb853') in 0.0052916 seconds
+Start importing Assets/Generated/Meshes/Nature/Rock_A_LOD2.asset using Guid(f7f7315859441fa46a642f5db06e90f0) (NativeFormatImporter) -> (artifact id: '5a76511b4ecfaa14e6e3a0b9f108c867') in 0.0059825 seconds
+Start importing Assets/Generated/Meshes/Nature/Sign_1.asset using Guid(8802d2f87ca4a9c48a1aefa077188e76) (NativeFormatImporter) -> (artifact id: '7d981a109a7114a4fe7f88c91074e1c9') in 0.0053831 seconds
+Start importing Assets/Generated/Meshes/Mountains_V2.asset using Guid(19a516d177b83de4c9c18806740438f3) (NativeFormatImporter) -> (artifact id: '286ad58299fea6195891a3932483523d') in 0.0059223 seconds
+Start importing Assets/Generated/Meshes/Nature/ForestChunk_3.asset using Guid(3953f1cd69d163f41befdea91a0098d2) (NativeFormatImporter) -> (artifact id: '84f7969fdb14c8bdf9e0aeb09b557229') in 0.0061655 seconds
+Start importing Assets/Generated/Meshes/Nature/GrassChunk_2.asset using Guid(a90edfe211a5d9c439767154b37f7cf2) (NativeFormatImporter) -> (artifact id: '5da98762d4b93d92c5d6b8533a808ce4') in 0.0266127 seconds
+Start importing Assets/Generated/Meshes/Nature/Rock_A_LOD1.asset using Guid(e9301438bc6c823469948ea563e16028) (NativeFormatImporter) -> (artifact id: '85481d68ea8e6c57a7d72b290e77875b') in 0.0062738 seconds
+Start importing Assets/Generated/Meshes/Nature/Sign_0.asset using Guid(2a378312294d58447a8dc72489130c9f) (NativeFormatImporter) -> (artifact id: '18361eea5296e2926918d9c0f5ba0a8d') in 0.0067843 seconds
+Start importing Assets/Generated/Meshes/Nature/Sign_2.asset using Guid(7a1d166ba241264468db2c0756a3a213) (NativeFormatImporter) -> (artifact id: '4162a32979b2bcdf87b8a10cdd6c1a60') in 0.0058298 seconds
+Start importing Assets/Generated/Meshes/Nature/Broadleaf_A_LOD0.asset using Guid(da4c75f3c5e19fc4d8f3f720b476d547) (NativeFormatImporter) -> (artifact id: '5d8005e51671b82d6e6f07da11b68fc7') in 0.0065668 seconds
+Start importing Assets/Generated/Meshes/Nature/Broadleaf_A_LOD1.asset using Guid(eafaa8d259e30c441b6dfcf375347992) (NativeFormatImporter) -> (artifact id: '9d4b9369fb18bce5d550ff73aa86a63d') in 0.005768 seconds
+Start importing Assets/Generated/Meshes/Nature/ForestChunk_1.asset using Guid(0b92ce34cbe1159459aeef72f9081432) (NativeFormatImporter) -> (artifact id: 'c9bd85c3b4769754e6b8fcb7e6d0fefc') in 0.0061015 seconds
+Start importing Assets/Generated/Meshes/Nature/Conifer_A_LOD2.asset using Guid(1b2ee4e73457fdd40a9a1d049f73f411) (NativeFormatImporter) -> (artifact id: '8c7b8c876475d45af3f8cf9a196d85ba') in 0.0231434 seconds
+Start importing Assets/Generated/Meshes/Nature/Conifer_A_LOD0.asset using Guid(9b7fdb677bb29384ba679bcee5a16d7a) (NativeFormatImporter) -> (artifact id: '4eea897083100d1ea9854a43822301d7') in 0.006753 seconds
+Start importing Assets/Generated/Meshes/Nature/ForestChunk_13.asset using Guid(bb6470784ce3f0c4ab298c788a086329) (NativeFormatImporter) -> (artifact id: '886c6639cd9e8f8a2fa41f55f2801b8a') in 0.005913 seconds
+Start importing Assets/Generated/Meshes/Puddles_V2.asset using Guid(cc9ddfe42acb5964dac9c6d387c1e4d0) (NativeFormatImporter) -> (artifact id: '84e4459866cbb7b87ba0dcabf7841952') in 0.0060085 seconds
+Start importing Assets/Generated/Meshes/Nature/ForestChunk_17.asset using Guid(dcf3940795a46a44b99ffda5d0648cd3) (NativeFormatImporter) -> (artifact id: '537103e426b6bf3c05c158dbcce95e43') in 0.0072851 seconds
+Start importing Assets/Generated/Meshes/Nature/GrassChunk_5.asset using Guid(ec850abeb60c6ed4dbe4e8a492f6ada5) (NativeFormatImporter) -> (artifact id: '70a72e47febb2a8a7b01bbbcac308dcc') in 0.019955 seconds
+Start importing Assets/Generated/Meshes/Nature/ForestChunk_10.asset using Guid(4d47d5ecc1ca16e4a9634e12640029e1) (NativeFormatImporter) -> (artifact id: 'ae5c0d5388ee7545be0963c340f3f4f7') in 0.0072436 seconds
+Start importing Assets/Generated/Meshes/RoadNetwork_V2.asset using Guid(6d4b4b7849e3fdb47979166f00459c99) (NativeFormatImporter) -> (artifact id: '6c233dff81fc8722a04063aa87958a97') in 0.0230012 seconds
+Start importing Assets/Generated/Meshes/Nature/GrassChunk_1.asset using Guid(dda379afdf930674c80a8b3a78efc527) (NativeFormatImporter) -> (artifact id: 'd7108a2fc3417acd59e415b06e01c8ac') in 0.0074341 seconds
+Start importing Assets/Generated/Meshes/Nature/Broadleaf_A_LOD2.asset using Guid(dd8c64a5fc31e9f4e99d7afc77154af4) (NativeFormatImporter) -> (artifact id: '9073347667ab68ce7a4de8db7229ad05') in 0.0233971 seconds
+Start importing Assets/Generated/Meshes/Nature/ForestChunk_2.asset using Guid(1e66c47a044b47945b07ee1d0a58bbb6) (NativeFormatImporter) -> (artifact id: '583f663e39a1dff4d824426bbf78a43e') in 0.0072804 seconds
+Start importing Assets/Generated/Meshes/Nature/Broadleaf_B_LOD1.asset using Guid(2fff02b377399614fb9fb729290f6be0) (NativeFormatImporter) -> (artifact id: '100b20f70296e2111c9221a5b45a380b') in 0.0061384 seconds
+Start importing Assets/Generated/Meshes/Nature/GrassChunk_10.asset using Guid(5ffdc6e3f6c3c224496214abdf029e45) (NativeFormatImporter) -> (artifact id: '4770bf6deb72fc2ff6c1334713972008') in 0.0062039 seconds
+Start importing Assets/Generated/Meshes/Nature/GrassChunk_17.asset using Guid(7f70708169481ea49ac4a35f9149c285) (NativeFormatImporter) -> (artifact id: '8596d72c7948b0843fb8de76beeddcf8') in 0.0068082 seconds
+Start importing Assets/Generated/Meshes/Nature/Conifer_B_LOD1.asset using Guid(af95d9f0d6fbd72459c3d1ff4e362f68) (NativeFormatImporter) -> (artifact id: '64ba539826116daa5ceef77e0b401b5d') in 0.0065876 seconds
+Start importing Assets/Generated/Meshes/Nature/Conifer_A_LOD1.asset using Guid(ff1b6f2dfdd75f944bfb575bc537a630) (NativeFormatImporter) -> (artifact id: '7bb41fd4d592dc07a4dee45549b5966f') in 0.0068093 seconds
+Refreshing native plugins compatible for Editor in 0.97 ms, found 2 plugins.
 Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=e5838e2a44622b344ab23dd9ab50e752): Total: 0.544 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=ef7a037b01125c34ab0d84299b689825): Total: 0.595 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
 	Summary:
 		Imports: total=58 (actual=58, local cache=0, cache server=0)
-		Asset DB Process Time: managed=2 ms, native=532 ms
-		Asset DB Callback time: managed=1 ms, native=8 ms
+		Asset DB Process Time: managed=2 ms, native=582 ms
+		Asset DB Callback time: managed=0 ms, native=9 ms
 		Scripting: domain reloads=0, domain reload time=0 ms, compile time=0 ms, other=0 ms
-		Project Asset Count: scripts=77, non-scripts=159
-		Asset File Changes: new=0, changed=1, moved=0, deleted=0
+		Project Asset Count: scripts=79, non-scripts=163
+		Asset File Changes: new=0, changed=0, moved=0, deleted=0
 		Scan Filter Count: 62
 	InvokeCustomDependenciesCallbacks: 0.000ms
-	InvokePackagesCallback: 0.001ms
-	ApplyChangesToAssetFolders: 0.022ms
-	Scan: 40.639ms
-	OnSourceAssetsModified: 0.952ms
-	CategorizeAssetsWithTransientArtifact: 0.011ms
-	ProcessAssetsWithTransientArtifactChanges: 0.002ms
-	CategorizeAssets: 0.117ms
-	ImportOutOfDateAssets: 492.811ms (0.031ms without children)
-		ImportManagerImport: 492.356ms (1.327ms without children)
-			ImportInProcess: 490.891ms
-			UpdateCategorizedAssets: 0.138ms
+	InvokePackagesCallback: 0.000ms
+	ApplyChangesToAssetFolders: 0.025ms
+	Scan: 40.777ms
+	OnSourceAssetsModified: 0.000ms
+	CategorizeAssetsWithTransientArtifact: 0.010ms
+	ProcessAssetsWithTransientArtifactChanges: 0.003ms
+	CategorizeAssets: 0.083ms
+	ImportOutOfDateAssets: 542.800ms (0.023ms without children)
+		ImportManagerImport: 542.371ms (1.335ms without children)
+			ImportInProcess: 540.895ms
+			UpdateCategorizedAssets: 0.141ms
 		ReloadNativeAssets: 0.035ms
-		UnloadImportedAssets: 0.224ms
-		ReloadImportedAssets: 0.012ms
+		UnloadImportedAssets: 0.201ms
+		ReloadImportedAssets: 0.014ms
 		EnsureUptoDateAssetsAreRegisteredWithGuidPM: 0.017ms
-		InitializingProgressBar: 0.004ms
-		PostProcessAllAssetNotificationsAddChangedAssets: 0.001ms
+		InitializingProgressBar: 0.005ms
+		PostProcessAllAssetNotificationsAddChangedAssets: 0.000ms
 		OnDemandSchedulerStart: 0.133ms
-	PostProcessAllAssets: 2.193ms
-	Hotreload: 6.654ms
-	GatherAllCurrentPrimaryArtifactRevisions: 0.009ms
-	UnloadStreamsBegin: 0.058ms
-	PersistCurrentRevisions: 0.045ms
+	PostProcessAllAssets: 2.825ms
+	Hotreload: 7.645ms
+	GatherAllCurrentPrimaryArtifactRevisions: 0.012ms
+	UnloadStreamsBegin: 0.067ms
+	PersistCurrentRevisions: 0.005ms
 	UnloadStreamsEnd: 0.000ms
-	Untracked: 0.983ms
+	Untracked: 1.046ms
 
-Start importing Assets/Scenes/ForestPatrolV2.unity using Guid(3ceebf7f9a8038b44a22d7dec887cf84) (DefaultImporter) -> (artifact id: '69a537e723f9e56d83f77f27f33b34a9') in 0.0010495 seconds
-Refreshing native plugins compatible for Editor in 1.08 ms, found 2 plugins.
+Start importing Assets/Scenes/ForestPatrolV2.unity using Guid(3ceebf7f9a8038b44a22d7dec887cf84) (DefaultImporter) -> (artifact id: '870d03c6f3630812d8af62976751fa06') in 0.001109 seconds
+Refreshing native plugins compatible for Editor in 1.11 ms, found 2 plugins.
 Preloading 0 native plugins for Editor in 0.00 ms.
-Asset Pipeline Refresh (id=630ed9f5d4fac4d41a3b1d615dc77825): Total: 0.024 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
-Asset Pipeline Refresh (id=88aa1ac60bd808d4e9489661a7c1157e): Total: 0.066 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=94ff7d24eba0dbe45af9515d01b8ecb8): Total: 0.029 seconds - Initiated by StopAssetImportingV2(NoUpdateAssetOptions)
+Asset Pipeline Refresh (id=5a405066ed1b78744b17adda87e14616): Total: 0.036 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
 [PatrolV2Builder] === BuildAll complete: Assets/Scenes/ForestPatrolV2.unity ===
 UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
 UnityEngine.StackTraceUtility:ExtractStackTrace ()
@@ -670,42 +696,42 @@ UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOpt
 UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
 UnityEngine.Logger:Log (UnityEngine.LogType,object)
 UnityEngine.Debug:Log (object)
-PatrolV2.EditorTools.PatrolV2Builder:BuildAll () (at Assets/Editor/PatrolV2Builder.cs:137)
-PatrolV2.EditorTools.PatrolV2Builder:BuildAllAndPlayer () (at Assets/Editor/PatrolV2Builder.cs:149)
+PatrolV2.EditorTools.PatrolV2Builder:BuildAll () (at Assets/Editor/PatrolV2Builder.cs:138)
+PatrolV2.EditorTools.PatrolV2Builder:BuildAllAndPlayer () (at Assets/Editor/PatrolV2Builder.cs:150)
 
-(Filename: Assets/Editor/PatrolV2Builder.cs Line: 137)
+(Filename: Assets/Editor/PatrolV2Builder.cs Line: 138)
 
 Starting: D:\G\ProfessionalSoftware\Editor\Data\Tools\BuildPipeline\bee_backend.exe --ipc --defer-dag-verification --dagfile="Library/Bee/1900b0aESkipCompile.dag" --continue-on-failure --profile="Library/Bee/backend1.traceevents" ScriptAssembliesAndTypeDB
 WorkingDir: D:/融合通信项目/07-开发/PatrolForestV22
 Total cache size 0
-ExitCode: 0 Duration: 0s116ms
-*** Tundra build success (0.07 seconds), 0 items updated, 3 evaluated
-Total cache size after purge 0, took 00:00:00.0077893
-Asset Pipeline Refresh (id=49f0fcac6d638a44e89daa8aa3c6b074): Total: 0.077 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
+ExitCode: 0 Duration: 0s122ms
+*** Tundra build success (0.08 seconds), 0 items updated, 3 evaluated
+Total cache size after purge 0, took 00:00:00.0075424
+Asset Pipeline Refresh (id=dfed22cbbd0c63841a52c46814e2e0f4): Total: 0.024 seconds - Initiated by RefreshV2(NoUpdateAssetOptions)
 [ScriptCompilation] Requested script compilation because: Recompiling scripts for player build.
 BuildPlayer: start building target 19
 Starting: D:\G\ProfessionalSoftware\Editor\Data\Tools\BuildPipeline\bee_backend.exe --ipc --defer-dag-verification --dagfile="Library/Bee/1900b0aP.dag" --continue-on-failure --profile="Library/Bee/backend1.traceevents" ScriptAssembliesAndTypeDB
 WorkingDir: D:/融合通信项目/07-开发/PatrolForestV22
 Total cache size 0
-ExitCode: 0 Duration: 0s152ms
+ExitCode: 0 Duration: 0s145ms
 [61/65      0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Assembly-CSharp.pdb
 [62/65      0s] CopyFiles Library/Bee/PlayerScriptAssemblies/Assembly-CSharp.dll
-*** Tundra build success (0.12 seconds), 2 items updated, 65 evaluated
-Total cache size after purge 0, took 00:00:00.0059591
+*** Tundra build success (0.11 seconds), 2 items updated, 65 evaluated
+Total cache size after purge 0, took 00:00:00.0058416
 Rebuilding Data files because Assets/Scenes/ForestPatrolV2.unity is dirty (hash)
 Opening scene 'Assets/Scenes/ForestPatrolV2.unity'
 Unloading 3 Unused Serialized files (Serialized files now loaded: 0)
 Loaded scene 'Assets/Scenes/ForestPatrolV2.unity'
-	Deserialize:            12.478 ms
-	Integration:            13.551 ms
-	Integration of assets:  0.017 ms
-	Thread Wait Time:       0.008 ms
-	Total Operation Time:   26.053 ms
-Unloading 47 unused Assets / (1.2 MB). Loaded Objects now: 5081.
-Memory consumption went from 108.9 MB to 107.8 MB.
-Total: 4.905600 ms (FindLiveObjects: 0.275100 ms CreateObjectMapping: 0.037500 ms MarkObjects: 4.167600 ms  DeleteObjects: 0.424800 ms)
+	Deserialize:            11.185 ms
+	Integration:            12.436 ms
+	Integration of assets:  0.016 ms
+	Thread Wait Time:       0.009 ms
+	Total Operation Time:   23.645 ms
+Unloading 37 unused Assets / (0.7 MB). Loaded Objects now: 5094.
+Memory consumption went from 111.5 MB to 110.8 MB.
+Total: 4.708000 ms (FindLiveObjects: 0.174700 ms CreateObjectMapping: 0.032600 ms MarkObjects: 4.227000 ms  DeleteObjects: 0.273300 ms)
 
-Created GICache directory at C:/Users/29376/AppData/LocalLow/Unity/Caches/GiCache. Took: 0.048s, timestamps: [14.813 - 14.862]
+Created GICache directory at C:/Users/29376/AppData/LocalLow/Unity/Caches/GiCache. Took: 0.049s, timestamps: [14.686 - 14.735]
 
 
 Mono dependencies included in the build
@@ -994,20 +1020,20 @@ Dependency assembly - System.Runtime.InteropServices.dll
 Dependency assembly - System.Reactive.Debugger.dll
 Dependency assembly - System.Security.Cryptography.Csp.dll
 
-Unloading 34 Unused Serialized files (Serialized files now loaded: 0)
-Unloading 331 unused Assets / (12.7 MB). Loaded Objects now: 680.
-Memory consumption went from 119.1 MB to 106.4 MB.
-Total: 6.290700 ms (FindLiveObjects: 0.036400 ms CreateObjectMapping: 0.007700 ms MarkObjects: 5.203400 ms  DeleteObjects: 1.042800 ms)
+Unloading 41 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 329 unused Assets / (14.0 MB). Loaded Objects now: 692.
+Memory consumption went from 134.2 MB to 120.2 MB.
+Total: 5.404300 ms (FindLiveObjects: 0.041000 ms CreateObjectMapping: 0.007900 ms MarkObjects: 4.477300 ms  DeleteObjects: 0.877400 ms)
 
 Unloading 0 Unused Serialized files (Serialized files now loaded: 0)
-Unloading 0 unused Assets / (0.8 MB). Loaded Objects now: 680.
-Memory consumption went from 106.2 MB to 105.4 MB.
-Total: 4.260400 ms (FindLiveObjects: 0.033400 ms CreateObjectMapping: 0.002700 ms MarkObjects: 4.221400 ms  DeleteObjects: 0.002500 ms)
+Unloading 0 unused Assets / (243.9 KB). Loaded Objects now: 692.
+Memory consumption went from 119.3 MB to 119.1 MB.
+Total: 3.435900 ms (FindLiveObjects: 0.029800 ms CreateObjectMapping: 0.003900 ms MarkObjects: 3.400100 ms  DeleteObjects: 0.001700 ms)
 
 Unloading 1 Unused Serialized files (Serialized files now loaded: 0)
-Unloading 186 unused Assets / (150.3 MB). Loaded Objects now: 680.
-Memory consumption went from 253.1 MB to 102.8 MB.
-Total: 18.231400 ms (FindLiveObjects: 0.042100 ms CreateObjectMapping: 0.008300 ms MarkObjects: 4.618700 ms  DeleteObjects: 13.561800 ms)
+Unloading 177 unused Assets / (149.9 MB). Loaded Objects now: 692.
+Memory consumption went from 265.3 MB to 115.4 MB.
+Total: 21.135600 ms (FindLiveObjects: 0.058700 ms CreateObjectMapping: 0.006900 ms MarkObjects: 4.777500 ms  DeleteObjects: 16.291300 ms)
 
 Compiling shader "Standard"
   Pass "FORWARD" (vp)
@@ -1108,31 +1134,31 @@ Compiling shader "Standard"
     After built-in stripping:   2
     After scriptable stripping: 2
     Processed in 0.00 seconds
-  Pass FORWARD (vp, d3d11) finished in 0.01 seconds. Local cache hits 32 (0.40s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass FORWARD (vp, d3d11) finished in 0.01 seconds. Local cache hits 32 (0.34s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass FORWARD (fp, d3d11) finished in 0.06 seconds. Local cache hits 24 (0.26s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass FORWARD (fp, d3d11) finished in 0.05 seconds. Local cache hits 24 (0.25s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass FORWARD_DELTA (vp, d3d11) finished in 0.06 seconds. Local cache hits 52 (0.61s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass FORWARD_DELTA (vp, d3d11) finished in 0.05 seconds. Local cache hits 52 (0.54s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass FORWARD_DELTA (fp, d3d11) finished in 0.02 seconds. Local cache hits 52 (0.59s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass FORWARD_DELTA (fp, d3d11) finished in 0.02 seconds. Local cache hits 52 (0.52s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass ShadowCaster (vp, d3d11) finished in 0.07 seconds. Local cache hits 2 (0.02s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass ShadowCaster (vp, d3d11) finished in 0.06 seconds. Local cache hits 2 (0.02s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
   Pass ShadowCaster (fp, d3d11) finished in 0.01 seconds. Local cache hits 2 (0.02s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass DEFERRED (vp, d3d11) finished in 0.07 seconds. Local cache hits 8 (0.10s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass DEFERRED (vp, d3d11) finished in 0.06 seconds. Local cache hits 8 (0.08s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass DEFERRED (fp, d3d11) finished in 0.02 seconds. Local cache hits 12 (0.13s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass DEFERRED (fp, d3d11) finished in 0.02 seconds. Local cache hits 12 (0.12s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass FORWARD (vp, d3d11) finished in 0.07 seconds. Local cache hits 32 (0.36s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass FORWARD (vp, d3d11) finished in 0.06 seconds. Local cache hits 32 (0.33s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass FORWARD (fp, d3d11) finished in 0.01 seconds. Local cache hits 24 (0.24s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass FORWARD (fp, d3d11) finished in 0.01 seconds. Local cache hits 24 (0.25s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass FORWARD_DELTA (vp, d3d11) finished in 0.06 seconds. Local cache hits 40 (0.45s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass FORWARD_DELTA (vp, d3d11) finished in 0.05 seconds. Local cache hits 40 (0.41s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass FORWARD_DELTA (fp, d3d11) finished in 0.02 seconds. Local cache hits 40 (0.41s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass FORWARD_DELTA (fp, d3d11) finished in 0.02 seconds. Local cache hits 40 (0.37s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass ShadowCaster (vp, d3d11) finished in 0.06 seconds. Local cache hits 2 (0.02s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass ShadowCaster (vp, d3d11) finished in 0.05 seconds. Local cache hits 2 (0.02s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
   Pass ShadowCaster (fp, d3d11) finished in 0.00 seconds. Local cache hits 2 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
@@ -1195,15 +1221,15 @@ Compiling shader "PatrolV2/Vegetation"
     After built-in stripping:   2
     After scriptable stripping: 2
     Processed in 0.00 seconds
-  Pass FORWARD (vp, d3d11) finished in 0.01 seconds. Local cache hits 16 (0.16s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass FORWARD (vp, d3d11) finished in 0.01 seconds. Local cache hits 16 (0.17s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass FORWARD (fp, d3d11) finished in 0.01 seconds. Local cache hits 8 (0.08s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass FORWARD (fp, d3d11) finished in 0.01 seconds. Local cache hits 8 (0.09s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass FORWARD (vp, d3d11) finished in 0.02 seconds. Local cache hits 26 (0.31s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass FORWARD (vp, d3d11) finished in 0.02 seconds. Local cache hits 26 (0.26s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass FORWARD (fp, d3d11) finished in 0.02 seconds. Local cache hits 26 (0.28s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass FORWARD (fp, d3d11) finished in 0.02 seconds. Local cache hits 26 (0.24s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass DEFERRED (vp, d3d11) finished in 0.02 seconds. Local cache hits 4 (0.05s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass DEFERRED (vp, d3d11) finished in 0.02 seconds. Local cache hits 4 (0.04s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
   Pass DEFERRED (fp, d3d11) finished in 0.01 seconds. Local cache hits 4 (0.04s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
@@ -1279,11 +1305,11 @@ Compiling shader "PatrolV2/Ground"
     Processed in 0.00 seconds
   Pass FORWARD (vp, d3d11) finished in 0.01 seconds. Local cache hits 16 (0.17s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass FORWARD (fp, d3d11) finished in 0.01 seconds. Local cache hits 8 (0.09s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass FORWARD (fp, d3d11) finished in 0.01 seconds. Local cache hits 8 (0.08s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass FORWARD (vp, d3d11) finished in 0.02 seconds. Local cache hits 26 (0.28s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass FORWARD (vp, d3d11) finished in 0.02 seconds. Local cache hits 26 (0.27s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass FORWARD (fp, d3d11) finished in 0.02 seconds. Local cache hits 26 (0.21s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass FORWARD (fp, d3d11) finished in 0.02 seconds. Local cache hits 26 (0.22s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
   Pass DEFERRED (vp, d3d11) finished in 0.02 seconds. Local cache hits 4 (0.04s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
@@ -1412,11 +1438,11 @@ Compiling shader "Legacy Shaders/Diffuse"
     After built-in stripping:   4
     After scriptable stripping: 4
     Processed in 0.00 seconds
-  Pass FORWARD (vp, d3d11) finished in 0.01 seconds. Local cache hits 16 (0.17s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass FORWARD (vp, d3d11) finished in 0.01 seconds. Local cache hits 16 (0.21s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass FORWARD (fp, d3d11) finished in 0.01 seconds. Local cache hits 8 (0.09s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass FORWARD (fp, d3d11) finished in 0.01 seconds. Local cache hits 8 (0.10s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass FORWARD (vp, d3d11) finished in 0.02 seconds. Local cache hits 10 (0.10s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass FORWARD (vp, d3d11) finished in 0.02 seconds. Local cache hits 10 (0.11s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
   Pass FORWARD (fp, d3d11) finished in 0.01 seconds. Local cache hits 10 (0.07s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
@@ -1598,7 +1624,11 @@ Compiling shader "Hidden/Internal-DepthNormalsTexture"
     Prepared data for serialisation in 0.00s
   Pass  (vp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (fp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (fp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+    Prepared data for serialisation in 0.00s
+  Pass  (vp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+    Prepared data for serialisation in 0.00s
+  Pass  (fp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
   Pass  (vp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
@@ -1612,15 +1642,11 @@ Compiling shader "Hidden/Internal-DepthNormalsTexture"
     Prepared data for serialisation in 0.00s
   Pass  (fp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (vp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (vp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (fp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (fp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (vp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
-    Prepared data for serialisation in 0.00s
-  Pass  (fp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
-    Prepared data for serialisation in 0.00s
-  Pass  (vp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (vp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
   Pass  (fp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
@@ -1701,7 +1727,7 @@ Compiling shader "Hidden/Internal-ScreenSpaceShadows"
     Prepared data for serialisation in 0.00s
   Pass  (vp, d3d11) finished in 0.01 seconds. Local cache hits 4 (0.04s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (fp, d3d11) finished in 0.01 seconds. Local cache hits 4 (0.04s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (fp, d3d11) finished in 0.01 seconds. Local cache hits 4 (0.03s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
 Serialized binary data for shader Hidden/Internal-ScreenSpaceShadows in 0.00s
     d3d11 (total internal programs: 32, unique: 20)
@@ -1818,9 +1844,9 @@ Compiling shader "Hidden/Internal-DeferredShading"
     After built-in stripping:   1
     After scriptable stripping: 1
     Processed in 0.00 seconds
-  Pass  (vp, d3d11) finished in 0.01 seconds. Local cache hits 26 (0.31s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (vp, d3d11) finished in 0.01 seconds. Local cache hits 26 (0.28s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (fp, d3d11) finished in 0.02 seconds. Local cache hits 26 (0.24s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (fp, d3d11) finished in 0.02 seconds. Local cache hits 26 (0.22s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
   Pass  (vp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
@@ -2356,9 +2382,9 @@ Compiling shader "Hidden/Internal-UIRDefault"
     After built-in stripping:   40
     After scriptable stripping: 40
     Processed in 0.00 seconds
-  Pass  (vp, d3d11) finished in 0.02 seconds. Local cache hits 40 (0.46s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (vp, d3d11) finished in 0.02 seconds. Local cache hits 40 (0.42s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (fp, d3d11) finished in 0.02 seconds. Local cache hits 40 (0.38s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (fp, d3d11) finished in 0.02 seconds. Local cache hits 40 (0.32s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
 Serialized binary data for shader Hidden/Internal-UIRDefault in 0.00s
     d3d11 (total internal programs: 80, unique: 80)
@@ -2752,39 +2778,39 @@ Compiling shader "Hidden/Internal-ODSWorldTexture"
     Prepared data for serialisation in 0.00s
   Pass  (vp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (fp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (fp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (vp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (vp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (fp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (fp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (vp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (vp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (fp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (fp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (vp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (vp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (fp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (fp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (vp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (vp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (fp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (fp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (vp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (vp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (fp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (fp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (vp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (vp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (fp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (fp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (vp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (vp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (fp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (fp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (vp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (vp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
-  Pass  (fp, d3d11) finished in 0.01 seconds. Local cache hits 1 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass  (fp, d3d11) finished in 0.00 seconds. Local cache hits 1 (0.00s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
 Serialized binary data for shader Hidden/Internal-ODSWorldTexture in 0.00s
     d3d11 (total internal programs: 20, unique: 15)
@@ -2991,7 +3017,7 @@ Compiling shader "Hidden/VideoDecode"
     After built-in stripping:   1
     After scriptable stripping: 1
     Processed in 0.00 seconds
-  Pass YCbCr_To_RGB1 (vp, d3d11) finished in 0.01 seconds. Local cache hits 2 (0.02s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
+  Pass YCbCr_To_RGB1 (vp, d3d11) finished in 0.01 seconds. Local cache hits 2 (0.01s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
   Pass YCbCr_To_RGB1 (fp, d3d11) finished in 0.01 seconds. Local cache hits 2 (0.02s CPU time), remote cache hits 0 (0.00s CPU time), compiled 0 variants (0.00s CPU time), skipped 0 variants.
     Prepared data for serialisation in 0.00s
@@ -3156,80 +3182,87 @@ Starting: D:\G\ProfessionalSoftware\Editor\Data\Tools\BuildPipeline\bee_backend.
 WorkingDir: D:/融合通信项目/07-开发/PatrolForestV22
 DisplayProgressbar: Incremental Player Build
 Total cache size 0
-ExitCode: 0 Duration: 0s306ms
-Total cache size after purge 0, took 00:00:00.0054575
-Refreshing native plugins compatible for Editor in 0.95 ms, found 2 plugins.
+ExitCode: 0 Duration: 0s276ms
+Total cache size after purge 0, took 00:00:00.0052577
+Refreshing native plugins compatible for Editor in 0.97 ms, found 2 plugins.
 Preloading 0 native plugins for Editor in 0.00 ms.
 
 -------------------------------------------------------------------------------
 Build Report
 Uncompressed usage by category (Percentages based on user generated assets only):
-Textures               6.1 mb	 26.8% 
-Meshes                 7.8 mb	 34.6% 
+Textures               17.4 mb	 50.3% 
+Meshes                 8.5 mb	 24.4% 
 Animations             0.0 kb	 0.0% 
 Sounds                 0.0 kb	 0.0% 
-Shaders                172.1 kb	 0.7% 
-Other Assets           8.1 mb	 35.8% 
-Levels                 456.3 kb	 2.0% 
-File headers           4.5 kb	 0.0% 
-Total User Assets      22.6 mb	 100.0% 
-Complete build size    166.9 mb
+Shaders                173.8 kb	 0.5% 
+Other Assets           8.1 mb	 23.4% 
+Levels                 459.6 kb	 1.3% 
+File headers           4.7 kb	 0.0% 
+Total User Assets      34.6 mb	 100.0% 
+Complete build size    179.0 mb
 Used Assets and files from the Resources folder, sorted by uncompressed size:
- 8.1 mb	 4.8% Assets/Resources/Fonts/NotoSansSC-Regular.otf
- 2.7 mb	 1.6% Built-in Texture2D: Splash Screen Unity Logo
- 1.3 mb	 0.8% Assets/Art/Runtime/PolyHaven/rubber_tiles/rubber_tiles_nor_gl_1k.jpg
- 1.2 mb	 0.7% Assets/Generated/Meshes/Terrain_V2.asset
- 751.6 kb	 0.4% Assets/Generated/Meshes/FieldBody_V25_LOD0.asset
+ 8.1 mb	 4.5% Assets/Resources/Fonts/NotoSansSC-Regular.otf
+ 2.7 mb	 1.5% Built-in Texture2D: Splash Screen Unity Logo
+ 1.3 mb	 0.7% Assets/Art/Runtime/PolyHaven/brown_mud_leaves_01/brown_mud_leaves_01_nor_gl_1k.jpg
+ 1.3 mb	 0.7% Assets/Art/Runtime/PolyHaven/forest_leaves_02/forest_leaves_02_nor_gl_1k.jpg
+ 1.3 mb	 0.7% Assets/Art/Runtime/PolyHaven/rubber_tiles/rubber_tiles_nor_gl_1k.jpg
+ 1.3 mb	 0.7% Assets/Art/Runtime/PolyHaven/grass_ground/grass_ground_nor_gl_1k.jpg
+ 1.3 mb	 0.7% Assets/Art/Runtime/PolyHaven/bark_brown_02/bark_brown_02_nor_gl_1k.jpg
+ 1.3 mb	 0.7% Assets/Art/Runtime/PolyHaven/asphalt_02/asphalt_02_nor_gl_1k.jpg
+ 1.2 mb	 0.6% Assets/Generated/Meshes/Terrain_V2.asset
+ 828.4 kb	 0.5% Assets/Generated/Meshes/FieldBody_V25_LOD0.asset
+ 682.8 kb	 0.4% Assets/Art/Runtime/PolyHaven/forest_leaves_02/forest_leaves_02_diffuse_1k.jpg
+ 682.8 kb	 0.4% Assets/Art/Runtime/PolyHaven/brown_mud_leaves_01/brown_mud_leaves_01_rough_1k.jpg
+ 682.8 kb	 0.4% Assets/Art/Runtime/PolyHaven/brown_mud_leaves_01/brown_mud_leaves_01_diff_1k.jpg
+ 682.8 kb	 0.4% Assets/Art/Runtime/PolyHaven/brown_mud_leaves_01/brown_mud_leaves_01_ao_1k.jpg
+ 682.8 kb	 0.4% Assets/Art/Runtime/PolyHaven/bark_brown_02/bark_brown_02_diff_1k.jpg
+ 682.8 kb	 0.4% Assets/Art/Runtime/PolyHaven/grass_ground/grass_ground_diff_1k.jpg
+ 682.8 kb	 0.4% Assets/Art/Runtime/PolyHaven/bark_brown_02/bark_brown_02_ao_1k.jpg
+ 682.8 kb	 0.4% Assets/Art/Runtime/PolyHaven/asphalt_02/asphalt_02_diff_1k.jpg
+ 682.8 kb	 0.4% Assets/Art/Runtime/PolyHaven/asphalt_02/asphalt_02_ao_1k.jpg
  598.0 kb	 0.3% Resources/unity_builtin_extra
- 430.8 kb	 0.3% Assets/Generated/Meshes/RoadNetwork_V2.asset
- 348.9 kb	 0.2% Assets/Generated/Meshes/Nature/GrassChunk_9.asset
- 341.5 kb	 0.2% Assets/Generated/Textures/road_dirt_normal.png
- 341.5 kb	 0.2% Assets/Generated/Textures/ground_normal.png
- 272.6 kb	 0.2% Assets/Generated/Meshes/Nature/ForestChunk_18.asset
- 269.5 kb	 0.2% Assets/Generated/Meshes/FieldWheel_V25_LOD0.asset
- 254.2 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_19.asset
- 238.3 kb	 0.1% Assets/Generated/Meshes/Nature/GrassChunk_6.asset
- 232.1 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_0.asset
- 225.1 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_8.asset
- 217.1 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_15.asset
- 209.0 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_3.asset
- 185.9 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_17.asset
- 181.6 kb	 0.1% Assets/Generated/Meshes/Nature/GrassChunk_13.asset
+ 528.8 kb	 0.3% Assets/Generated/Meshes/RoadNetwork_V2.asset
+ 425.0 kb	 0.2% Assets/Generated/Meshes/Nature/GrassChunk_9.asset
+ 379.5 kb	 0.2% Assets/Generated/Meshes/FieldWheel_V25_LOD0.asset
+ 312.9 kb	 0.2% Assets/Generated/Meshes/Nature/GrassChunk_13.asset
+ 286.6 kb	 0.2% Assets/Generated/Meshes/Nature/ForestChunk_19.asset
+ 283.9 kb	 0.2% Assets/Generated/Meshes/Nature/GrassChunk_6.asset
+ 236.9 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_0.asset
+ 226.4 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_18.asset
+ 219.3 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_8.asset
+ 205.5 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_3.asset
+ 193.7 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_16.asset
+ 188.2 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_17.asset
+ 185.9 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_5.asset
+ 183.4 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_15.asset
  181.1 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_2.asset
- 176.4 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_11.asset
- 170.8 kb	 0.1% Assets/Generated/Textures/ground_soil_albedo.png
- 170.8 kb	 0.1% Assets/Generated/Textures/ground_moss_albedo.png
- 170.8 kb	 0.1% Assets/Generated/Textures/road_dirt_albedo.png
- 168.3 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_16.asset
- 164.8 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_12.asset
- 161.6 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_5.asset
- 161.6 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_4.asset
- 158.0 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_13.asset
- 143.0 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_14.asset
- 131.8 kb	 0.1% Assets/Generated/Meshes/Nature/GrassChunk_1.asset
- 131.4 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_6.asset
- 131.4 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_1.asset
- 130.2 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_7.asset
- 125.6 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_10.asset
- 116.6 kb	 0.1% Assets/Generated/Meshes/Nature/GrassChunk_17.asset
- 102.8 kb	 0.1% Assets/Generated/Meshes/Nature/GrassChunk_10.asset
+ 179.9 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_12.asset
+ 167.3 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_1.asset
+ 163.6 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_11.asset
+ 154.5 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_7.asset
+ 143.0 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_4.asset
+ 135.9 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_14.asset
+ 133.2 kb	 0.1% Assets/Generated/Meshes/Nature/GrassChunk_14.asset
+ 131.8 kb	 0.1% Assets/Generated/Meshes/Nature/GrassChunk_10.asset
+ 127.7 kb	 0.1% Assets/Generated/Meshes/Nature/GrassChunk_17.asset
+ 124.4 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_10.asset
+ 122.1 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_6.asset
+ 120.7 kb	 0.1% Assets/Generated/Meshes/Nature/GrassChunk_1.asset
+ 100.0 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_13.asset
  93.8 kb	 0.1% Assets/Generated/Meshes/Nature/Conifer_B_LOD0.asset
  92.0 kb	 0.1% Assets/Generated/Meshes/Nature/ForestChunk_9.asset
- 85.5 kb	 0.1% Assets/Generated/Textures/rock_normal.png
- 85.5 kb	 0.1% Assets/Generated/Textures/leaf_normal.png
- 85.5 kb	 0.1% Assets/Generated/Textures/bark_normal.png
+ 85.5 kb	 0.0% Assets/Generated/Textures/rock_normal.png
+ 85.5 kb	 0.0% Assets/Generated/Textures/bark_normal.png
  81.1 kb	 0.0% Assets/Generated/Meshes/Nature/Conifer_A_LOD0.asset
  76.9 kb	 0.0% Assets/Generated/Meshes/Mountains_V2.asset
  76.9 kb	 0.0% Assets/Generated/Meshes/Nature/Broadleaf_A_LOD0.asset
  65.3 kb	 0.0% Assets/Generated/Meshes/Nature/Broadleaf_B_LOD0.asset
+ 47.4 kb	 0.0% Assets/Generated/Meshes/Nature/GrassChunk_5.asset
  42.8 kb	 0.0% Assets/Generated/Textures/rock_albedo.png
- 42.8 kb	 0.0% Assets/Generated/Textures/leaf_albedo.png
  42.8 kb	 0.0% Assets/Generated/Textures/bark_albedo.png
- 40.5 kb	 0.0% Assets/Generated/Meshes/Nature/GrassChunk_5.asset
  40.0 kb	 0.0% Assets/Shaders/PatrolV2Vegetation.shader
- 36.5 kb	 0.0% Assets/Shaders/PatrolV2Ground.shader
+ 38.2 kb	 0.0% Assets/Shaders/PatrolV2Ground.shader
  34.7 kb	 0.0% Assets/Generated/Meshes/Nature/Rock_B_LOD0.asset
- 32.2 kb	 0.0% Assets/Generated/Meshes/Nature/GrassChunk_14.asset
  29.6 kb	 0.0% Assets/Generated/Meshes/Nature/Rock_A_LOD0.asset
  21.2 kb	 0.0% Assets/Generated/Meshes/Nature/Log_A.asset
  19.8 kb	 0.0% Assets/Generated/Meshes/Nature/Broadleaf_B_LOD1.asset
@@ -3244,13 +3277,13 @@ Used Assets and files from the Resources folder, sorted by uncompressed size:
  10.5 kb	 0.0% Assets/Generated/Meshes/Nature/Sign_2.asset
  10.5 kb	 0.0% Assets/Generated/Meshes/Nature/Sign_1.asset
  10.5 kb	 0.0% Assets/Generated/Meshes/Nature/Sign_0.asset
+ 8.7 kb	 0.0% Assets/Generated/Meshes/Nature/GrassChunk_2.asset
  8.5 kb	 0.0% Assets/Generated/Meshes/Nature/Broadleaf_B_LOD2.asset
  8.5 kb	 0.0% Assets/Generated/Meshes/Nature/Broadleaf_A_LOD2.asset
  7.8 kb	 0.0% Assets/Generated/Meshes/Nature/Shrub_A_LOD1.asset
  7.7 kb	 0.0% Assets/Generated/Meshes/Nature/Conifer_B_LOD2.asset
  7.7 kb	 0.0% Assets/Generated/Meshes/Nature/Conifer_A_LOD2.asset
  6.2 kb	 0.0% Assets/Shaders/PatrolV2Sky.shader
- 6.0 kb	 0.0% Assets/Generated/Meshes/Nature/GrassChunk_2.asset
  4.6 kb	 0.0% Assets/Generated/Meshes/Nature/Rock_A_LOD2.asset
  3.9 kb	 0.0% Assets/Shaders/PatrolPostFX.shader
  0.9 kb	 0.0% Assets/Generated/Materials/Mat_Grass.mat
@@ -3272,8 +3305,8 @@ Used Assets and files from the Resources folder, sorted by uncompressed size:
  0.9 kb	 0.0% Assets/Generated/Materials/Mat_CarMetal.mat
  0.9 kb	 0.0% Assets/Generated/Materials/Mat_CarGlass.mat
  0.4 kb	 0.0% Assets/Generated/Meshes/Puddles_V2.asset
+ 0.4 kb	 0.0% Assets/Generated/Materials/Mat_Ground.mat
  0.4 kb	 0.0% Built-in Sprite: 
- 0.3 kb	 0.0% Assets/Generated/Materials/Mat_Ground.mat
  0.3 kb	 0.0% Assets/Generated/Materials/Mat_FoliageConifer.mat
  0.3 kb	 0.0% Assets/Generated/Materials/Mat_FoliageBroadleaf.mat
  0.3 kb	 0.0% Assets/Generated/Materials/Mat_FoliageShrub.mat
@@ -3284,6 +3317,7 @@ Used Assets and files from the Resources folder, sorted by uncompressed size:
  0.1 kb	 0.0% Assets/Scripts/World/WeatherController.cs
  0.1 kb	 0.0% Assets/Scripts/Vision/VisionPerception.cs
  0.1 kb	 0.0% Assets/Scripts/Vehicle/VehicleProfiles.cs
+ 0.1 kb	 0.0% Assets/Scripts/Mission/GcsMissionDriver.cs
  0.1 kb	 0.0% Assets/Scripts/UI/PatrolOverlay.cs
  0.1 kb	 0.0% Assets/Scripts/World/SceneRoute.cs
  0.1 kb	 0.0% Assets/Scripts/Vision/VisionNative.cs
@@ -3293,36 +3327,36 @@ Used Assets and files from the Resources folder, sorted by uncompressed size:
  0.1 kb	 0.0% Assets/Scripts/Planning/LocalPlanner.cs
  0.1 kb	 0.0% Assets/Scripts/Core/PatrolGame.cs
 -------------------------------------------------------------------------------
-Unloading 113 Unused Serialized files (Serialized files now loaded: 0)
-Unloading 72 unused Assets / (9.7 MB). Loaded Objects now: 687.
-Memory consumption went from 116.9 MB to 107.2 MB.
-Total: 5.274400 ms (FindLiveObjects: 0.044700 ms CreateObjectMapping: 0.004500 ms MarkObjects: 4.487700 ms  DeleteObjects: 0.736900 ms)
+Unloading 120 Unused Serialized files (Serialized files now loaded: 0)
+Unloading 63 unused Assets / (9.3 MB). Loaded Objects now: 699.
+Memory consumption went from 119.9 MB to 110.6 MB.
+Total: 4.812600 ms (FindLiveObjects: 0.049600 ms CreateObjectMapping: 0.004600 ms MarkObjects: 4.095300 ms  DeleteObjects: 0.662600 ms)
 
 DisplayProgressNotification: Build Successful
 Build Finished, Result: Success.
-##utp:{"type":"PlayerBuildInfo","version":2,"phase":"Immediate","time":1797590581803,"processId":33520,"steps":[{"description":"Preprocess Player","duration":5},{"description":"Prepare For Build","duration":10},{"description":"ProducePlayerScriptAssemblies","duration":657},{"description":"Verify Build setup","duration":12},{"description":"Prepare assets for target platform","duration":1},{"description":"Prepare splash screen","duration":2},{"description":"Building scenes","duration":179},{"description":"Build scripts DLLs","duration":17},{"description":"Build GlobalGameManagers file","duration":159},{"description":"Writing asset files","duration":377},{"description":"Building Resources/unity_builtin_extra","duration":208},{"description":"Write data build dirty tracking information","duration":9},{"description":"Postprocess built player","duration":592}],"duration":2228}
+##utp:{"type":"PlayerBuildInfo","version":2,"phase":"Immediate","time":1797604298654,"processId":22024,"steps":[{"description":"Preprocess Player","duration":6},{"description":"Prepare For Build","duration":10},{"description":"ProducePlayerScriptAssemblies","duration":589},{"description":"Verify Build setup","duration":12},{"description":"Prepare assets for target platform","duration":1},{"description":"Prepare splash screen","duration":2},{"description":"Building scenes","duration":187},{"description":"Build scripts DLLs","duration":16},{"description":"Build GlobalGameManagers file","duration":105},{"description":"Writing asset files","duration":365},{"description":"Building Resources/unity_builtin_extra","duration":197},{"description":"Write data build dirty tracking information","duration":9},{"description":"Postprocess built player","duration":554}],"duration":2053}
 Unloading 2 Unused Serialized files (Serialized files now loaded: 0)
 Loaded scene 'Temp/__Backupscenes/0.backup'
-	Deserialize:            11.734 ms
-	Integration:            108.955 ms
-	Integration of assets:  0.023 ms
-	Thread Wait Time:       0.008 ms
-	Total Operation Time:   120.720 ms
-Unloading 2 unused Assets / (42.7 KB). Loaded Objects now: 5083.
-Memory consumption went from 113.6 MB to 113.6 MB.
-Total: 4.728500 ms (FindLiveObjects: 0.275200 ms CreateObjectMapping: 0.037300 ms MarkObjects: 4.358300 ms  DeleteObjects: 0.057300 ms)
+	Deserialize:            13.123 ms
+	Integration:            117.961 ms
+	Integration of assets:  0.021 ms
+	Thread Wait Time:       0.012 ms
+	Total Operation Time:   131.117 ms
+Unloading 1 unused Assets / (0.8 KB). Loaded Objects now: 5096.
+Memory consumption went from 116.7 MB to 116.7 MB.
+Total: 5.823200 ms (FindLiveObjects: 0.753500 ms CreateObjectMapping: 0.073300 ms MarkObjects: 4.976000 ms  DeleteObjects: 0.019800 ms)
 
-[PatrolV2Builder] BuildPlayer result=Succeeded size=175051531 time=00:00:02.5863457
+[PatrolV2Builder] BuildPlayer result=Succeeded size=187655131 time=00:00:02.4346683
 UnityEngine.Debug:ExtractStackTraceNoAlloc (byte*,int,string)
 UnityEngine.StackTraceUtility:ExtractStackTrace ()
 UnityEngine.DebugLogHandler:Internal_Log (UnityEngine.LogType,UnityEngine.LogOption,string,UnityEngine.Object)
 UnityEngine.DebugLogHandler:LogFormat (UnityEngine.LogType,UnityEngine.Object,string,object[])
 UnityEngine.Logger:Log (UnityEngine.LogType,object)
 UnityEngine.Debug:Log (object)
-PatrolV2.EditorTools.PatrolV2Builder:BuildPlayer () (at Assets/Editor/PatrolV2Builder.cs:167)
-PatrolV2.EditorTools.PatrolV2Builder:BuildAllAndPlayer () (at Assets/Editor/PatrolV2Builder.cs:150)
+PatrolV2.EditorTools.PatrolV2Builder:BuildPlayer () (at Assets/Editor/PatrolV2Builder.cs:168)
+PatrolV2.EditorTools.PatrolV2Builder:BuildAllAndPlayer () (at Assets/Editor/PatrolV2Builder.cs:151)
 
-(Filename: Assets/Editor/PatrolV2Builder.cs Line: 167)
+(Filename: Assets/Editor/PatrolV2Builder.cs Line: 168)
 
 Batchmode quit successfully invoked - shutting down!
 [Physics::Module] Cleanup current backend.

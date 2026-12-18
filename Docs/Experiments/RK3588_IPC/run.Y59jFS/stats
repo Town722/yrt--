@@ -1,0 +1,2 @@
+samples mean_us p99_us max_us over10ms 1500 516.5593573333333 1485.167 4784.5 0
+resource.struct_rusage(ru_utime=0.291669, ru_stime=0.055797, ru_maxrss=10036, ru_ixrss=0, ru_idrss=0, ru_isrss=0, ru_minflt=511, ru_majflt=0, ru_nswap=0, ru_inblock=0, ru_oublock=0, ru_msgsnd=0, ru_msgrcv=0, ru_nsignals=0, ru_nvcsw=4312, ru_nivcsw=4)

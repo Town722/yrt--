@@ -123,9 +123,25 @@ namespace PatrolV2.EditorTools
             // V2.5-fix: real CC0 PBR is intentionally enabled. The earlier V2.2 fallback that hid
             // these maps is preserved in Git history; this branch must improve vision robustness
             // against the real domain instead of replacing it with procedural uniform soil.
-            var phRoadT = LoadPbr("stony_dirt_path/stony_dirt_path_diff_1k.jpg");
-            var phRoadN = LoadPbr("stony_dirt_path/stony_dirt_path_nor_gl_1k.jpg", true);
-            var phRoadR = LoadPbr("stony_dirt_path/stony_dirt_path_rough_1k.jpg", false, true);
+            // V2.5 surface tiers: asphalt is the first validation domain requested after the
+            // 2026-12-18 real-car reference review; red dirt/gravel remains a later hard domain.
+            // PATROL_ROAD_SURFACE=mud restores stony_dirt_path; PATROL_REAL_PBR=0 still forces
+            // the old procedural ablation independently of this selection.
+            string roadSurface = Environment.GetEnvironmentVariable("PATROL_ROAD_SURFACE");
+            if (string.IsNullOrWhiteSpace(roadSurface)) roadSurface = "asphalt";
+            roadSurface = roadSurface.Trim().ToLowerInvariant();
+            var phDirtRoadT = LoadPbr("stony_dirt_path/stony_dirt_path_diff_1k.jpg");
+            var phDirtRoadN = LoadPbr("stony_dirt_path/stony_dirt_path_nor_gl_1k.jpg", true);
+            var phDirtRoadR = LoadPbr("stony_dirt_path/stony_dirt_path_rough_1k.jpg", false, true);
+            var phAsphaltT = LoadPbr("asphalt_02/asphalt_02_diff_1k.jpg");
+            var phAsphaltN = LoadPbr("asphalt_02/asphalt_02_nor_gl_1k.jpg", true);
+            var phAsphaltR = LoadPbr("asphalt_02/asphalt_02_rough_1k.jpg", false, true);
+            var phAsphaltAO = LoadPbr("asphalt_02/asphalt_02_ao_1k.jpg", false, true);
+            Texture2D phRoadT = phAsphaltT, phRoadN = phAsphaltN, phRoadR = phAsphaltR, phRoadAO = phAsphaltAO;
+            if (roadSurface == "mud" || roadSurface == "dirt" || roadSurface == "gravel")
+            {
+                phRoadT = phDirtRoadT; phRoadN = phDirtRoadN; phRoadR = phDirtRoadR; phRoadAO = null;
+            }
             var phGrassT = LoadPbr("grass_ground/grass_ground_diff_1k.jpg");
             var phGrassN = LoadPbr("grass_ground/grass_ground_nor_gl_1k.jpg", true);
             var phGrassR = LoadPbr("grass_ground/grass_ground_rough_1k.jpg", false, true);
@@ -147,7 +163,7 @@ namespace PatrolV2.EditorTools
             if (Environment.GetEnvironmentVariable("PATROL_REAL_PBR") == "0")
             {
                 Debug.Log("[PatrolMaterials] PATROL_REAL_PBR=0: using procedural fallback textures");
-                phRoadT = phRoadN = phRoadR = null;
+                phRoadT = phRoadN = phRoadR = phRoadAO = null;
                 phGrassT = phGrassN = phGrassR = null;
                 phMudT = phMudN = phMudAO = phMudR = null;
                 phLeafT = phLeafN = phLeafAO = null;
@@ -238,22 +254,36 @@ namespace PatrolV2.EditorTools
             
 
             // ---------------- Materials ----------------
+            bool asphaltRoad = phRoadT != null && roadSurface == "asphalt";
+            Texture roadAlbedo = phRoadT != null ? phRoadT : roadT;
+            Texture roadNormal = phRoadN != null ? phRoadN : roadN;
             lib.road = GetOrCreate("Mat_Road", std);
-            lib.road.SetTexture("_MainTex", phRoadT != null ? phRoadT : roadT);
-            lib.road.SetTexture("_BumpMap", phRoadN != null ? phRoadN : roadN);
+            lib.road.SetTexture("_MainTex", roadAlbedo);
+            lib.road.SetTexture("_BumpMap", roadNormal);
+            if (phRoadAO != null)
+            {
+                lib.road.SetTexture("_OcclusionMap", phRoadAO);
+                lib.road.SetFloat("_OcclusionStrength", 0.65f);
+            }
+            else
+            {
+                lib.road.SetTexture("_OcclusionMap", null);
+            }
             if (phRoadR != null)
             {
                 // Built-in Standard stores smoothness as a scalar/metallic-alpha map; the source
                 // roughness map remains archived and is consumed by the custom ground shader.
-                lib.road.SetFloat("_Glossiness", 0.16f);
+                // Dry scanned asphalt is finer and slightly less rough than the dirt path.
+                lib.road.SetFloat("_Glossiness", asphaltRoad ? 0.22f : 0.16f);
             }
             else lib.road.SetFloat("_Glossiness", 0.2f);
-            lib.road.SetFloat("_BumpScale", phRoadN != null ? 0.72f : 0.85f);
-            lib.road.SetColor("_Color", Color.white);
+            lib.road.SetFloat("_BumpScale", phRoadN != null ? (asphaltRoad ? 0.48f : 0.72f) : 0.85f);
+            lib.road.SetColor("_Color", asphaltRoad ? new Color(0.92f, 0.94f, 0.96f, 1f) : Color.white);
             lib.road.SetFloat("_Metallic", 0f);
-            lib.road.EnableKeyword("_NORMALMAP");
-            lib.road.SetTextureScale("_MainTex", new Vector2(1f, 5f));
-            lib.road.SetTextureScale("_BumpMap", new Vector2(1f, 5f));
+            if (roadNormal != null) lib.road.EnableKeyword("_NORMALMAP"); else lib.road.DisableKeyword("_NORMALMAP");
+            Vector2 roadTiling = new Vector2(1f, 5f);
+            lib.road.SetTextureScale("_MainTex", roadTiling);
+            lib.road.SetTextureScale("_BumpMap", roadTiling);
             Save(lib.road);
 
             lib.shoulder = GetOrCreate("Mat_Shoulder", std);
@@ -397,6 +427,8 @@ namespace PatrolV2.EditorTools
         private static Texture2D LoadPbr(string relPath, bool normalMap = false, bool linearData = false)
         {
             string p = "Assets/Art/Runtime/PolyHaven/" + relPath;
+            if (AssetImporter.GetAtPath(p) == null)
+                AssetDatabase.ImportAsset(p, ImportAssetOptions.ForceSynchronousImport);
             var imp = AssetImporter.GetAtPath(p) as TextureImporter;
             if (imp != null)
             {

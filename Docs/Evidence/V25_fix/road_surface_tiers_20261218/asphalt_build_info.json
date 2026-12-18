@@ -1,0 +1,36 @@
+{
+  "build": "asphalt_02_default",
+  "total_build_bytes": 231979423.0,
+  "files": [
+    {
+      "path": "Build\\Patrol.exe",
+      "bytes": 667136,
+      "sha256": "281a43f39d6083eaa0f2c2cb496ee53b62b62123dd20c1f52d7a4591cf615ae1",
+      "last_write": "2026-12-17T16:57:40.0376901+08:00"
+    },
+    {
+      "path": "Build\\UnityPlayer.dll",
+      "bytes": 36913584,
+      "sha256": "b734a6782a712da6a526084524ed932fd025c59bb752acdbc90bf06ca4f160c5",
+      "last_write": "2026-12-17T16:57:40.1197478+08:00"
+    },
+    {
+      "path": "Build\\Patrol_Data\\level0",
+      "bytes": 467228,
+      "sha256": "19a381110973cd582a1642f10574e1f18977c1955f7c714a00af849166fe5f3b",
+      "last_write": "2026-12-18T21:53:24.5221082+08:00"
+    },
+    {
+      "path": "Build\\Patrol_Data\\resources.assets",
+      "bytes": 8482730,
+      "sha256": "1468f547c5d3248b91829a34ffdf99e593965bca59592e5c271f231a0ed12f0e",
+      "last_write": "2026-12-18T21:53:24.5143668+08:00"
+    },
+    {
+      "path": "Build\\Patrol_Data\\sharedassets0.assets",
+      "bytes": 8612448,
+      "sha256": "ccc63d73ae59f00355386f20c361340e999601cc66c896bc843634e78355ef82",
+      "last_write": "2026-12-18T21:53:24.5047456+08:00"
+    }
+  ]
+}
