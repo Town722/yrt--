@@ -1,0 +1,107 @@
+[
+  {
+    "sha256": "69DCF609B66CDDD66286EC26845FF2754E2646BB97B8F133615FC49D4740A08D",
+    "path": "Assets\\Scripts\\Core\\PatrolGame.cs",
+    "length": 27518
+  },
+  {
+    "sha256": "492C9CF359E9D55D201A8E1B76C0799E32F572BE96F1C710E9121126F5E09311",
+    "path": "Assets\\Scripts\\Planning\\LocalPlanner.cs",
+    "length": 53755
+  },
+  {
+    "sha256": "30B19A6E82A11E4E10E6339EBB00F3BD52BD4339020E80B7A933C5BABB1C1E5A",
+    "path": "Assets\\Scripts\\Render\\PatrolPostFX.cs",
+    "length": 707
+  },
+  {
+    "sha256": "6DD3517CEFF70800E9DA4B4F2E1F596A77DADE309E84B35618B7B5071980D48F",
+    "path": "Assets\\Scripts\\Tests\\TestHarness.cs",
+    "length": 213190
+  },
+  {
+    "sha256": "95B79FC69977FB41E8A093121EC809779E1D4F20340D4CF34C70AAA6B3D6A4FA",
+    "path": "Assets\\Scripts\\UI\\PatrolHud.cs",
+    "length": 29648
+  },
+  {
+    "sha256": "9F32E871D35A8125C6F9705C5FA407C0D59CDF5F621E1DE73700AB74CA2B872C",
+    "path": "Assets\\Scripts\\UI\\PatrolOverlay.cs",
+    "length": 16583
+  },
+  {
+    "sha256": "31D98EC68A4D2EACF0CAE6E28291A2BF08E74F5D199EB056C6EB4FEF72108513",
+    "path": "Assets\\Scripts\\Vehicle\\VehiclePhysicsController.cs",
+    "length": 33555
+  },
+  {
+    "sha256": "DED915738B58FD5F6863A78E12806805F315EF251D6F9256995BE6F5228445C1",
+    "path": "Assets\\Scripts\\Vehicle\\VehicleProfiles.cs",
+    "length": 4811
+  },
+  {
+    "sha256": "001256D1D194D8CD62044BD9AD87ED88A1762A37043E0BE85EE2E8570B50CE6E",
+    "path": "Assets\\Scripts\\Vehicle\\WheelEncoderSimulator.cs",
+    "length": 3412
+  },
+  {
+    "sha256": "0C67A143DAEA4D65CBA762017A488974D0941234300FB7A550C7117B75B3A882",
+    "path": "Assets\\Scripts\\Vision\\VisionNative.cs",
+    "length": 6047
+  },
+  {
+    "sha256": "A06846C4ED867C4C59003531AEA2453CD51022945B48800056D6CCF176DF7BA4",
+    "path": "Assets\\Scripts\\Vision\\VisionPerception.cs",
+    "length": 35262
+  },
+  {
+    "sha256": "85A4F7BA452A645D3BF774BB416D841C0E512277D8D619983ACCB1A98C3C89F9",
+    "path": "Assets\\Scripts\\World\\SceneRoute.cs",
+    "length": 12997
+  },
+  {
+    "sha256": "1F60AF17D74FCE34C927B0A10AF5373D6217666B9A3DEB2E441B36630A9945C6",
+    "path": "Assets\\Scripts\\World\\WeatherController.cs",
+    "length": 5981
+  },
+  {
+    "sha256": "713D2F8C9A1D292E1DD357264FC6A2320E7D2614BD74DDE27F84011C2F9CE87B",
+    "path": "Assets\\StreamingAssets\\default.cfg",
+    "length": 2446
+  },
+  {
+    "sha256": "544E836EC50F5A1D65D78B962D8A7382E18909C93CFC4A31F4273D1B8390A315",
+    "path": "Assets\\StreamingAssets\\default.cfg.meta",
+    "length": 155
+  },
+  {
+    "sha256": "48D1588A445D63D01BE90A292F3B675331C0663E31BB25C4B2BBFEA1C0025C81",
+    "path": "Assets\\StreamingAssets\\field.cfg",
+    "length": 2473
+  },
+  {
+    "sha256": "E5E5A55E41DA74C700C54358BD996C89A02ADD75249C10422829E012F6F54609",
+    "path": "Assets\\StreamingAssets\\field.cfg.meta",
+    "length": 155
+  },
+  {
+    "sha256": "E6E31E55B9B377B775782C4B27A80B2460DFFE3DBEE7898E034D25729DCA0198",
+    "path": "Build\\Patrol_Data\\Plugins\\x86_64\\opencv_world4100.dll",
+    "length": 64653312
+  },
+  {
+    "sha256": "8199B93BFAC6F964468FDBB58EAE77F827637883392C23F5E79EDF1400E3A7FE",
+    "path": "Build\\Patrol_Data\\Plugins\\x86_64\\PatrolRoad.dll",
+    "length": 170496
+  },
+  {
+    "sha256": "281A43F39D6083EAA0F2C2CB496EE53B62B62123DD20C1F52D7A4591CF615AE1",
+    "path": "Build\\Patrol.exe",
+    "length": 667136
+  },
+  {
+    "sha256": "602029B7D27A47FCE286C5F715CE047793D7A91795FA351AC2388E755538C8C7",
+    "path": "Native\\Bridge.cpp",
+    "length": 21753
+  }
+]

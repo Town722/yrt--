@@ -89,10 +89,18 @@ namespace PatrolV2
         // re-plan late and steer back onto the main road when the candidate flickered.
         private bool branchArcActive;
         private float branchAnchorDist = 0.15f;
+        private float branchArcY0;
+        private float branchArcTravel;
         private float lastAnchorTime;
         private JunctionInfo lockedJunc;
         private bool branchTurnDone;
         private float branchTurnYaw;
+        // V2.5-fix: a few bridged/held frames must not reset the physical blind-execution clock.
+        // The session is cleared only by sustained real vision recovery, turn completion, reset,
+        // target change, or a new branch lock.
+        private float branchBlindSessionStart = -1f;
+        private float branchBlindSessionDist;
+        private float branchNoRawVisionSince = -1f;
         private List<Vector2> lastGoodPath = new List<Vector2>();
         private bool blindActive;
         private float branchSearchTime, branchSearchDist;
@@ -127,6 +135,10 @@ namespace PatrolV2
         private static readonly bool BranchYaw15 = EnvInt("PATROL_BRANCH_YAW15", 0) != 0;
         private static readonly bool BranchRmid = EnvFloat("PATROL_BRANCH_RMID", 1f) > 0.5f;
         private static readonly bool BranchYlineNew = EnvInt("PATROL_BRANCH_YLINE", 1) != 0;
+        // V2.5-fix: bounded odometry/yaw arc executor after a target junction is visually locked.
+        // It does not add time/distance budget; it only replaces unstable transformed old-path
+        // replay with the already latched geometric arc while frames are missing/low-confidence.
+        private static readonly bool BranchYawExecutor = EnvInt("PATROL_BRANCH_YAW_EXEC", 1) != 0;
         private static float EnvFloat(string k, float d) { float v; return float.TryParse(Environment.GetEnvironmentVariable(k), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : d; }
         private static int EnvInt(string k, int d) { int v; return int.TryParse(Environment.GetEnvironmentVariable(k), out v) ? v : d; }
         private float blindStartTime;
@@ -159,9 +171,14 @@ namespace PatrolV2
             blindDist = 0f;
             blindPath.Clear();
             branchArcActive = false;
+            branchArcY0 = 0f;
+            branchArcTravel = 0f;
             lockedJunc = null;
             branchTurnDone = false;
-            branchTurnYaw = 0f;
+            branchTurnYaw = 0f; branchArcTravel = 0f;
+            branchBlindSessionStart = -1f;
+            branchBlindSessionDist = 0f;
+            branchNoRawVisionSince = -1f;
             branchAnchorDist = 0.15f;
             lowConfElapsed = 0f;
             lowConfDist = 0f;
@@ -178,7 +195,7 @@ namespace PatrolV2
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var res = new PlannerResult();
             res.branchTarget = targetBranch;
-            if (targetBranch == 0 || targetBranch != branchLockedTarget) { branchLocked = false; blindActive = false; blindExhausted = false; blindNoVisionSince = -1f; branchArcActive = false; lockedJunc = null; branchTurnDone = false; branchTurnYaw = 0f; if (targetBranch == 0) { branchSearchTime = 0f; branchSearchDist = 0f; branchPreTravel = 0f; branchPreTarget = 0; branchLockLat = 0f; } }
+            if (targetBranch == 0 || targetBranch != branchLockedTarget) { branchLocked = false; blindActive = false; blindExhausted = false; blindNoVisionSince = -1f; branchNoRawVisionSince = -1f; branchBlindSessionStart = -1f; branchBlindSessionDist = 0f; branchArcActive = false; branchArcTravel = 0f; lockedJunc = null; branchTurnDone = false; branchTurnYaw = 0f; branchArcTravel = 0f; if (targetBranch == 0) { branchSearchTime = 0f; branchSearchDist = 0f; branchPreTravel = 0f; branchPreTarget = 0; branchLockLat = 0f; } }
             if (targetBranch != 0 && branchPreTarget != targetBranch) { branchPreTarget = targetBranch; branchPreTravel = 0f; }
             res.confidence = frame != null ? frame.confidence : 0f;
             res.visionAge = ageSeconds;
@@ -221,6 +238,15 @@ namespace PatrolV2
             {
                 lastHealthyFrame = null;
             }
+            // Fault timing must use the real incoming frame, not the 0.1 s temporal bridge.
+            if ((targetBranch == 1 || targetBranch == 2) && branchLocked && !rawStatusOk)
+            {
+                if (branchNoRawVisionSince < 0f) branchNoRawVisionSince = Time.time;
+            }
+            else if (rawStatusOk)
+            {
+                branchNoRawVisionSince = -1f;
+            }
             UpdateTracker(frame);
             AdvanceTrackedJunctions(currentSpeed, frame.seq);
             if ((targetBranch == 1 || targetBranch == 2) && !branchLocked) branchPreTravel += Mathf.Abs(currentSpeed) * Mathf.Clamp(Time.deltaTime, 0f, 0.1f);
@@ -235,7 +261,9 @@ namespace PatrolV2
             {
                 float dtA = Mathf.Clamp(Time.time - lastAnchorTime, 0f, 0.10f);
                 lastAnchorTime = Time.time;
-                branchAnchorDist = Mathf.Max(0.05f, branchAnchorDist - Mathf.Abs(currentSpeed) * dtA);
+                float arcDs = Mathf.Abs(currentSpeed) * dtA;
+                branchAnchorDist = Mathf.Max(0.05f, branchAnchorDist - arcDs);
+                branchArcTravel += arcDs;
                 if (branchArcActive && Mathf.Abs(currentSpeed) > 0.10f)
                     branchTurnYaw += (targetBranch == 1 ? 1f : -1f) * (-yawRate) * dtA;
             }
@@ -249,9 +277,14 @@ namespace PatrolV2
             }
             if (statusOk)
             {
-                blindNoVisionSince = -1f;
+                // A temporal bridge is still a real perception outage for blind-bookkeeping.
+                if (!temporalHoldActive) blindNoVisionSince = -1f;
                 if (okSince < 0f) okSince = Time.time;
-                if (Time.time - okSince >= 1.0f) { lowConfElapsed = 0f; lowConfDist = 0f; blindExhausted = false; }
+                if (!temporalHoldActive && Time.time - okSince >= 1.0f)
+                {
+                    lowConfElapsed = 0f; lowConfDist = 0f; blindExhausted = false;
+                    branchBlindSessionStart = -1f; branchBlindSessionDist = 0f;
+                }
             }
             else okSince = -1f;
             bool lowConfCrawl = false;
@@ -300,7 +333,9 @@ namespace PatrolV2
                     return res;
                 }
             }
-            if (!lowConfCrawl) blindActive = false;
+            // Do not close/reopen a blind session on a single bridged frame; that reset the
+            // 2.5 s/2.0 m budget whenever a flicker was replaced by the last healthy frame.
+            if (!lowConfCrawl && !(temporalHoldActive && branchLocked)) blindActive = false;
 
             // ---- Base path from vision center curve ----
             List<Vector2> basePts = ExtractCenter(frame);
@@ -406,7 +441,7 @@ namespace PatrolV2
                             branchArcActive = true;
                             branchAnchorDist = Mathf.Clamp(anchorVal, 0.05f, BranchAnchorMax);
                             lastAnchorTime = Time.time;
-                            branchTurnYaw = 0f;
+                            branchTurnYaw = 0f; branchArcTravel = 0f;
                         }
                     }
                     if (branchArcActive)
@@ -414,6 +449,7 @@ namespace PatrolV2
                         useBranchArc = true;
                         arcStartX = Mathf.Clamp(branchAnchorDist, 0.05f, 4.1f);
                         arcY0 = PredictMainY(basePts, arcStartX);
+                        branchArcY0 = arcY0;
                         res.branchNote = left ? "视觉确认左分支" : "视觉确认右分支";
                         if (branchEv.xStart < 4.0f) targetSpeed = Mathf.Min(targetSpeed, 0.55f);
                     }
@@ -432,7 +468,7 @@ namespace PatrolV2
                         branchArcActive = true;
                         branchAnchorDist = Mathf.Clamp(anchorVal, 0.05f, BranchAnchorMax);
                         lastAnchorTime = Time.time;
-                        branchTurnYaw = 0f;
+                        branchTurnYaw = 0f; branchArcTravel = 0f;
                     }
                     branchJunc = lockedJunc;
                     if (branchArcActive) branchJunc.xStart = Mathf.Clamp(branchAnchorDist, 0.15f, 6.1f);
@@ -445,6 +481,7 @@ namespace PatrolV2
                         branchLockedTime = Time.time;
                         arcStartX = Mathf.Clamp(branchAnchorDist, 0.05f, 4.1f);
                         arcY0 = PredictMainY(basePts, arcStartX);
+                        branchArcY0 = arcY0;
                         res.branchNote = left ? "视觉确认左分支（锁存）" : "视觉确认右分支（锁存）";
                         if (branchAnchorDist < 4.0f) targetSpeed = Mathf.Min(targetSpeed, 0.55f);
                     }
@@ -484,7 +521,9 @@ namespace PatrolV2
                     branchTurnDone = true;
                     branchArcActive = false;
                     branchLocked = false;
-                    blindActive = false; blindExhausted = false; blindNoVisionSince = -1f; branchSearchTime = 0f; branchSearchDist = 0f;
+                    blindActive = false; blindExhausted = false; blindNoVisionSince = -1f;
+                    branchNoRawVisionSince = -1f; branchBlindSessionStart = -1f; branchBlindSessionDist = 0f;
+                    branchSearchTime = 0f; branchSearchDist = 0f;
                     res.activeJunction = null;
                     res.junctionInRange = false;
                     res.branchNote = "支路转弯完成";
@@ -624,7 +663,10 @@ namespace PatrolV2
             if (targetBranch != 1 && targetBranch != 2) return false;
             if (frame != null && frame.status == 2 && frame.confidence >= 0.25f) { blindNoVisionSince = -1f; return false; }
             if (!branchLocked || branchLockedTarget != targetBranch) return false;
-            if (lastGoodPath == null || lastGoodPath.Count < 3) return false;
+            // Once the bounded session is exhausted it must not restart from a flicker/held frame.
+            if (blindExhausted) return false;
+            bool odomArcExecutor = BranchYawExecutor && branchArcActive && lockedJunc != null;
+            if (!odomArcExecutor && (lastGoodPath == null || lastGoodPath.Count < 3)) return false;
             float now = Time.time;
             if (now - branchLockedTime > 3.5f) return false;
             if (currentSpeed < 0.03f || currentSpeed > 1.0f) return false;
@@ -639,29 +681,51 @@ namespace PatrolV2
                 }
             }
             else blindNoVisionSince = -1f;
-            if (!blindActive)
+            if (!blindActive || branchBlindSessionStart < 0f)
             {
                 blindActive = true; blindStartTime = now; blindDist = 0f;
-                blindPath = new List<Vector2>(lastGoodPath);
+                branchBlindSessionStart = now; branchBlindSessionDist = 0f;
+                blindPath = odomArcExecutor
+                    ? BuildBranchPath(null, branchAnchorDist, branchArcY0, targetBranch == 1, lockedJunc, cruiseSpeed)
+                    : new List<Vector2>(lastGoodPath);
             }
             float dt = Mathf.Max(0.001f, Time.deltaTime);
             float elapsed = now - blindStartTime;
-            if (elapsed > 2.5f || blindDist > 2.0f) { blindExhausted = true; return false; }
-            float ds = Mathf.Max(0f, currentSpeed) * dt;
-            float dpsi = -yawRate * dt; // positive = left
-            float cs = Mathf.Cos(dpsi), sn = Mathf.Sin(dpsi);
-            var np = new List<Vector2>(blindPath.Count + 1);
-            np.Add(Vector2.zero);
-            for (int i = 0; i < blindPath.Count; i++)
+            if (elapsed > 2.5f || blindDist > 2.0f)
             {
-                Vector2 p = blindPath[i];
-                float rx = p.x - ds, ry = p.y;
-                Vector2 q = new Vector2(rx * cs + ry * sn, -rx * sn + ry * cs);
-                if (q.x < 0.10f) continue;
-                if (Vector2.Distance(np[np.Count - 1], q) > 0.025f) np.Add(q);
+                blindExhausted = true; blindActive = false;
+                branchBlindSessionStart = -1f;
+                return false;
             }
-            if (np.Count < 3) return false;
-            blindPath = np; blindDist += ds;
+            float ds = Mathf.Max(0f, currentSpeed) * dt;
+            if (odomArcExecutor)
+            {
+                // The junction was visually confirmed and the geometric arc is anchored by wheel
+                // odometry/yaw integration in Build(). Regenerate it in the current rear-axle frame;
+                // this avoids rotating/stale-transforming an old centreline into steering reversals.
+                var arc = BuildBranchPath(null, branchAnchorDist, branchArcY0, targetBranch == 1, lockedJunc, cruiseSpeed);
+                if (arc == null || arc.Count < 3) return false;
+                blindPath = arc;
+            }
+            else
+            {
+                float dpsi = -yawRate * dt; // positive = left
+                float cs = Mathf.Cos(dpsi), sn = Mathf.Sin(dpsi);
+                var np = new List<Vector2>(blindPath.Count + 1);
+                np.Add(Vector2.zero);
+                for (int i = 0; i < blindPath.Count; i++)
+                {
+                    Vector2 p = blindPath[i];
+                    float rx = p.x - ds, ry = p.y;
+                    Vector2 q = new Vector2(rx * cs + ry * sn, -rx * sn + ry * cs);
+                    if (q.x < 0.10f) continue;
+                    if (Vector2.Distance(np[np.Count - 1], q) > 0.025f) np.Add(q);
+                }
+                if (np.Count < 3) return false;
+                blindPath = np;
+            }
+            blindDist += ds;
+            branchBlindSessionDist += ds;
             int n = blindPath.Count;
             res.path = new List<Vector2>(blindPath);
             res.curvature = new List<float>(n); res.speedLimit = new List<float>(n); res.sAlong = new List<float>(n);
@@ -689,7 +753,13 @@ namespace PatrolV2
             res.targetSpeed = Mathf.Clamp(targetSpeed, 0f, profile.maxSpeed);
             res.branchTarget = targetBranch;
             res.targetBranchAvailable = true;
-            res.branchNote = "视觉暂失：已确认支路轨迹盲行 " + elapsed.ToString("F1") + "s/" + blindDist.ToString("F2") + "m";
+            res.branchNote = (odomArcExecutor ? "视觉暂失：IMU/编码器支路弧线执行 " : "视觉暂失：已确认支路轨迹盲行 ")
+                + elapsed.ToString("F1") + "s/" + blindDist.ToString("F2") + "m"
+                + " yaw=" + branchTurnYaw.ToString("F2") + " arc=" + branchArcTravel.ToString("F2");
+            res.dbgAnchor = branchAnchorDist;
+            res.dbgArcStart = branchAnchorDist;
+            res.dbgTurnYaw = branchTurnYaw;
+            res.dbgTurnDone = branchTurnDone;
             res.confidence = frame != null ? frame.confidence : 0f;
             res.visionAge = 0f;
             res.lateralDev = frame != null ? frame.lateralDev : 0f;

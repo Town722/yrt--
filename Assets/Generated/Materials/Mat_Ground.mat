@@ -24,22 +24,33 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _AOMap:
+        m_Texture: {fileID: 2800000, guid: 078fb6121cf8d82429952f54060bfb06, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _BumpMap:
-        m_Texture: {fileID: 2800000, guid: f62319853bcf20849bb9e1d064d9c4d2, type: 3}
+        m_Texture: {fileID: 2800000, guid: 7f429fe0c4550a44093993f4f273c29f, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
-        m_Texture: {fileID: 2800000, guid: fdbff4cbd47ef4341b8c4028f11eb7a1, type: 3}
+        m_Texture: {fileID: 2800000, guid: db1d78c8400850f488a44848eb79f6ff, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RoughnessMap:
+        m_Texture: {fileID: 2800000, guid: 3f2684347a2f54248a56b28563c816fc, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _SecondTex:
-        m_Texture: {fileID: 2800000, guid: f1f681eae2e3e004c9953405eb268510, type: 3}
+        m_Texture: {fileID: 2800000, guid: a5be3db4ed69ed34caeafbe246f0117f, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _Glossiness: 0.05
-    - _Tiling: 0.42
+    - _Glossiness: 0.06
+    - _MainScale: 0.5
+    - _SecondScale: 0.42
+    - _Tiling: 1
+    - _UseRoughnessMap: 1
     m_Colors:
     - _Color: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []

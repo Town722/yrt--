@@ -1,0 +1,22 @@
+[
+  {
+    "path": "Assets/Scripts/Planning/LocalPlanner.cs",
+    "sha256": "17F11DB575FB582EA8D3748F8232DA4FA6F9E67630DD4F74982F68C9B5829EF5"
+  },
+  {
+    "path": "Assets/Editor/PatrolMaterials.cs",
+    "sha256": "7F973639EB14492B21C8C7272C425858081BBFC0075E406B88B30E2A7C9D02C3"
+  },
+  {
+    "path": "Assets/Editor/PatrolWorldFactory.cs",
+    "sha256": "8A177683D5D7E9970813A7B2C87D92D3FDCD4BFA2DC359547EDDA8CA1EEC6271"
+  },
+  {
+    "path": "Assets/Shaders/PatrolV2Ground.shader",
+    "sha256": "0EF5FB212DD230758F3169AE5E696DA3DA4EED50584CF2E7010F791978C4D1D4"
+  },
+  {
+    "path": "Assets/Scripts/Tests/TestHarness.cs",
+    "sha256": "5686C1A59BED59ADC805411ADA3EE34ADB7DD81C472A90E2EB3C2B0AF7E18900"
+  }
+]

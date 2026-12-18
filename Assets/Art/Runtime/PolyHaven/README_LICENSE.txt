@@ -1,6 +1,17 @@
 Poly Haven assets (CC0 1.0 Universal, https://polyhaven.com/license)
 Downloaded 1k JPG maps from https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/
-Files kept under Art/Source/PolyHaven (original imports) and Assets/Art/Runtime/PolyHaven (Unity runtime copies).
+Files kept under Art/Source/PolyHaven (original downloads/source copies) and Assets/Art/Runtime/PolyHaven (Unity runtime copies).
 Assets in source folder: brown_mud_leaves_01, forest_leaves_02, bark_brown_02, rubber_tiles, stony_dirt_path, grass_ground.
-Runtime binding status: NONE in the final V2.2 build. All six sets are archived as licensed source/candidate textures only. Route validation showed PBR albedo bindings (road, ground/shoulder, bark, tire) changed the vision road-segmentation confidence and caused low-confidence stops on the main route; PatrolMaterials.cs therefore keeps the V2.1 procedural textures for road, shoulder, ground, bark and tire.
+
+V2.5-fix runtime binding status (2026-12-18):
+- Mat_Road: stony_dirt_path diffuse + normal; smoothness scalar 0.16; main/normal tiling (1,5) for metric-ish road UV repeat.
+- Mat_Ground (terrain and shoulders): grass_ground as grass layer, brown_mud_leaves_01 as soil/leaf-litter layer, brown_mud normal/AO/roughness maps. Shoulder vertex alpha was changed from 1 to 0.06 so shoulders use the dirt layer instead of being forced to the grass blend layer.
+- Mat_Bark: bark_brown_02 diffuse + normal + AO.
+- Mat_FoliageConifer/Broadleaf/Shrub: forest_leaves_02 diffuse + normal, with tints reduced toward white to avoid double-darkening scanned albedo.
+- Mat_Grass: grass_ground diffuse + normal.
+- Roughness maps for the built-in Standard road material are archived but not directly sampled because Unity built-in Standard stores smoothness as a scalar or metallic-alpha map. The custom PatrolV2/Ground shader samples the mud roughness map.
+- Build-time ablation: set PATROL_REAL_PBR=0 before running build.ps1 to rebuild with the old procedural texture bindings while keeping the same algorithm/test code. The default V2.5-fix build uses the real scanned maps.
+
+V2.2 historical note: these maps were previously disabled because high-frequency PBR appearance changed native road segmentation confidence. V2.5-fix re-enables them intentionally and preserves failures as domain-shift evidence; thresholds must not be lowered merely to make these assets pass.
+
 All maps are 1k JPG as downloaded; no AI generation used. Full file list, byte sizes, SHA-256 and source URLs are in manifest.csv.

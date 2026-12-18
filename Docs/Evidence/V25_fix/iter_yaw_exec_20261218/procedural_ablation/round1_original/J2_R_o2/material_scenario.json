@@ -1,0 +1,20 @@
+{
+  "code": "A",
+  "applied": "A_sunny_default",
+  "weather": "晴天林隙",
+  "sun_intensity": 1.280,
+  "sun_euler": [42.00,325.00],
+  "fog_density": 0.00480,
+  "post_saturation": 1.060,
+  "post_contrast": 1.040,
+  "road_found": true,
+  "shoulder_found": false,
+  "road_texture": "road_dirt_albedo",
+  "road_normal": "road_dirt_normal",
+  "ground_texture": "ground_moss_albedo",
+  "ground_second_texture": "ground_soil_albedo",
+  "ground_normal": "ground_normal",
+  "bark_texture": "bark_albedo",
+  "foliage_texture": "leaf_albedo",
+  "grass_texture": "leaf_albedo"
+}

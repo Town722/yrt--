@@ -1,0 +1,5 @@
+﻿round,case,progress_m,pass,clean_pass,min_env_clear_m,edge_pressed_samples,oob_samples,collisions,blind_time_s,blind_dist_m,stop_reason,trace_rows,duration_s,first_stop_idx,first_stop_t,first_stop_reason,edge_samples_trace,edge_first_idx,edge_last_idx,oob_samples_trace,env_min_trace,env_min_idx,wheel_min_trace,wheel_min_idx,progress_max_trace,progress_max_idx,branch_lat_max_abs_trace,yaw_max_trace,blind_max_s,blind_max_m,blind_reset_count,blind_segment_max_s,status3_max_frames
+round1_original,J2_L_o1,7.34,0,0,-1.913,1700,1684,2,0.0,0.0,,616,35.93,,,,481,135,615,476,-1.912,232,-1.784,231,7.34,589,-1.554,1.1,0.0,0.0,0,0.0,0
+round1_original,J2_R_o2,10.05,1,1,0.272,0,0,0,0.0,0.0,,529,30.65,,,,0,,,0,0.126,195,0.317,164,10.05,528,5.944,1.45,0.0,0.0,0,0.0,0
+round1_original,J3_L_o0,10.05,1,1,0.335,0,0,0,0.0,0.0,,492,28.22,,,,0,,,0,0.337,210,0.382,208,10.02,491,0.056,1.1,0.0,0.0,0,0.0,11
+round1_original,J3_L_o1,10.05,1,1,0.24,0,0,0,0.0,0.0,,508,29.07,,,,0,,,0,0.24,228,0.288,227,10.04,507,0.052,1.1,0.0,0.0,0,0.0,8

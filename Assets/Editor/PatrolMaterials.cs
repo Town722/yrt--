@@ -120,15 +120,39 @@ namespace PatrolV2.EditorTools
             var roadN = PatrolTexLib.MakeNormalMap(TexDir + "/road_dirt_normal.png", 512, roadHeight, 1.5f);
             lib.roadN = roadN;
             // ---- V2.2: licensed Poly Haven CC0 1k PBR maps (runtime copies under Assets/Art/Runtime) ----
-            var phRoadT = LoadPbr("stony_dirt_path/stony_dirt_path_diff_1k.jpg", false);
+            // V2.5-fix: real CC0 PBR is intentionally enabled. The earlier V2.2 fallback that hid
+            // these maps is preserved in Git history; this branch must improve vision robustness
+            // against the real domain instead of replacing it with procedural uniform soil.
+            var phRoadT = LoadPbr("stony_dirt_path/stony_dirt_path_diff_1k.jpg");
             var phRoadN = LoadPbr("stony_dirt_path/stony_dirt_path_nor_gl_1k.jpg", true);
-            var phLeafT = LoadPbr("grass_ground/grass_ground_diff_1k.jpg", false);
-            var phLeafN = LoadPbr("grass_ground/grass_ground_nor_gl_1k.jpg", true);
-            var phBarkT = LoadPbr("bark_brown_02/bark_brown_02_diff_1k.jpg", false);
+            var phRoadR = LoadPbr("stony_dirt_path/stony_dirt_path_rough_1k.jpg", false, true);
+            var phGrassT = LoadPbr("grass_ground/grass_ground_diff_1k.jpg");
+            var phGrassN = LoadPbr("grass_ground/grass_ground_nor_gl_1k.jpg", true);
+            var phGrassR = LoadPbr("grass_ground/grass_ground_rough_1k.jpg", false, true);
+            var phMudT = LoadPbr("brown_mud_leaves_01/brown_mud_leaves_01_diff_1k.jpg");
+            var phMudN = LoadPbr("brown_mud_leaves_01/brown_mud_leaves_01_nor_gl_1k.jpg", true);
+            var phMudAO = LoadPbr("brown_mud_leaves_01/brown_mud_leaves_01_ao_1k.jpg", false, true);
+            var phMudR = LoadPbr("brown_mud_leaves_01/brown_mud_leaves_01_rough_1k.jpg", false, true);
+            var phLeafT = LoadPbr("forest_leaves_02/forest_leaves_02_diffuse_1k.jpg");
+            var phLeafN = LoadPbr("forest_leaves_02/forest_leaves_02_nor_gl_1k.jpg", true);
+            var phLeafAO = LoadPbr("forest_leaves_02/forest_leaves_02_ao_1k.jpg", false, true);
+            var phBarkT = LoadPbr("bark_brown_02/bark_brown_02_diff_1k.jpg");
             var phBarkN = LoadPbr("bark_brown_02/bark_brown_02_nor_gl_1k.jpg", true);
-            var phRubberT = LoadPbr("rubber_tiles/rubber_tiles_diff_1k.jpg", false);
+            var phBarkAO = LoadPbr("bark_brown_02/bark_brown_02_ao_1k.jpg", false, true);
+            var phBarkR = LoadPbr("bark_brown_02/bark_brown_02_rough_1k.jpg", false, true);
+            var phRubberT = LoadPbr("rubber_tiles/rubber_tiles_diff_1k.jpg");
             var phRubberN = LoadPbr("rubber_tiles/rubber_tiles_nor_gl_1k.jpg", true);
-            // V2.2 road PBR disabled after route validation: high-contrast pebble albedo caused J2 main-road vision confidence collapse; keep PBR on ground/bark/tire/shoulder.
+            // Build-time ablation: default is the V2.5 real-PBR experiment. Set PATROL_REAL_PBR=0
+            // when rebuilding to reproduce the procedural appearance with the same planner code.
+            if (Environment.GetEnvironmentVariable("PATROL_REAL_PBR") == "0")
+            {
+                Debug.Log("[PatrolMaterials] PATROL_REAL_PBR=0: using procedural fallback textures");
+                phRoadT = phRoadN = phRoadR = null;
+                phGrassT = phGrassN = phGrassR = null;
+                phMudT = phMudN = phMudAO = phMudR = null;
+                phLeafT = phLeafN = phLeafAO = null;
+                phBarkT = phBarkN = phBarkAO = phBarkR = null;
+            }
 
             // ---------------- Ground ----------------
             lib.mossT = PatrolTexLib.MakeTexture(TexDir + "/ground_moss_albedo.png", 512, (u, v) =>
@@ -215,40 +239,59 @@ namespace PatrolV2.EditorTools
 
             // ---------------- Materials ----------------
             lib.road = GetOrCreate("Mat_Road", std);
-            lib.road.SetTexture("_MainTex", roadT);
-            lib.road.SetTexture("_BumpMap", roadN);
-            lib.road.SetFloat("_BumpScale", 0.85f);
-            lib.road.SetColor("_Color", new Color(0.88f, 0.86f, 0.83f, 1f));
-            lib.road.SetFloat("_Glossiness", 0.2f);
+            lib.road.SetTexture("_MainTex", phRoadT != null ? phRoadT : roadT);
+            lib.road.SetTexture("_BumpMap", phRoadN != null ? phRoadN : roadN);
+            if (phRoadR != null)
+            {
+                // Built-in Standard stores smoothness as a scalar/metallic-alpha map; the source
+                // roughness map remains archived and is consumed by the custom ground shader.
+                lib.road.SetFloat("_Glossiness", 0.16f);
+            }
+            else lib.road.SetFloat("_Glossiness", 0.2f);
+            lib.road.SetFloat("_BumpScale", phRoadN != null ? 0.72f : 0.85f);
+            lib.road.SetColor("_Color", Color.white);
             lib.road.SetFloat("_Metallic", 0f);
             lib.road.EnableKeyword("_NORMALMAP");
-            lib.road.SetTextureScale("_MainTex", new Vector2(1f, 1f));
+            lib.road.SetTextureScale("_MainTex", new Vector2(1f, 5f));
+            lib.road.SetTextureScale("_BumpMap", new Vector2(1f, 5f));
             Save(lib.road);
 
             lib.shoulder = GetOrCreate("Mat_Shoulder", std);
-            lib.shoulder.SetTexture("_MainTex", lib.soilT);
-            lib.shoulder.SetTexture("_BumpMap", lib.groundN);
-            lib.shoulder.SetFloat("_BumpScale", 0.7f);
-            lib.shoulder.SetColor("_Color", new Color(0.72f, 0.67f, 0.58f, 1f));
-            lib.shoulder.SetFloat("_Glossiness", 0.06f);
+            lib.shoulder.SetTexture("_MainTex", phMudT != null ? phMudT : lib.soilT);
+            lib.shoulder.SetTexture("_BumpMap", phMudN != null ? phMudN : lib.groundN);
+            if (phMudAO != null) lib.shoulder.SetTexture("_OcclusionMap", phMudAO);
+            lib.shoulder.SetFloat("_BumpScale", 0.62f);
+            lib.shoulder.SetColor("_Color", Color.white);
+            lib.shoulder.SetFloat("_Glossiness", 0.10f);
             lib.shoulder.SetFloat("_Metallic", 0f);
             lib.shoulder.EnableKeyword("_NORMALMAP");
+            lib.shoulder.SetTextureScale("_MainTex", new Vector2(1.4f, 1.4f));
+            lib.shoulder.SetTextureScale("_BumpMap", new Vector2(1.4f, 1.4f));
             Save(lib.shoulder);
 
             lib.ground = GetOrCreate("Mat_Ground", gnd);
             if (gnd != null)
             {
-                lib.ground.SetTexture("_MainTex", lib.mossT);
-                lib.ground.SetTexture("_SecondTex", lib.soilT);
-                lib.ground.SetTexture("_BumpMap", lib.groundN);
-                lib.ground.SetColor("_Color", new Color(1f, 1f, 1f, 1f));
-                lib.ground.SetFloat("_Tiling", 0.42f);
-                lib.ground.SetFloat("_Glossiness", 0.05f);
+                lib.ground.SetTexture("_MainTex", phGrassT != null ? phGrassT : lib.mossT);
+                lib.ground.SetTexture("_SecondTex", phMudT != null ? phMudT : lib.soilT);
+                lib.ground.SetTexture("_BumpMap", phMudN != null ? phMudN : lib.groundN);
+                if (phMudAO != null) lib.ground.SetTexture("_AOMap", phMudAO);
+                if (phMudR != null)
+                {
+                    lib.ground.SetTexture("_RoughnessMap", phMudR);
+                    lib.ground.SetFloat("_UseRoughnessMap", 1f);
+                }
+                lib.ground.SetColor("_Color", Color.white);
+                lib.ground.SetFloat("_Tiling", 1f);
+                lib.ground.SetFloat("_MainScale", 0.50f);
+                lib.ground.SetFloat("_SecondScale", 0.42f);
+                lib.ground.SetFloat("_Glossiness", 0.06f);
                 lib.ground.EnableKeyword("_NORMALMAP");
                 Save(lib.ground);
             }
 
-            lib.bark = MakeStd(std, "Mat_Bark", lib.barkT, lib.barkN, new Color(0.80f, 0.78f, 0.74f), 0.06f, 0f, 0.8f);
+            lib.bark = MakeStd(std, "Mat_Bark", phBarkT != null ? phBarkT : lib.barkT, phBarkN != null ? phBarkN : lib.barkN, Color.white, 0.10f, 0f, 0.72f);
+            if (phBarkAO != null) lib.bark.SetTexture("_OcclusionMap", phBarkAO);
             lib.rock = MakeStd(std, "Mat_Rock", lib.rockT, lib.rockN, new Color(0.86f, 0.86f, 0.82f), 0.14f, 0f, 0.9f);
             lib.water = GetOrCreate("Mat_Water", std);
             lib.water.SetTexture("_MainTex", null);
@@ -261,12 +304,14 @@ namespace PatrolV2.EditorTools
 
             lib.marker = MakeStd(std, "Mat_Marker", lib.barkT, lib.barkN, new Color(1.3f, 1.15f, 0.9f), 0.12f, 0f, 0.8f);
 
-            lib.conifer = MakeVeg(veg, "Mat_FoliageConifer", lib.leafT, lib.leafN, new Color(0.115f, 0.235f, 0.145f), 0.05f, 0.035f, 1.1f);
-            lib.broadleaf = MakeVeg(veg, "Mat_FoliageBroadleaf", lib.leafT, lib.leafN, new Color(0.17f, 0.33f, 0.115f), 0.08f, 0.075f, 1.5f);
-            lib.shrub = MakeVeg(veg, "Mat_FoliageShrub", lib.leafT, lib.leafN, new Color(0.21f, 0.36f, 0.14f), 0.08f, 0.06f, 1.8f);
+            Texture2D foliageT = phLeafT != null ? phLeafT : lib.leafT;
+            Texture2D foliageN = phLeafN != null ? phLeafN : lib.leafN;
+            lib.conifer = MakeVeg(veg, "Mat_FoliageConifer", foliageT, foliageN, new Color(0.72f, 0.86f, 0.70f), 0.08f, 0.035f, 1.1f);
+            lib.broadleaf = MakeVeg(veg, "Mat_FoliageBroadleaf", foliageT, foliageN, Color.white, 0.10f, 0.075f, 1.5f);
+            lib.shrub = MakeVeg(veg, "Mat_FoliageShrub", foliageT, foliageN, new Color(0.92f, 1f, 0.88f), 0.10f, 0.06f, 1.8f);
             // V2.1: opaque lit grass-blade material with brighter tint; old opaque veg shader sampled
             // dark sub-UV blocks and rendered near-black cards under the forest lighting.
-            lib.grass = MakeStd(std, "Mat_Grass", lib.leafT, lib.leafN, new Color(0.52f, 0.66f, 0.30f), 0.04f, 0f, 0.7f);
+            lib.grass = MakeStd(std, "Mat_Grass", phGrassT != null ? phGrassT : lib.leafT, phGrassN != null ? phGrassN : lib.leafN, Color.white, 0.08f, 0f, 0.55f);
 
             // ---------------- Vehicle materials ----------------
             lib.carPaint = GetOrCreate("Mat_CarPaint", std);
@@ -349,7 +394,7 @@ namespace PatrolV2.EditorTools
             return lib;
         }
 
-        private static Texture2D LoadPbr(string relPath, bool normalMap)
+        private static Texture2D LoadPbr(string relPath, bool normalMap = false, bool linearData = false)
         {
             string p = "Assets/Art/Runtime/PolyHaven/" + relPath;
             var imp = AssetImporter.GetAtPath(p) as TextureImporter;
@@ -357,7 +402,11 @@ namespace PatrolV2.EditorTools
             {
                 bool changed = false;
                 if (normalMap && imp.textureType != TextureImporterType.NormalMap) { imp.textureType = TextureImporterType.NormalMap; changed = true; }
-                if (!normalMap && !imp.sRGBTexture) { imp.sRGBTexture = true; changed = true; }
+                if (!normalMap)
+                {
+                    bool wantSrgb = !linearData;
+                    if (imp.sRGBTexture != wantSrgb) { imp.sRGBTexture = wantSrgb; changed = true; }
+                }
                 if (changed) imp.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Texture2D>(p);

@@ -74,7 +74,7 @@ namespace PatrolV2
         {
             if (string.IsNullOrEmpty(code)) code = "A";
             bool jitter = code.StartsWith("J");
-            Material road = null, shoulder = null;
+            Material road = null, shoulder = null, ground = null, bark = null, foliage = null, grass = null;
             Renderer[] rs = FindObjectsOfType<Renderer>();
             for (int i = 0; i < rs.Length; i++)
             {
@@ -82,6 +82,10 @@ namespace PatrolV2
                 if (m == null) continue;
                 if (road == null && m.name.StartsWith("Mat_Road")) road = m;
                 if (shoulder == null && m.name.StartsWith("Mat_Shoulder")) shoulder = m;
+                if (ground == null && m.name.StartsWith("Mat_Ground")) ground = m;
+                if (bark == null && m.name.StartsWith("Mat_Bark")) bark = m;
+                if (foliage == null && (m.name.StartsWith("Mat_Foliage") || m.name.StartsWith("Mat_Grass"))) foliage = m;
+                if (grass == null && m.name.StartsWith("Mat_Grass")) grass = m;
             }
             var post = game.mainCamera != null ? game.mainCamera.GetComponent<PatrolPostFX>() : null;
             var sun = game.weather != null ? game.weather.sun : null;
@@ -136,7 +140,12 @@ namespace PatrolV2
                 if (road != null) { float g = 0.72f + 0.24f * (float)rnd.NextDouble(); road.SetColor("_Color", new Color(g, g * 0.97f, g * 0.91f)); road.SetTextureScale("_MainTex", new Vector2(0.7f + 0.8f * (float)rnd.NextDouble(), 0.7f + 0.8f * (float)rnd.NextDouble())); }
                 applied = "J_seed_" + seed;
             }
-            string info = "{\n  \"code\": \"" + Esc(code) + "\",\n  \"applied\": \"" + Esc(applied) + "\",\n  \"weather\": \"" + (game.weather != null ? Esc(game.weather.CurrentName) : "null") + "\",\n  \"sun_intensity\": " + (sun != null ? F(sun.intensity, "F3") : "0") + ",\n  \"sun_euler\": " + (sun != null ? "[" + F(sun.transform.eulerAngles.x, "F2") + "," + F(sun.transform.eulerAngles.y, "F2") + "]" : "[]") + ",\n  \"fog_density\": " + F(RenderSettings.fogDensity, "F5") + ",\n  \"post_saturation\": " + (post != null ? F(post.saturation, "F3") : "0") + ",\n  \"post_contrast\": " + (post != null ? F(post.contrast, "F3") : "0") + ",\n  \"road_found\": " + (road != null ? "true" : "false") + ",\n  \"shoulder_found\": " + (shoulder != null ? "true" : "false") + "\n}\n";
+            string TexName(Material m, string prop)
+            {
+                var t = m != null ? m.GetTexture(prop) : null;
+                return t != null ? t.name : "";
+            }
+            string info = "{\n  \"code\": \"" + Esc(code) + "\",\n  \"applied\": \"" + Esc(applied) + "\",\n  \"weather\": \"" + (game.weather != null ? Esc(game.weather.CurrentName) : "null") + "\",\n  \"sun_intensity\": " + (sun != null ? F(sun.intensity, "F3") : "0") + ",\n  \"sun_euler\": " + (sun != null ? "[" + F(sun.transform.eulerAngles.x, "F2") + "," + F(sun.transform.eulerAngles.y, "F2") + "]" : "[]") + ",\n  \"fog_density\": " + F(RenderSettings.fogDensity, "F5") + ",\n  \"post_saturation\": " + (post != null ? F(post.saturation, "F3") : "0") + ",\n  \"post_contrast\": " + (post != null ? F(post.contrast, "F3") : "0") + ",\n  \"road_found\": " + (road != null ? "true" : "false") + ",\n  \"shoulder_found\": " + (shoulder != null ? "true" : "false") + ",\n  \"road_texture\": \"" + Esc(TexName(road, "_MainTex")) + "\",\n  \"road_normal\": \"" + Esc(TexName(road, "_BumpMap")) + "\",\n  \"ground_texture\": \"" + Esc(TexName(ground, "_MainTex")) + "\",\n  \"ground_second_texture\": \"" + Esc(TexName(ground, "_SecondTex")) + "\",\n  \"ground_normal\": \"" + Esc(TexName(ground, "_BumpMap")) + "\",\n  \"bark_texture\": \"" + Esc(TexName(bark, "_MainTex")) + "\",\n  \"foliage_texture\": \"" + Esc(TexName(foliage, "_MainTex")) + "\",\n  \"grass_texture\": \"" + Esc(TexName(grass, "_MainTex")) + "\"\n}\n";
             if (!string.IsNullOrEmpty(outDir)) WriteText("material_scenario.json", info);
             Debug.Log("[Harness] material scenario " + applied);
         }

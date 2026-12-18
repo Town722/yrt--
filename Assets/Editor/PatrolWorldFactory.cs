@@ -282,7 +282,13 @@ namespace PatrolV2.EditorTools
                 {
                     float sw = shoulderWidth * (0.62f + 0.38f * (0.5f + 0.5f * Mathf.Sin(cum[i] * 0.63f + 1.7f)));
                     float sw1 = shoulderWidth * (0.62f + 0.38f * (0.5f + 0.5f * Mathf.Sin(cum[i + 1] * 0.63f + 1.7f)));
-                    Color sc = new Color(0.56f, 0.54f, 0.44f, 1f);
+                    // V2.5-fix: real-PBR build uses low blend alpha so shoulders sample the dirt
+                    // layer without a baked brown vertex multiply. PATROL_REAL_PBR=0 restores the
+                    // exact V2.5 procedural vertex color for planner-only ablation builds.
+                    bool realPbrShoulder = Environment.GetEnvironmentVariable("PATROL_REAL_PBR") != "0";
+                    Color sc = realPbrShoulder
+                        ? new Color(1f, 1f, 1f, 0.06f)
+                        : new Color(0.56f, 0.54f, 0.44f, 1f);
                     // left shoulder (irregular width, dirt/gravel material, blended into terrain)
                     Vector3 sa = p0 - r0 * (hw0 + sw) + Vector3.down * 0.038f;
                     Vector3 sb = p0 - r0 * (hw0 - 0.02f) + Vector3.down * 0.022f;
