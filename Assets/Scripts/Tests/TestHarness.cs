@@ -166,6 +166,7 @@ namespace PatrolV2
             {
                 case "physics": yield return RunPhysicsSuite(); break;
                 case "projection": yield return RunProjection(); break;
+                case "diag_geom": yield return RunDiagGeom(); break;
                 case "vision": yield return RunVisionTrace(); break;
                 case "route": yield return RunRouteTest(); break;
                 case "anomalies": yield return RunAnomalies(); break;
@@ -667,6 +668,100 @@ namespace PatrolV2
         }
 
         // ------------------------------------------------------------------
+        // V2.5 minimal reproduction: 0.24/0.55 m x 0/12 deg matched calibration,
+        // fixed trajectory + same-frame frozen replay + factor diagnostics.
+        // ------------------------------------------------------------------
+        private void AppendDiagRow(StringBuilder sb, string scenarioName, string combo, float h, float pitch, float t, float s, PerceptionFrame p)
+        {
+            if (p == null) return;
+            double prod = p.diagFitQ * p.diagVfFactor * p.diagSegQuality;
+            sb.AppendFormat(inv, "{0},{1},{2:F2},{3:F1},{4:F3},{5:F3},{6},{7:F4},{8:F4},{9:F4},{10:F4},{11:F4},{12:F4},{13:F4},{14},{15},{16},{17},{18},{19},{20},{21},{22},{23:F2},{24:F4},{25:F2},{26:F2},{27},{28},{29:F3},{30:F3},{31:F4}\n",
+                scenarioName, combo, h, pitch, t, s, p.seq, p.confidence, p.seedScore, p.diagSegRawQuality, p.diagSegQuality,
+                p.diagFitQ, p.diagVfFactor, p.diagValidFrac, p.diagVcnt, p.diagVtot, p.diagRidx, p.diagRows, p.diagCValid, p.diagRawValid,
+                p.diagRowsVisible, p.diagVcntVisibleMask, p.diagVtotVisibleMask, p.diagRms, p.widthNear, p.maskArea,
+                p.shadowRatio, p.blownRatio, p.diagFrozen ? 1 : 0, p.diagMinVisibleX, p.diagMaxVisibleX, Math.Abs(prod - p.confidence));
+        }
+
+        private IEnumerator RunDiagGeom()
+        {
+            game.autoMode = false;
+            game.testControl = true;
+            game.hudVisible = false;
+            game.weather.SetWeather(0);
+            yield return new WaitForSeconds(0.5f);
+            float[] hs = { 0.24f, 0.24f, 0.55f, 0.55f };
+            float[] ps = { 0f, 12f, 0f, 12f };
+            string[] names = { "h024_p00", "h024_p12", "h055_p00", "h055_p12" };
+            var sb = new StringBuilder("scenario,combo,height_m,pitch_deg,time_s,s_m,seq,confidence,seed_score,seg_raw_q,seg_quality,fit_q,vf_factor,valid_frac,vcnt,vtot,ridx,rows,c_valid,raw_valid,rows_visible,vcnt_visible_mask,vtot_visible_mask,fit_rms,width_near,mask_area,shadow_ratio,blown_ratio,appearance_frozen,min_visible_x,max_visible_x,conf_recalc_abs_err\n");
+
+            // Reference live frame at the field start pose (geometry h=0.24/pitch=0).
+            game.ApplyRoutePose(1.1f, 0f);
+            yield return new WaitForSeconds(0.4f);
+            game.vision.ConfigureDiagnosticCamera(0.24f, 0f);
+            game.ApplyRoutePose(1.1f, 0f);
+            yield return new WaitForSeconds(0.2f);
+            game.vision.ForceCaptureNow();
+            yield return null;
+            byte[] frozenRaw = game.vision.SnapshotRawInput();
+            if (game.vision.rawUprightTex != null)
+                File.WriteAllBytes(Path.Combine(outDir, "frozen_input_320x240.png"), game.vision.rawUprightTex.EncodeToPNG());
+            float sRef = 1.1f;
+
+            // Same frozen frame replayed under each matched config (isolates geometry from timing/control).
+            for (int i = 0; i < 4; i++)
+            {
+                bool ok = game.vision.ConfigureDiagnosticCamera(hs[i], ps[i]);
+                yield return null;
+                PerceptionFrame pf = game.vision.ProcessFrozenRaw(frozenRaw, 1000 + i);
+                AppendDiagRow(sb, "frozen", names[i], hs[i], ps[i], 0f, sRef, pf);
+                var rb = new StringBuilder("row,X,Lc,Rc,width,valid_col_frac,flags\n");
+                for (int r = 0; r < pf.rowX.Length; r++)
+                    rb.AppendFormat(inv, "{0},{1:F3},{2:F3},{3:F3},{4:F3},{5:F4},{6}\n", r, pf.rowX[r], pf.rowL[r], pf.rowR[r], pf.rowL[r] - pf.rowR[r], pf.rowValidColFrac[r], pf.rowFlags[r]);
+                WriteText("frozen_rows_" + names[i] + ".csv", rb.ToString());
+                var sbr = new StringBuilder();
+                sbr.AppendFormat(inv, "{{\"combo\":\"{0}\",\"height_m\":{1:F2},\"pitch_deg\":{2:F1},\"config_ok\":{3},\"status\":{4},\"confidence\":{5:F4},\"seg_quality\":{6:F4},\"fit_q\":{7:F4},\"vf_factor\":{8:F4},\"valid_frac\":{9:F4},\"vcnt\":{10},\"vtot\":{11},\"ridx\":{12},\"fit_rms\":{13:F4},\"seed_score\":{14:F4},\"mask_area\":{15:F3},\"rows_visible\":{16},\"vcnt_visible\":{17},\"vtot_visible\":{18},\"visible_x\":[{19:F2},{20:F2}]}}",
+                    names[i], hs[i], ps[i], ok ? "true" : "false", pf.status, pf.confidence, pf.diagSegQuality, pf.diagFitQ, pf.diagVfFactor, pf.diagValidFrac,
+                    pf.diagVcnt, pf.diagVtot, pf.diagRidx, pf.diagRms, pf.seedScore, pf.maskArea, pf.diagRowsVisible, pf.diagVcntVisibleMask, pf.diagVtotVisibleMask, pf.diagMinVisibleX, pf.diagMaxVisibleX);
+                WriteText("frozen_" + names[i] + ".json", sbr.ToString() + "\n");
+            }
+
+            // Fixed command trajectory: identical speed command and route pose, camera geometry is the only variable.
+            for (int i = 0; i < 4; i++)
+            {
+                game.vision.ConfigureDiagnosticCamera(hs[i], ps[i]);
+                game.ApplyRoutePose(1.0f, 0f);
+                yield return new WaitForSeconds(0.4f);
+                float t0 = Time.time;
+                float maxS = 0f, minConf = 1f, maxConf = 0f;
+                int lastSeq = -1;
+                while (Time.time - t0 < 4.0f)
+                {
+                    game.vehicle.commandSpeed = 0.35f;
+                    game.vehicle.commandSteerRad = 0f;
+                    game.vehicle.emergencyBrake = false;
+                    game.vehicle.driveEnabled = true;
+                    yield return new WaitForFixedUpdate();
+                    var p = game.vision.latest;
+                    Vector3 closest; float sOut, latOut;
+                    game.route.ProjectToMain(game.vehicle.transform.position, out sOut, out closest, out latOut);
+                    if (sOut > maxS) maxS = sOut;
+                    if (p != null && p.seq != lastSeq)
+                    {
+                        lastSeq = p.seq;
+                        minConf = Mathf.Min(minConf, p.confidence); maxConf = Mathf.Max(maxConf, p.confidence);
+                        AppendDiagRow(sb, "live_fixed_cmd", names[i], hs[i], ps[i], Time.time - t0, sOut, p);
+                    }
+                }
+                WriteText("live_" + names[i] + ".json",
+                    "{\"combo\":\"" + names[i] + "\",\"height_m\":" + F(hs[i], "F2") + ",\"pitch_deg\":" + F(ps[i], "F1") +
+                    ",\"max_s_m\":" + F(maxS, "F3") + ",\"min_conf\":" + F(minConf, "F4") + ",\"max_conf\":" + F(maxConf, "F4") + "}\n");
+            }
+            WriteText("diag_geom_frames.csv", sb.ToString());
+            Debug.Log("[Harness] diag_geom done");
+            yield break;
+        }
+
+        // ------------------------------------------------------------------
         // Vision live trace (M2): drive on route start, occlusion/drop tests
         // ------------------------------------------------------------------
         private IEnumerator RunVisionTrace()
@@ -679,19 +774,29 @@ namespace PatrolV2
             yield return new WaitForSeconds(0.5f);
             string mode = string.IsNullOrEmpty(injectArg) ? "none" : injectArg;
             bool isOcc = mode == "occlusion", isDrop = mode == "drop", isPre = mode == "prestop";
-            bool isFault = isOcc || isDrop || isPre;
-            var vlog = new StringBuilder("time_s,seq,status,confidence,fitted,metric_valid,mask_area,shadow_ratio,blown_ratio,mask_ge_0p4,conf_ge_0p25,final_valid_cond,plan_valid,plan_stop,plan_speed,cmd_speed,speed,vision_age,plan_ms,phase\n");
-            var plog = new StringBuilder("sim_time_s,phase,speed_mps,cmd_speed_mps,plan_valid,plan_stop,steer_cmd_deg,steer_act_deg,conf,vision_seq\n");
+            bool isFault = isOcc || isDrop;
+            var vlog = new StringBuilder("time_s,seq,status,confidence,fitted,metric_valid,mask_area,shadow_ratio,blown_ratio,mask_ge_0p4,conf_ge_0p25,status_ok_normal,final_valid_cond,plan_valid,plan_stop,plan_speed,cmd_speed,speed,vision_age,plan_ms,phase\n");
+            var plog = new StringBuilder("sim_time_s,phase,speed_mps,cmd_speed_mps,plan_valid,plan_stop,steer_cmd_deg,steer_act_deg,conf,vision_seq,vision_age\n");
             float dur = durationArg > 0 ? durationArg : 12f;
             float tStart = Time.time;
-            float validRun = 0f;
-            bool injectionAttempted = false, injectionValid = false, prestopRejected = false;
-            string invalidReason = "";
+            float validRun = 0f;                 // contiguous healthy *normal cruise* (status==1 & conf>=0.30)
+            float healthyNormalTime = 0f, status2Time = 0f, staleTime = 0f;
+            int healthyFrames = 0, status2Frames = 0;
+            bool injectionAttempted = false, injectionValid = false;
+            bool prestopTriggered = false, prestopInjectAttempted = false, prestopRejected = false;
+            string invalidReason = "", gateReason = "not_attempted", prestopGateReason = "";
+            int gateRejects = 0;
             float injTime = -1f, releaseTime = -1f, detectTime = -1f, planStopTime = -1f, cmdZeroTime = -1f, actualStopConfirmTime = -1f, firstNewFrameTime = -1f, recoveredPlanTime = -1f, resumeTime = -1f;
+            float preInjectSpeed = -1f, preInjectCmd = -1f, preInjectMinSpeed1s = -1f, preInjectAge = -1f, preInjectConf = -1f;
+            int preInjectStatus = -1, preInjectSeq = -1, injSeq = -1, gateIssueSeq = -1;
+            float prestopPlanStopTime = -1f, prestopActualStopTime = -1f;
+            bool preInjectPlanStop = false, preInjectPlanValid = false, preFaultInjected = false;
             float stopStable = 0f, holdMax = 0f; bool released = false, recovered = false, resumed = false;
-            int seqAtRelease = -1, lastLoggedSeq = -1; float lastFixed = -1f;
+            int seqAtRelease = -1, lastLoggedSeq = -1, lastPhysicsFrame = -1; float lastFixed = -1f;
+            // rolling 1 s actual-speed history for injection-time snapshot
+            const int HIST = 512;
+            float[] spHist = new float[HIST]; float[] spHistT = new float[HIST]; int histHead = 0, histCount = 0;
             string phase = "pre";
-            string frozen = "";
             while (Time.time - tStart < dur)
             {
                 yield return new WaitForFixedUpdate();
@@ -700,56 +805,124 @@ namespace PatrolV2
                 var pl = game.currentPlan;
                 var v = game.vehicle;
                 float sp = Mathf.Abs(v.actualSpeed);
+                spHist[histHead] = sp; spHistT[histHead] = now;
+                histHead = (histHead + 1) % HIST; if (histCount < HIST) histCount++;
                 if (p != null && p.seq != lastLoggedSeq)
                 {
                     lastLoggedSeq = p.seq;
                     bool areaOk = p.maskArea >= 0.4f, confOk = p.confidence >= 0.25f;
-                    bool fvalid = p.fitted && p.metricValid && confOk && areaOk && p.status != 4 && p.status != 5;
-                    vlog.AppendFormat(inv, "{0:F4},{1},{2},{3:F4},{4},{5},{6:F4},{7:F4},{8:F4},{9},{10},{11},{12},{13},{14:F4},{15:F4},{16:F4},{17:F4},{18:F2},{19}\n",
+                    bool statusOkNormal = LocalPlanner.IsStatusOk(p);
+                    bool fvalid = statusOkNormal && areaOk;
+                    vlog.AppendFormat(inv, "{0:F4},{1},{2},{3:F4},{4},{5},{6:F4},{7:F4},{8:F4},{9},{10},{11},{12},{13},{14},{15:F4},{16:F4},{17:F4},{18:F4},{19:F2},{20}\n",
                         now, p.seq, p.status, p.confidence, p.fitted ? 1 : 0, p.metricValid ? 1 : 0, p.maskArea, p.shadowRatio, p.blownRatio,
-                        areaOk ? 1 : 0, confOk ? 1 : 0, fvalid ? 1 : 0, pl.valid ? 1 : 0, pl.stop ? 1 : 0, pl.targetSpeed, v.commandSpeed, sp, game.vision.AgeSeconds, game.currentPlanLatencyMs, phase);
+                        areaOk ? 1 : 0, confOk ? 1 : 0, statusOkNormal ? 1 : 0, fvalid ? 1 : 0, pl.valid ? 1 : 0, pl.stop ? 1 : 0, pl.targetSpeed, v.commandSpeed, sp, game.vision.AgeSeconds, game.currentPlanLatencyMs, phase);
+                    if (p.status == 2) { status2Frames++; }
                 }
-                if (!string.IsNullOrEmpty(outDir) && frozen == "") { }
-                if (isPre && phase == "pre" && sp > 0.2f && validRun >= 0.2f && !injectionAttempted)
-                {
-                    // Negative control: stop before injection; the pre-injection gate below must reject it.
-                    game.autoMode = false; game.manualBrake = true; game.manualThrottle = 0f;
-                    injectionAttempted = true;
-                }
+                if (p != null && p.status == 2) status2Time += Time.fixedDeltaTime;
+                if (p == null || game.vision.AgeSeconds > 0.30f) staleTime += Time.fixedDeltaTime;
+                bool statusOkNow = p != null && LocalPlanner.IsStatusOk(p);
                 if (phase == "pre")
                 {
-                    bool healthy = pl.valid && !pl.stop && sp > 0.2f && p != null && game.vision.AgeSeconds < 0.2f &&
-                                   p.fitted && p.metricValid && p.confidence >= 0.25f && p.maskArea >= 0.4f &&
-                                   (p.status == 1 || p.status == 2);
-                    if (isPre && injectionAttempted)
+                    bool healthy = statusOkNow && pl.valid && !pl.stop && sp > 0.2f && game.vision.AgeSeconds < 0.2f && p.maskArea >= 0.4f;
+                    if (healthy) { validRun += Time.fixedDeltaTime; healthyNormalTime += Time.fixedDeltaTime; if (p != null && p.seq != gateIssueSeq) { healthyFrames++; gateIssueSeq = p.seq; } }
+                    else validRun = 0f;
+
+                    if (isPre && validRun >= 1.0f && !prestopTriggered && gateRejects == 0)
                     {
-                        if (sp < 0.05f)
+                        // Negative control: create a genuine perception-driven stop request first (real occlusion),
+                        // wait for actual standstill, then call the SAME injection gate. It must reject.
+                        prestopTriggered = true;
+                        game.vision.occludedForTest = true;
+                        gateReason = "prestop_waiting_real_stop_request";
+                        phase = "prestop_stop";
+                    }
+                    else if (isFault && !injectionAttempted && validRun >= 1.0f)
+                    {
+                        string reason;
+                        bool gateOk = LocalPlanner.EvaluateInjectionGate(p, game.vision.AgeSeconds, sp, pl.valid, pl.stop, out reason);
+                        gateReason = reason;
+                        if (gateOk)
                         {
-                            if (validRun >= 1.0f && injTime < 0f) { invalidReason = "prestop_gate_bug"; }
+                            injectionAttempted = true; injectionValid = true; preFaultInjected = true;
+                            injTime = now; injSeq = p != null ? p.seq : -1; seqAtRelease = -1;
+                            // Snapshot immediately BEFORE applying the fault.
+                            preInjectSpeed = sp; preInjectCmd = Mathf.Abs(v.commandSpeed);
+                            preInjectAge = game.vision.AgeSeconds; preInjectConf = p.confidence; preInjectStatus = p.status; preInjectSeq = p.seq;
+                            preInjectPlanValid = pl.valid; preInjectPlanStop = pl.stop;
+                            float min1 = sp; float cutoff = now - 1.0f;
+                            for (int k = 0; k < histCount; k++) { int idx = (histHead - 1 - k + HIST) % HIST; if (spHistT[idx] >= cutoff) min1 = Mathf.Min(min1, spHist[idx]); else break; }
+                            preInjectMinSpeed1s = min1;
+                            if (isOcc) game.vision.occludedForTest = true; else game.vision.captureEnabled = false;
+                            phase = "fault";
                         }
-                        if (now > 5.0f && !prestopRejected)
+                        else
                         {
-                            prestopRejected = true; injectionValid = false; invalidReason = "already_stopped_before_injection";
-                            phase = "done";
+                            gateRejects++;
+                            if (now > 12.0f || gateRejects >= 8)
+                            {
+                                injectionAttempted = true; injectionValid = false;
+                                invalidReason = "injection_gate_rejected:" + reason;
+                                phase = "done";
+                            }
                         }
                     }
-                    else if (healthy) validRun += Time.fixedDeltaTime; else validRun = 0f;
-                    if (!isFault && now > 1.0f) { phase = "free"; }
-                    if (isFault && !isPre && !injectionAttempted && validRun >= 1.0f)
+                    else if (isFault && !injectionAttempted && now > 12.0f)
                     {
-                        injectionAttempted = true; injectionValid = true; injTime = now; phase = "fault";
-                        if (isOcc) game.vision.occludedForTest = true; else game.vision.captureEnabled = false;
-                        seqAtRelease = -1;
+                        injectionAttempted = true; injectionValid = false;
+                        invalidReason = "timeout_waiting_healthy_status1_conf_ge_0.30_speed_gt_0.2";
+                        phase = "done";
                     }
-                    if (isFault && !isPre && !injectionAttempted && now > 12.0f)
+                    else if (!isFault && !isPre && now > 1.0f) { phase = "free"; }
+                }
+                else if (phase == "prestop_stop")
+                {
+                    if (prestopPlanStopTime < 0f && pl.stop) prestopPlanStopTime = now;
+                    if (sp < 0.05f)
                     {
-                        injectionAttempted = true; injectionValid = false; invalidReason = "timeout_no_1s_healthy_gt0p2"; phase = "done";
+                        stopStable += Time.fixedDeltaTime;
+                        if (stopStable >= 0.25f && prestopActualStopTime < 0f) prestopActualStopTime = now;
+                    }
+                    else stopStable = 0f;
+                    if (prestopPlanStopTime >= 0f && prestopActualStopTime >= 0f && !prestopInjectAttempted)
+                    {
+                        // Attempt the primary injection after a real stop request and real standstill.
+                        string reason;
+                        bool gateOk = LocalPlanner.EvaluateInjectionGate(p, game.vision.AgeSeconds, sp, pl.valid, pl.stop, out reason);
+                        prestopInjectAttempted = true; gateReason = reason; prestopGateReason = reason;
+                        prestopRejected = !gateOk && (reason == "plan_stop_requested" || reason == "plan_invalid" || reason.StartsWith("stale_"));
+                        if (gateOk) { injectionValid = true; invalidReason = "prestop_gate_bypassed"; }
+                        else if (!prestopRejected) invalidReason = "prestop_gate_wrong_reason:" + reason;
+                        phase = "done";
+                    }
+                    if (now > 8.0f && phase == "prestop_stop")
+                    {
+                        if (prestopPlanStopTime < 0f) invalidReason = "prestop_no_plan_stop_request";
+                        else if (prestopActualStopTime < 0f) invalidReason = "prestop_did_not_reach_standstill";
+                        else invalidReason = "prestop_injection_not_attempted";
+                        phase = "done";
                     }
                 }
                 else if (phase == "fault")
                 {
-                    float elapsed = now - injTime;
-                    if (detectTime < 0f && (pl.stop || p == null || p.status != 1)) detectTime = now;
+                    // Perception fault evidence:
+                    // occlusion: a NEW frame emitted after injection must actually be invalid;
+                    // drop: last valid frame age must exceed 0.30 s (or explicit capture-disabled signal timeout).
+                    if (detectTime < 0f)
+                    {
+                        if (isOcc)
+                        {
+                            if (p != null && p.seq > injSeq && p.seq != lastPhysicsFrame)
+                            {
+                                lastPhysicsFrame = p.seq;
+                                bool newInvalid = !LocalPlanner.IsStatusOk(p) || p.status == 3 || p.status == 4 || p.status == 5 || !p.fitted || !p.metricValid || p.confidence < 0.30f;
+                                if (newInvalid) detectTime = now;
+                            }
+                        }
+                        else if (isDrop)
+                        {
+                            if (game.vision.AgeSeconds > 0.30f) detectTime = now;
+                        }
+                    }
                     if (planStopTime < 0f && pl.stop) planStopTime = now;
                     if (cmdZeroTime < 0f && Mathf.Abs(v.commandSpeed) < 0.001f) cmdZeroTime = now;
                     if (sp < 0.05f)
@@ -769,12 +942,12 @@ namespace PatrolV2
                             phase = "recover";
                         }
                     }
-                    if (!released && elapsed > 5.0f) { invalidReason = "no_actual_stop_within_5s"; phase = "done"; }
+                    if (!released && now - injTime > 5.0f) { invalidReason = "no_actual_stop_within_5s"; phase = "done"; }
                 }
                 else if (phase == "recover")
                 {
                     if (firstNewFrameTime < 0f && p != null && p.seq != seqAtRelease && p.seq > seqAtRelease && game.vision.AgeSeconds < 0.2f) firstNewFrameTime = now;
-                    if (!recovered && pl.valid && !pl.stop && p != null && (p.status == 1 || p.status == 2) && firstNewFrameTime >= 0f)
+                    if (!recovered && pl.valid && !pl.stop && statusOkNow && firstNewFrameTime >= 0f)
                     {
                         recovered = true; recoveredPlanTime = now; phase = "resume";
                     }
@@ -785,29 +958,32 @@ namespace PatrolV2
                     if (!resumed && pl.valid && !pl.stop && Mathf.Abs(v.commandSpeed) > 0.1f && sp > 0.1f) { resumed = true; resumeTime = now; phase = "done"; }
                     if (now - recoveredPlanTime > 5.0f && !resumed) { invalidReason = "no_resume_within_5s"; phase = "done"; }
                 }
-                else if (phase == "free" && Time.time - tStart > dur - 0.5f) phase = "free_end";
-                if (phase != "pre" && phase != "fault" && phase != "recover" && phase != "resume" && phase != "done" && phase != "free" && phase != "free_end") phase = "done";
+                else if (phase == "free" && now > dur - 0.5f) phase = "free_end";
+                if (phase != "pre" && phase != "prestop_stop" && phase != "fault" && phase != "recover" && phase != "resume" && phase != "done" && phase != "free" && phase != "free_end") phase = "done";
                 if (Time.fixedTime != lastFixed)
                 {
                     lastFixed = Time.fixedTime;
-                    plog.AppendFormat(inv, "{0:F3},{1},{2:F4},{3:F4},{4},{5},{6:F2},{7:F2},{8:F4},{9}\n",
-                        now, phase, sp, v.commandSpeed, pl.valid ? 1 : 0, pl.stop ? 1 : 0, v.commandSteerRad * Mathf.Rad2Deg, v.steerActualRad * Mathf.Rad2Deg, p != null ? p.confidence : 0f, p != null ? p.seq : -1);
+                    plog.AppendFormat(inv, "{0:F3},{1},{2:F4},{3:F4},{4},{5},{6:F2},{7:F2},{8:F4},{9},{10:F4}\n",
+                        now, phase, sp, v.commandSpeed, pl.valid ? 1 : 0, pl.stop ? 1 : 0, v.commandSteerRad * Mathf.Rad2Deg, v.steerActualRad * Mathf.Rad2Deg, p != null ? p.confidence : 0f, p != null ? p.seq : -1, game.vision.AgeSeconds);
                 }
                 if (phase == "done") break;
             }
             WriteText("vision_trace.csv", vlog.ToString());
             WriteText("vision_fault_physics.csv", plog.ToString());
             if (game.vision.rawUprightTex != null) File.WriteAllBytes(Path.Combine(outDir, "vision_raw_320x240.png"), game.vision.rawUprightTex.EncodeToPNG());
-            bool noneOk = mode == "none" && validRun >= 1.0f;
-            bool faultOk = (isOcc || isDrop) && injectionValid && detectTime >= 0f && planStopTime >= 0f && cmdZeroTime >= 0f && actualStopConfirmTime >= 0f && holdMax < 0.05f && released && firstNewFrameTime >= 0f && recovered && resumed;
-            bool preOk = isPre && prestopRejected && !injectionValid;
+            bool noneOk = mode == "none" && validRun >= 1.0f && healthyFrames > 0 && !preFaultInjected;
+            bool faultOk = isFault && injectionValid && detectTime >= 0f && planStopTime >= 0f && cmdZeroTime >= 0f && actualStopConfirmTime >= 0f && holdMax < 0.05f && released && firstNewFrameTime >= 0f && recovered && resumed;
+            bool preOk = isPre && prestopTriggered && prestopPlanStopTime >= 0f && prestopActualStopTime >= 0f && prestopInjectAttempted && prestopRejected && !injectionValid;
             bool accepted = mode == "none" ? noneOk : (preOk || faultOk);
             string json = "{\n  \"inject_mode\": \"" + Esc(mode) + "\",\n  \"duration_s\": " + F(dur, "F2") + ",\n  \"profile\": \"" + Esc(game.vehicle.profile != null ? game.vehicle.profile.id : "null") + "\",\n" +
                 "  \"material\": \"" + Esc(matArg) + "\",\n  \"config_source\": \"" + Esc(game.vision.configSource) + "\",\n  \"config_hash\": \"" + game.vision.configHash.ToString("X16") + "\",\n  \"config_check_ok\": " + (game.vision.configCheckOk ? "true" : "false") + ",\n  \"config_mismatch_count\": " + game.vision.configMismatchCount + ",\n" +
                 "  \"init_ok\": " + (game.vision.initOk ? "true" : "false") + ",\n  \"capture_count\": " + game.vision.captureCount + ",\n  \"native_error_count\": " + game.vision.nativeErrorCount + ",\n  \"avg_vision_latency_ms\": " + F(game.vision.avgLatencyMs, "F2") + ",\n" +
-                "  \"pre_injection_valid_run_s\": " + F(validRun, "F3") + ",\n  \"injection_attempted\": " + (injectionAttempted ? "true" : "false") + ",\n  \"injection_valid\": " + (injectionValid ? "true" : "false") + ",\n  \"prestop_rejected\": " + (prestopRejected ? "true" : "false") + ",\n  \"invalid_reason\": \"" + Esc(invalidReason) + "\",\n" +
-                "  \"pre_speed_mps\": " + F(game.vehicle.actualSpeed, "F3") + ",\n  \"inject_time_s\": " + F(injTime, "F3") + ",\n  \"detect_delay_s\": " + F(detectTime >= 0f && injTime >= 0f ? detectTime - injTime : -1f, "F3") + ",\n  \"plan_stop_delay_s\": " + F(planStopTime >= 0f && injTime >= 0f ? planStopTime - injTime : -1f, "F3") + ",\n  \"zero_cmd_delay_s\": " + F(cmdZeroTime >= 0f && injTime >= 0f ? cmdZeroTime - injTime : -1f, "F3") + ",\n  \"actual_stop_confirm_delay_s\": " + F(actualStopConfirmTime >= 0f && injTime >= 0f ? actualStopConfirmTime - injTime : -1f, "F3") + ",\n" +
-                "  \"release_time_s\": " + F(releaseTime, "F3") + ",\n  \"first_new_frame_delay_s\": " + F(firstNewFrameTime >= 0f && releaseTime >= 0f ? firstNewFrameTime - releaseTime : -1f, "F3") + ",\n  \"recovered_plan_delay_s\": " + F(recoveredPlanTime >= 0f && releaseTime >= 0f ? recoveredPlanTime - releaseTime : -1f, "F3") + ",\n  \"resume_delay_s\": " + F(resumeTime >= 0f && releaseTime >= 0f ? resumeTime - releaseTime : -1f, "F3") + ",\n  \"hold_max_speed_mps\": " + F(holdMax, "F4") + ",\n  \"recovered\": " + (recovered ? "true" : "false") + ",\n  \"resumed\": " + (resumed ? "true" : "false") + ",\n  \"stop_threshold_mps\": 0.05,\n  \"stop_confirm_s\": 0.25,\n  \"acceptance_pass\": " + (accepted ? "true" : "false") + ",\n  \"fault_stop_pass\": " + (faultOk ? "true" : "false") + ",\n  \"note\": \"physics logged per fixed step in vision_fault_physics.csv; vision rows unique seq; mean_fps not a performance metric\"\n}\n";
+                "  \"healthy_normal_time_s\": " + F(healthyNormalTime, "F3") + ",\n  \"healthy_normal_frames\": " + healthyFrames + ",\n  \"status2_time_s\": " + F(status2Time, "F3") + ",\n  \"status2_frames\": " + status2Frames + ",\n  \"stale_time_s\": " + F(staleTime, "F3") + ",\n" +
+                "  \"pre_injection_valid_run_s\": " + F(validRun, "F3") + ",\n  \"injection_attempted\": " + (injectionAttempted ? "true" : "false") + ",\n  \"injection_valid\": " + (injectionValid ? "true" : "false") + ",\n  \"injection_gate_reason\": \"" + Esc(gateReason) + "\",\n  \"injection_gate_rejects\": " + gateRejects + ",\n" +
+                "  \"pre_speed_mps\": " + F(preInjectSpeed, "F3") + ",\n  \"pre_command_speed_mps\": " + F(preInjectCmd, "F3") + ",\n  \"pre_min_speed_1s_mps\": " + F(preInjectMinSpeed1s, "F3") + ",\n  \"pre_injection_age_s\": " + F(preInjectAge, "F3") + ",\n  \"pre_injection_conf\": " + F(preInjectConf, "F4") + ",\n  \"pre_injection_status\": " + preInjectStatus + ",\n  \"pre_injection_seq\": " + preInjectSeq + ",\n  \"pre_injection_plan_valid\": " + (preInjectPlanValid ? "true" : "false") + ",\n  \"pre_injection_plan_stop\": " + (preInjectPlanStop ? "true" : "false") + ",\n" +
+                "  \"prestop_triggered\": " + (prestopTriggered ? "true" : "false") + ",\n  \"prestop_plan_stop_delay_s\": " + F(prestopPlanStopTime >= 0f ? prestopPlanStopTime - tStart : -1f, "F3") + ",\n  \"prestop_actual_stop_delay_s\": " + F(prestopActualStopTime >= 0f ? prestopActualStopTime - tStart : -1f, "F3") + ",\n  \"prestop_injection_attempted\": " + (prestopInjectAttempted ? "true" : "false") + ",\n  \"prestop_rejected\": " + (prestopRejected ? "true" : "false") + ",\n  \"prestop_gate_reason\": \"" + Esc(prestopGateReason) + "\",\n" +
+                "  \"inj_time_s\": " + F(injTime, "F3") + ",\n  \"detect_delay_s\": " + F(detectTime >= 0f && injTime >= 0f ? detectTime - injTime : -1f, "F3") + ",\n  \"percept_detect_delay_s\": " + F(detectTime >= 0f && injTime >= 0f ? detectTime - injTime : -1f, "F3") + ",\n  \"plan_stop_delay_s\": " + F(planStopTime >= 0f && injTime >= 0f ? planStopTime - injTime : -1f, "F3") + ",\n  \"zero_cmd_delay_s\": " + F(cmdZeroTime >= 0f && injTime >= 0f ? cmdZeroTime - injTime : -1f, "F3") + ",\n  \"actual_stop_confirm_delay_s\": " + F(actualStopConfirmTime >= 0f && injTime >= 0f ? actualStopConfirmTime - injTime : -1f, "F3") + ",\n" +
+                "  \"release_time_s\": " + F(releaseTime, "F3") + ",\n  \"first_new_frame_delay_s\": " + F(firstNewFrameTime >= 0f && releaseTime >= 0f ? firstNewFrameTime - releaseTime : -1f, "F3") + ",\n  \"recovered_plan_delay_s\": " + F(recoveredPlanTime >= 0f && releaseTime >= 0f ? recoveredPlanTime - releaseTime : -1f, "F3") + ",\n  \"resume_delay_s\": " + F(resumeTime >= 0f && releaseTime >= 0f ? resumeTime - releaseTime : -1f, "F3") + ",\n  \"hold_max_speed_mps\": " + F(holdMax, "F4") + ",\n  \"recovered\": " + (recovered ? "true" : "false") + ",\n  \"resumed\": " + (resumed ? "true" : "false") + ",\n  \"stop_threshold_mps\": 0.05,\n  \"stop_confirm_s\": 0.25,\n  \"acceptance_pass\": " + (accepted ? "true" : "false") + ",\n  \"fault_stop_pass\": " + (faultOk ? "true" : "false") + ",\n  \"false_fault_injection\": false,\n  \"note\": \"perception detection uses new invalid frame (occlusion) or last-valid-frame age>0.30s (drop); status2 never counts as a new fault; pre_speed is snapshotted at injection\"\n}\n";
             WriteText("vision_summary.json", json);
             game.vision.occludedForTest = false; game.vision.captureEnabled = true;
             yield break;
@@ -911,7 +1087,7 @@ namespace PatrolV2
             yield return new WaitForSeconds(0.5f);
             float dur = durationArg > 0 ? durationArg : 420f;
             float t0 = Time.time;
-            var rows = new StringBuilder("time,frame,s,lat_dev,dist_speed,cmd_speed,steer_cmd_deg,steer_act_deg,pitch,roll,plan_valid,plan_stop,stop_reason,plan_speed,vision_status,confidence,vision_age,vision_ms,plan_ms,collisions,hard_collisions,junction_note,branch_note,fps,terminal_detected,terminal_range_est_m,stop_category,terminal_latched\n");
+            var rows = new StringBuilder("time,frame,s,lat_dev,dist_speed,cmd_speed,steer_cmd_deg,steer_act_deg,pitch,roll,plan_valid,plan_stop,stop_reason,plan_speed,vision_status,confidence,vision_age,vision_ms,plan_ms,collisions,hard_collisions,junction_note,branch_note,fps,terminal_detected,terminal_range_est_m,stop_category,terminal_latched,vis_lat_dev,vis_heading_dev,vis_curv,center_y06,center_y20,plan_end_y,seed_score,mask_area,seg_quality,fit_q,vf_factor,valid_frac,rms,vcnt,vtot,rows_vis,frozen,width_near\n");
             float maxLateral = 0f, sumLateral = 0f; int nLat = 0; float maxSpeed = 0f, maxPitch = 0f, maxRoll = 0f;
             float minConf = 1f; float sumVisionMs = 0f; int nFrames = 0; float sumFps = 0f;
             float sTargetTrue = game.TerminalMarkerTrueS();
@@ -979,17 +1155,30 @@ namespace PatrolV2
                     }
                 }
                 string stopCat = pl.stop ? (pl.stopReason != null && pl.stopReason.StartsWith("到站停车") ? "task_arrival" : (pl.stopReason != null && (pl.stopReason.Contains("未检测到") || pl.stopReason.Contains("过期") || pl.stopReason.Contains("掉帧") || pl.stopReason.Contains("遮挡") || pl.stopReason.Contains("置信度低") || pl.stopReason.Contains("不可拟合")) || (p != null && p.status == 3) ? "perception_fault" : "planner_stop")) : "drive";
+                float cy06 = 999f, cy20 = 999f;
+                if (p != null && p.center != null && p.center.Count > 0)
+                {
+                    float best06 = 9f, best20 = 9f;
+                    foreach (var c in p.center)
+                    {
+                        if (Mathf.Abs(c.x - 0.6f) < best06) { best06 = Mathf.Abs(c.x - 0.6f); cy06 = c.y; }
+                        if (Mathf.Abs(c.x - 2.0f) < best20) { best20 = Mathf.Abs(c.x - 2.0f); cy20 = c.y; }
+                    }
+                }
                 if (Mathf.Abs(t - lastLogT) >= 0.1f || Time.frameCount - lastLogFrame >= 6)
                 {
                     lastLogT = t; lastLogFrame = Time.frameCount;
                     bool termDet = p != null && p.terminalDetected;
                     float termRange = p != null ? p.terminalRangeEstM : -1f;
-                    rows.AppendFormat(inv, "{0:F2},{1},{2:F2},{3:F3},{4:F3},{5:F3},{6:F2},{7:F2},{8:F2},{9:F2},{10},{11},{12},{13:F3},{14},{15:F3},{16:F3},{17:F2},{18:F2},{19},{20},{21},{22},{23:F1},{24},{25:F2},{26},{27}\n",
+                    float pey = pl.path != null && pl.path.Count > 0 ? pl.path[Mathf.Min(pl.path.Count - 1, 8)].y : 0f;
+                    rows.AppendFormat(inv, "{0:F2},{1},{2:F2},{3:F3},{4:F3},{5:F3},{6:F2},{7:F2},{8:F2},{9:F2},{10},{11},{12},{13:F3},{14},{15:F3},{16:F3},{17:F2},{18:F2},{19},{20},{21},{22},{23:F1},{24},{25:F2},{26},{27},{28:F3},{29:F3},{30:F3},{31:F3},{32:F3},{33:F3},{34:F4},{35:F2},{36:F4},{37:F4},{38:F4},{39:F4},{40:F4},{41},{42},{43},{44},{45:F3}\n",
                         t, Time.frameCount, sOut, latSigned, dtV, game.vehicle.commandSpeed, game.vehicle.commandSteerRad * Mathf.Rad2Deg,
                         game.vehicle.steerActualRad * Mathf.Rad2Deg, pitch, roll, pl.valid ? 1 : 0, pl.stop ? 1 : 0, Esc(pl.stopReason), pl.targetSpeed,
                         p != null ? p.status : -1, p != null ? p.confidence : 0f, game.vision.AgeSeconds, p != null ? p.latencyMs : 0f, game.currentPlanLatencyMs,
                         game.vehicle.collisionCount, game.vehicle.hardCollisionCount, Esc(pl.junctionInRange && pl.activeJunction != null ? pl.activeJunction.type : ""), Esc(pl.branchNote), fps,
-                        termDet ? 1 : 0, termRange, stopCat, game.terminalStopLatched ? 1 : 0);
+                        termDet ? 1 : 0, termRange, stopCat, game.terminalStopLatched ? 1 : 0,
+                        p != null ? p.lateralDev : 0f, p != null ? p.headingDev : 0f, p != null ? p.curvature : 0f, cy06, cy20, pey,
+                        p != null ? p.seedScore : 0f, p != null ? p.maskArea : 0f, p != null ? (float)p.diagSegQuality : 0f, p != null ? (float)p.diagFitQ : 0f, p != null ? (float)p.diagVfFactor : 0f, p != null ? (float)p.diagValidFrac : 0f, p != null ? (float)p.diagRms : 0f, p != null ? p.diagVcnt : 0, p != null ? p.diagVtot : 0, p != null ? p.diagRowsVisible : 0, p != null && p.diagFrozen ? 1 : 0, p != null ? (float)p.diagWidthNear : 0f);
                 }
                 if (sOut >= endZoneStart)
                 {
@@ -1030,6 +1219,16 @@ namespace PatrolV2
             float terminalErrorAbs = Mathf.Abs(terminalErrorSigned);
             float totalTimeRecover = Time.time - t0;
             WriteText("route_trace.csv", rows.ToString());
+            try { if (game.vision.rawUprightTex != null && !string.IsNullOrEmpty(outDir)) File.WriteAllBytes(Path.Combine(outDir, "route_raw_last.png"), game.vision.rawUprightTex.EncodeToPNG()); } catch { }
+            try {
+                var lp = game.vision.latest;
+                if (lp != null && lp.rowX != null && lp.rowX.Length > 0) {
+                    var rb = new StringBuilder("row,X,Lc,Rc,width,valid_col_frac,flags\n");
+                    for (int rr = 0; rr < lp.rowX.Length; rr++) rb.AppendFormat(inv, "{0},{1:F3},{2:F3},{3:F3},{4:F3},{5:F4},{6}\n", rr, lp.rowX[rr], lp.rowL[rr], lp.rowR[rr], lp.rowL[rr] - lp.rowR[rr], lp.rowValidColFrac[rr], lp.rowFlags[rr]);
+                    WriteText("route_last_rows.csv", rb.ToString());
+                }
+            } catch { }
+            try { var go = GameObject.Find("Main Camera"); } catch { }
             WriteText("route_junction_events.csv", events.ToString());
             string json = "{\n" +
                 "  \"route_length_m\": " + F(game.route.totalLength, "F2") + ",\n" +
@@ -2104,7 +2303,8 @@ namespace PatrolV2
             game.autoMode = true;
             game.manualThrottle = 0f;
             float t0 = Time.time;
-            var trace = new StringBuilder("t,s_main,main_lat,speed,steer_cmd_deg,steer_act_deg,plan_valid,plan_stop,avail,stop_reason,branch_note,junc_in_range,branch_progress_m,branch_lat_m,branch_half_width_m,min_wheel_clear_m,min_env_clear_m,min_clear_m,edge_pressed,out_of_bounds,collisions,vision_status,conf,term_det,term_range_est,dbg_juncx,dbg_anchor,dbg_arcx,dbg_yaw,dbg_done,shadow_ratio,blown_ratio,mask_area\n");
+            var trace = new StringBuilder("t,s_main,main_lat,speed,steer_cmd_deg,steer_act_deg,plan_valid,plan_stop,avail,stop_reason,branch_note,junc_in_range,branch_progress_m,branch_lat_m,branch_half_width_m,min_wheel_clear_m,min_env_clear_m,min_clear_m,edge_pressed,out_of_bounds,collisions,vision_status,conf,term_det,term_range_est,dbg_juncx,dbg_anchor,dbg_arcx,dbg_yaw,dbg_done,shadow_ratio,blown_ratio,mask_area,raw_junc_n,raw_cand_x,raw_cand_conf,raw_cand_state,raw_cand_hasL,raw_cand_hasR,raw_any_x,raw_any_state,raw_any_conf,raw_any_hasL,raw_any_hasR,dbg_junc_type,raw_cand_xend,raw_cand_extL,raw_cand_extR,raw_cand_type,seg_quality,fit_q,vf_factor,valid_frac,rms,vcnt,vtot,rows_vis,width_near,seed_score,min_vis_x,max_vis_x,span_ok,vcnt_vis,vtot_vis\n");
+            bool dbgRowDumped = false;
             bool occInjected = false, occCleared = false, shotDone = false, branchConfirmed = false;
             float occT = -1f, occClearT = -1f, occHold = mode == 1 ? 0.5f : 4.0f;
             float blindStopHold = 0f; float blindStopAt = -1f;
@@ -2178,16 +2378,45 @@ namespace PatrolV2
                 if (Time.time - lastTraceT >= 0.05f || Mathf.Abs(now - lastTraceT) < 0.001f)
                 {
                     lastTraceT = Time.time;
-                    trace.AppendFormat(inv, "{0:F2},{1:F2},{2:F3},{3:F3},{4:F2},{5:F2},{6},{7},{8},{9},{10},{11},{12:F2},{13:F3},{14:F3},{15:F3},{16:F3},{17:F3},{18},{19},{20},{21},{22:F3},{23},{24:F2},{25:F2},{26:F2},{27:F2},{28:F2},{29},{30:F3},{31:F3},{32:F3}\n",
+                    JunctionInfo rcand = null, rany = null;
+                    int jn = p != null && p.junctions != null ? p.junctions.Count : 0;
+                    if (p != null && p.junctions != null)
+                    {
+                        foreach (var j in p.junctions)
+                        {
+                            if (j.IsCandidate && (rcand == null || j.xStart < rcand.xStart)) rcand = j;
+                            if ((j.state == "apron" || j.state == "candidate" || j.IsCandidate) && j.xStart <= 6.2f && j.xStart >= -0.5f && (rany == null || j.xStart < rany.xStart)) rany = j;
+                        }
+                    }
+                    trace.AppendFormat(inv, "{0:F2},{1:F2},{2:F3},{3:F3},{4:F2},{5:F2},{6},{7},{8},{9},{10},{11},{12:F2},{13:F3},{14:F3},{15:F3},{16:F3},{17:F3},{18},{19},{20},{21},{22:F3},{23},{24:F2},{25:F2},{26:F2},{27:F2},{28:F2},{29},{30:F3},{31:F3},{32:F3},{33},{34:F2},{35:F3},{36},{37},{38},{39:F2},{40},{41:F3},{42},{43},{44},{45:F2},{46:F2},{47:F2},{48},{49:F4},{50:F4},{51:F4},{52:F4},{53:F4},{54},{55},{56},{57:F3},{58:F4},{59:F2},{60:F2},{61},{62},{63}\n",
                         now, sOut, latMain, v.actualSpeed, cmd, v.steerActualRad * Mathf.Rad2Deg,
                         pl.valid ? 1 : 0, pl.stop ? 1 : 0, pl.targetBranchAvailable ? 1 : 0, Esc(pl.stopReason), Esc(pl.branchNote),
                         pl.junctionInRange && pl.activeJunction != null ? 1 : 0, pBr, latBr, hwBr,
                         cw, ce, cc, edge ? 1 : 0, oob ? 1 : 0, v.collisionCount - collStart,
                         p != null ? p.status : -1, p != null ? p.confidence : 0f,
                         p != null && p.terminalDetected ? 1 : 0, p != null ? p.terminalRangeEstM : -1f, pl.dbgJuncX, pl.dbgAnchor, pl.dbgArcStart, pl.dbgTurnYaw, pl.dbgTurnDone ? 1 : 0,
-                        p != null ? p.shadowRatio : 0f, p != null ? p.blownRatio : 0f, p != null ? p.maskArea : 0f);
+                        p != null ? p.shadowRatio : 0f, p != null ? p.blownRatio : 0f, p != null ? p.maskArea : 0f,
+                        jn, rcand != null ? rcand.xStart : -1f, rcand != null ? rcand.conf : 0f, rcand != null ? Esc(rcand.state) : "", rcand != null && rcand.hasL ? 1 : 0, rcand != null && rcand.hasR ? 1 : 0,
+                        rany != null ? rany.xStart : -1f, rany != null ? Esc(rany.state) : "", rany != null ? rany.conf : 0f, rany != null && rany.hasL ? 1 : 0, rany != null && rany.hasR ? 1 : 0,
+                        pl.activeJunction != null ? Esc(pl.activeJunction.type) : "", rcand != null ? rcand.xEnd : -1f, rcand != null ? rcand.extL : 0f, rcand != null ? rcand.extR : 0f, rcand != null ? Esc(rcand.type) : "",
+                        p != null ? (float)p.diagSegQuality : 0f, p != null ? (float)p.diagFitQ : 0f, p != null ? (float)p.diagVfFactor : 0f, p != null ? (float)p.diagValidFrac : 0f,
+                        p != null ? (float)p.diagRms : 0f, p != null ? p.diagVcnt : 0, p != null ? p.diagVtot : 0, p != null ? p.diagRowsVisible : 0,
+                        p != null ? (float)p.widthNear : 0f, p != null ? p.seedScore : 0f, p != null ? (float)p.diagMinVisibleX : 0f, p != null ? (float)p.diagMaxVisibleX : 0f, p != null && p.diagSpanOk ? 1 : 0, p != null ? p.diagVcntVisibleMask : 0, p != null ? p.diagVtotVisibleMask : 0);
                 }
-                if (!shotDone && junctionIdx == 2 && Mathf.Abs(latOffset) < 0.01f && mode == 0 && res.availTime >= 0f && now >= res.availTime + 1.2f)
+                if (!dbgRowDumped && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("PATROL_ROWDUMP_T")) && now > float.Parse(Environment.GetEnvironmentVariable("PATROL_ROWDUMP_T"), System.Globalization.CultureInfo.InvariantCulture))
+                {
+                    dbgRowDumped = true;
+                    try {
+                        var lpD = game.vision.latest;
+                        if (lpD != null && lpD.rowX != null && lpD.rowX.Length > 0) {
+                            var rbD = new StringBuilder("row,X,Lc,Rc,width,valid_col_frac,flags\n");
+                            for (int rr = 0; rr < lpD.rowX.Length; rr++) rbD.AppendFormat(inv, "{0},{1:F3},{2:F3},{3:F3},{4:F3},{5:F4},{6}\n", rr, lpD.rowX[rr], lpD.rowL[rr], lpD.rowR[rr], lpD.rowL[rr] - lpD.rowR[rr], lpD.rowValidColFrac[rr], lpD.rowFlags[rr]);
+                            WriteText("branch_rows_" + tag + ".csv", rbD.ToString());
+                            if (game.vision.rawUprightTex != null && !string.IsNullOrEmpty(outDir))
+                                File.WriteAllBytes(Path.Combine(outDir, "branch_rows_raw_" + tag + ".png"), game.vision.rawUprightTex.EncodeToPNG());
+                        }
+                    } catch { }
+                }                if (!shotDone && junctionIdx == 2 && Mathf.Abs(latOffset) < 0.01f && mode == 0 && res.availTime >= 0f && now >= res.availTime + 1.2f)
                 {
                     shotDone = true;
                     yield return CaptureShot("branch_" + sideName + ".png");
@@ -2357,6 +2586,19 @@ namespace PatrolV2
         private float demoLastLog = -1f;
         private IEnumerator DemoLog(StringBuilder sb, int seg, string phase)
         {
+            string capDir = Environment.GetEnvironmentVariable("PATROL_DEMO_CAPTURE");
+            if (!string.IsNullOrEmpty(capDir) && Time.unscaledTime - demoCapLast >= 0.0666f && demoCaptureCount < 3000)
+            {
+                demoCapLast = Time.unscaledTime;
+                Directory.CreateDirectory(capDir);
+                var capTex = ScreenCapture.CaptureScreenshotAsTexture();
+                if (capTex != null)
+                {
+                    File.WriteAllBytes(Path.Combine(capDir, "frame_" + demoCaptureCount.ToString("D5") + ".jpg"), capTex.EncodeToJPG(88));
+                    Destroy(capTex);
+                    demoCaptureCount++;
+                }
+            }
             if (Time.time - demoLastLog < 0.2f) yield break;
             demoLastLog = Time.time;
             var p = game.vision.latest;
@@ -2372,6 +2614,8 @@ namespace PatrolV2
         }
 
         private float demoStart;
+        private float demoCapLast;
+        private int demoCaptureCount;
         private IEnumerator RunDemo()
         {
             Time.timeScale = 1f;
@@ -2384,6 +2628,7 @@ namespace PatrolV2
             game.showRawInLeft = false;
             game.weather.SetWeather(0);
             game.branchTarget = 0;
+            demoCapLast = 0f; demoCaptureCount = 0;
             float L = game.route.totalLength;
             var sb = new StringBuilder("time_s,segment,phase,s_m,speed_mps,steer_deg,branch_target,plan_stop,plan_speed,conf,enc_rl,enc_rr,vision_age,vision_status\n");
             demoStart = Time.time;

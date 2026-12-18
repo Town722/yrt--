@@ -1,0 +1,224 @@
+private IEnumerator RunVisionTrace()
+        {
+            game.autoMode = true;
+            game.hudVisible = false;
+            game.branchTarget = 0;
+            game.weather.SetWeather(weatherArg);
+            game.ApplyRoutePose(poseArg, lateralArg);
+            yield return new WaitForSeconds(0.5f);
+            string mode = string.IsNullOrEmpty(injectArg) ? "none" : injectArg;
+            bool isOcc = mode == "occlusion", isDrop = mode == "drop", isPre = mode == "prestop";
+            bool isFault = isOcc || isDrop;
+            var vlog = new StringBuilder("time_s,seq,status,confidence,fitted,metric_valid,mask_area,shadow_ratio,blown_ratio,mask_ge_0p4,conf_ge_0p25,status_ok_normal,final_valid_cond,plan_valid,plan_stop,plan_speed,cmd_speed,speed,vision_age,plan_ms,phase\n");
+            var plog = new StringBuilder("sim_time_s,phase,speed_mps,cmd_speed_mps,plan_valid,plan_stop,steer_cmd_deg,steer_act_deg,conf,vision_seq,vision_age\n");
+            float dur = durationArg > 0 ? durationArg : 12f;
+            float tStart = Time.time;
+            float validRun = 0f;                 // contiguous healthy *normal cruise* (status==1 & conf>=0.30)
+            float healthyNormalTime = 0f, status2Time = 0f, staleTime = 0f;
+            int healthyFrames = 0, status2Frames = 0;
+            bool injectionAttempted = false, injectionValid = false;
+            bool prestopTriggered = false, prestopInjectAttempted = false, prestopRejected = false;
+            string invalidReason = "", gateReason = "not_attempted", prestopGateReason = "";
+            int gateRejects = 0;
+            float injTime = -1f, releaseTime = -1f, detectTime = -1f, planStopTime = -1f, cmdZeroTime = -1f, actualStopConfirmTime = -1f, firstNewFrameTime = -1f, recoveredPlanTime = -1f, resumeTime = -1f;
+            float preInjectSpeed = -1f, preInjectCmd = -1f, preInjectMinSpeed1s = -1f, preInjectAge = -1f, preInjectConf = -1f;
+            int preInjectStatus = -1, preInjectSeq = -1, injSeq = -1, gateIssueSeq = -1;
+            float prestopPlanStopTime = -1f, prestopActualStopTime = -1f;
+            bool preInjectPlanStop = false, preInjectPlanValid = false, preFaultInjected = false;
+            float stopStable = 0f, holdMax = 0f; bool released = false, recovered = false, resumed = false;
+            int seqAtRelease = -1, lastLoggedSeq = -1, lastPhysicsFrame = -1; float lastFixed = -1f;
+            // rolling 1 s actual-speed history for injection-time snapshot
+            const int HIST = 512;
+            float[] spHist = new float[HIST]; float[] spHistT = new float[HIST]; int histHead = 0, histCount = 0;
+            string phase = "pre";
+            while (Time.time - tStart < dur)
+            {
+                yield return new WaitForFixedUpdate();
+                float now = Time.time - tStart;
+                var p = game.vision.latest;
+                var pl = game.currentPlan;
+                var v = game.vehicle;
+                float sp = Mathf.Abs(v.actualSpeed);
+                spHist[histHead] = sp; spHistT[histHead] = now;
+                histHead = (histHead + 1) % HIST; if (histCount < HIST) histCount++;
+                if (p != null && p.seq != lastLoggedSeq)
+                {
+                    lastLoggedSeq = p.seq;
+                    bool areaOk = p.maskArea >= 0.4f, confOk = p.confidence >= 0.25f;
+                    bool statusOkNormal = LocalPlanner.IsStatusOk(p);
+                    bool fvalid = statusOkNormal && areaOk;
+                    vlog.AppendFormat(inv, "{0:F4},{1},{2},{3:F4},{4},{5},{6:F4},{7:F4},{8:F4},{9},{10},{11},{12},{13},{14},{15:F4},{16:F4},{17:F4},{18:F4},{19:F2},{20}\n",
+                        now, p.seq, p.status, p.confidence, p.fitted ? 1 : 0, p.metricValid ? 1 : 0, p.maskArea, p.shadowRatio, p.blownRatio,
+                        areaOk ? 1 : 0, confOk ? 1 : 0, statusOkNormal ? 1 : 0, fvalid ? 1 : 0, pl.valid ? 1 : 0, pl.stop ? 1 : 0, pl.targetSpeed, v.commandSpeed, sp, game.vision.AgeSeconds, game.currentPlanLatencyMs, phase);
+                    if (p.status == 2) { status2Frames++; }
+                }
+                if (p != null && p.status == 2) status2Time += Time.fixedDeltaTime;
+                if (p == null || game.vision.AgeSeconds > 0.30f) staleTime += Time.fixedDeltaTime;
+                bool statusOkNow = p != null && LocalPlanner.IsStatusOk(p);
+                if (phase == "pre")
+                {
+                    bool healthy = statusOkNow && pl.valid && !pl.stop && sp > 0.2f && game.vision.AgeSeconds < 0.2f && p.maskArea >= 0.4f;
+                    if (healthy) { validRun += Time.fixedDeltaTime; healthyNormalTime += Time.fixedDeltaTime; if (p != null && p.seq != gateIssueSeq) { healthyFrames++; gateIssueSeq = p.seq; } }
+                    else validRun = 0f;
+
+                    if (isPre && validRun >= 1.0f && !prestopTriggered && gateRejects == 0)
+                    {
+                        // Negative control: create a genuine perception-driven stop request first (real occlusion),
+                        // wait for actual standstill, then call the SAME injection gate. It must reject.
+                        prestopTriggered = true;
+                        game.vision.occludedForTest = true;
+                        gateReason = "prestop_waiting_real_stop_request";
+                        phase = "prestop_stop";
+                    }
+                    else if (isFault && !injectionAttempted && validRun >= 1.0f)
+                    {
+                        string reason;
+                        bool gateOk = LocalPlanner.EvaluateInjectionGate(p, game.vision.AgeSeconds, sp, pl.valid, pl.stop, out reason);
+                        gateReason = reason;
+                        if (gateOk)
+                        {
+                            injectionAttempted = true; injectionValid = true; preFaultInjected = true;
+                            injTime = now; injSeq = p != null ? p.seq : -1; seqAtRelease = -1;
+                            // Snapshot immediately BEFORE applying the fault.
+                            preInjectSpeed = sp; preInjectCmd = Mathf.Abs(v.commandSpeed);
+                            preInjectAge = game.vision.AgeSeconds; preInjectConf = p.confidence; preInjectStatus = p.status; preInjectSeq = p.seq;
+                            preInjectPlanValid = pl.valid; preInjectPlanStop = pl.stop;
+                            float min1 = sp; float cutoff = now - 1.0f;
+                            for (int k = 0; k < histCount; k++) { int idx = (histHead - 1 - k + HIST) % HIST; if (spHistT[idx] >= cutoff) min1 = Mathf.Min(min1, spHist[idx]); else break; }
+                            preInjectMinSpeed1s = min1;
+                            if (isOcc) game.vision.occludedForTest = true; else game.vision.captureEnabled = false;
+                            phase = "fault";
+                        }
+                        else
+                        {
+                            gateRejects++;
+                            if (now > 12.0f || gateRejects >= 8)
+                            {
+                                injectionAttempted = true; injectionValid = false;
+                                invalidReason = "injection_gate_rejected:" + reason;
+                                phase = "done";
+                            }
+                        }
+                    }
+                    else if (isFault && !injectionAttempted && now > 12.0f)
+                    {
+                        injectionAttempted = true; injectionValid = false;
+                        invalidReason = "timeout_waiting_healthy_status1_conf_ge_0.30_speed_gt_0.2";
+                        phase = "done";
+                    }
+                    else if (!isFault && !isPre && now > 1.0f) { phase = "free"; }
+                }
+                else if (phase == "prestop_stop")
+                {
+                    if (prestopPlanStopTime < 0f && pl.stop) prestopPlanStopTime = now;
+                    if (sp < 0.05f)
+                    {
+                        stopStable += Time.fixedDeltaTime;
+                        if (stopStable >= 0.25f && prestopActualStopTime < 0f) prestopActualStopTime = now;
+                    }
+                    else stopStable = 0f;
+                    if (prestopPlanStopTime >= 0f && prestopActualStopTime >= 0f && !prestopInjectAttempted)
+                    {
+                        // Attempt the primary injection after a real stop request and real standstill.
+                        string reason;
+                        bool gateOk = LocalPlanner.EvaluateInjectionGate(p, game.vision.AgeSeconds, sp, pl.valid, pl.stop, out reason);
+                        prestopInjectAttempted = true; gateReason = reason; prestopGateReason = reason;
+                        prestopRejected = !gateOk && (reason == "plan_stop_requested" || reason == "plan_invalid" || reason.StartsWith("stale_"));
+                        if (gateOk) { injectionValid = true; invalidReason = "prestop_gate_bypassed"; }
+                        else if (!prestopRejected) invalidReason = "prestop_gate_wrong_reason:" + reason;
+                        phase = "done";
+                    }
+                    if (now > 8.0f && phase == "prestop_stop")
+                    {
+                        if (prestopPlanStopTime < 0f) invalidReason = "prestop_no_plan_stop_request";
+                        else if (prestopActualStopTime < 0f) invalidReason = "prestop_did_not_reach_standstill";
+                        else invalidReason = "prestop_injection_not_attempted";
+                        phase = "done";
+                    }
+                }
+                else if (phase == "fault")
+                {
+                    // Perception fault evidence:
+                    // occlusion: a NEW frame emitted after injection must actually be invalid;
+                    // drop: last valid frame age must exceed 0.30 s (or explicit capture-disabled signal timeout).
+                    if (detectTime < 0f)
+                    {
+                        if (isOcc)
+                        {
+                            if (p != null && p.seq > injSeq && p.seq != lastPhysicsFrame)
+                            {
+                                lastPhysicsFrame = p.seq;
+                                bool newInvalid = !LocalPlanner.IsStatusOk(p) || p.status == 3 || p.status == 4 || p.status == 5 || !p.fitted || !p.metricValid || p.confidence < 0.30f;
+                                if (newInvalid) detectTime = now;
+                            }
+                        }
+                        else if (isDrop)
+                        {
+                            if (game.vision.AgeSeconds > 0.30f) detectTime = now;
+                        }
+                    }
+                    if (planStopTime < 0f && pl.stop) planStopTime = now;
+                    if (cmdZeroTime < 0f && Mathf.Abs(v.commandSpeed) < 0.001f) cmdZeroTime = now;
+                    if (sp < 0.05f)
+                    {
+                        stopStable += Time.fixedDeltaTime;
+                        if (stopStable >= 0.25f && actualStopConfirmTime < 0f) actualStopConfirmTime = now;
+                    }
+                    else stopStable = 0f;
+                    if (actualStopConfirmTime >= 0f)
+                    {
+                        holdMax = Mathf.Max(holdMax, sp);
+                        if (!released && now - actualStopConfirmTime >= 0.8f)
+                        {
+                            released = true; releaseTime = now;
+                            game.vision.occludedForTest = false; game.vision.captureEnabled = true;
+                            seqAtRelease = p != null ? p.seq : -1;
+                            phase = "recover";
+                        }
+                    }
+                    if (!released && now - injTime > 5.0f) { invalidReason = "no_actual_stop_within_5s"; phase = "done"; }
+                }
+                else if (phase == "recover")
+                {
+                    if (firstNewFrameTime < 0f && p != null && p.seq != seqAtRelease && p.seq > seqAtRelease && game.vision.AgeSeconds < 0.2f) firstNewFrameTime = now;
+                    if (!recovered && pl.valid && !pl.stop && statusOkNow && firstNewFrameTime >= 0f)
+                    {
+                        recovered = true; recoveredPlanTime = now; phase = "resume";
+                    }
+                    if (now - releaseTime > 5.0f && !recovered) { invalidReason = "no_recovery_plan_within_5s"; phase = "done"; }
+                }
+                else if (phase == "resume")
+                {
+                    if (!resumed && pl.valid && !pl.stop && Mathf.Abs(v.commandSpeed) > 0.1f && sp > 0.1f) { resumed = true; resumeTime = now; phase = "done"; }
+                    if (now - recoveredPlanTime > 5.0f && !resumed) { invalidReason = "no_resume_within_5s"; phase = "done"; }
+                }
+                else if (phase == "free" && now > dur - 0.5f) phase = "free_end";
+                if (phase != "pre" && phase != "prestop_stop" && phase != "fault" && phase != "recover" && phase != "resume" && phase != "done" && phase != "free" && phase != "free_end") phase = "done";
+                if (Time.fixedTime != lastFixed)
+                {
+                    lastFixed = Time.fixedTime;
+                    plog.AppendFormat(inv, "{0:F3},{1},{2:F4},{3:F4},{4},{5},{6:F2},{7:F2},{8:F4},{9},{10:F4}\n",
+                        now, phase, sp, v.commandSpeed, pl.valid ? 1 : 0, pl.stop ? 1 : 0, v.commandSteerRad * Mathf.Rad2Deg, v.steerActualRad * Mathf.Rad2Deg, p != null ? p.confidence : 0f, p != null ? p.seq : -1, game.vision.AgeSeconds);
+                }
+                if (phase == "done") break;
+            }
+            WriteText("vision_trace.csv", vlog.ToString());
+            WriteText("vision_fault_physics.csv", plog.ToString());
+            if (game.vision.rawUprightTex != null) File.WriteAllBytes(Path.Combine(outDir, "vision_raw_320x240.png"), game.vision.rawUprightTex.EncodeToPNG());
+            bool noneOk = mode == "none" && validRun >= 1.0f && healthyFrames > 0 && !preFaultInjected;
+            bool faultOk = isFault && injectionValid && detectTime >= 0f && planStopTime >= 0f && cmdZeroTime >= 0f && actualStopConfirmTime >= 0f && holdMax < 0.05f && released && firstNewFrameTime >= 0f && recovered && resumed;
+            bool preOk = isPre && prestopTriggered && prestopPlanStopTime >= 0f && prestopActualStopTime >= 0f && prestopInjectAttempted && prestopRejected && !injectionValid;
+            bool accepted = mode == "none" ? noneOk : (preOk || faultOk);
+            string json = "{\n  \"inject_mode\": \"" + Esc(mode) + "\",\n  \"duration_s\": " + F(dur, "F2") + ",\n  \"profile\": \"" + Esc(game.vehicle.profile != null ? game.vehicle.profile.id : "null") + "\",\n" +
+                "  \"material\": \"" + Esc(matArg) + "\",\n  \"config_source\": \"" + Esc(game.vision.configSource) + "\",\n  \"config_hash\": \"" + game.vision.configHash.ToString("X16") + "\",\n  \"config_check_ok\": " + (game.vision.configCheckOk ? "true" : "false") + ",\n  \"config_mismatch_count\": " + game.vision.configMismatchCount + ",\n" +
+                "  \"init_ok\": " + (game.vision.initOk ? "true" : "false") + ",\n  \"capture_count\": " + game.vision.captureCount + ",\n  \"native_error_count\": " + game.vision.nativeErrorCount + ",\n  \"avg_vision_latency_ms\": " + F(game.vision.avgLatencyMs, "F2") + ",\n" +
+                "  \"healthy_normal_time_s\": " + F(healthyNormalTime, "F3") + ",\n  \"healthy_normal_frames\": " + healthyFrames + ",\n  \"status2_time_s\": " + F(status2Time, "F3") + ",\n  \"status2_frames\": " + status2Frames + ",\n  \"stale_time_s\": " + F(staleTime, "F3") + ",\n" +
+                "  \"pre_injection_valid_run_s\": " + F(validRun, "F3") + ",\n  \"injection_attempted\": " + (injectionAttempted ? "true" : "false") + ",\n  \"injection_valid\": " + (injectionValid ? "true" : "false") + ",\n  \"injection_gate_reason\": \"" + Esc(gateReason) + "\",\n  \"injection_gate_rejects\": " + gateRejects + ",\n" +
+                "  \"pre_speed_mps\": " + F(preInjectSpeed, "F3") + ",\n  \"pre_command_speed_mps\": " + F(preInjectCmd, "F3") + ",\n  \"pre_min_speed_1s_mps\": " + F(preInjectMinSpeed1s, "F3") + ",\n  \"pre_injection_age_s\": " + F(preInjectAge, "F3") + ",\n  \"pre_injection_conf\": " + F(preInjectConf, "F4") + ",\n  \"pre_injection_status\": " + preInjectStatus + ",\n  \"pre_injection_seq\": " + preInjectSeq + ",\n  \"pre_injection_plan_valid\": " + (preInjectPlanValid ? "true" : "false") + ",\n  \"pre_injection_plan_stop\": " + (preInjectPlanStop ? "true" : "false") + ",\n" +
+                "  \"prestop_triggered\": " + (prestopTriggered ? "true" : "false") + ",\n  \"prestop_plan_stop_delay_s\": " + F(prestopPlanStopTime >= 0f ? prestopPlanStopTime - tStart : -1f, "F3") + ",\n  \"prestop_actual_stop_delay_s\": " + F(prestopActualStopTime >= 0f ? prestopActualStopTime - tStart : -1f, "F3") + ",\n  \"prestop_injection_attempted\": " + (prestopInjectAttempted ? "true" : "false") + ",\n  \"prestop_rejected\": " + (prestopRejected ? "true" : "false") + ",\n  \"prestop_gate_reason\": \"" + Esc(prestopGateReason) + "\",\n" +
+                "  \"inj_time_s\": " + F(injTime, "F3") + ",\n  \"detect_delay_s\": " + F(detectTime >= 0f && injTime >= 0f ? detectTime - injTime : -1f, "F3") + ",\n  \"percept_detect_delay_s\": " + F(detectTime >= 0f && injTime >= 0f ? detectTime - injTime : -1f, "F3") + ",\n  \"plan_stop_delay_s\": " + F(planStopTime >= 0f && injTime >= 0f ? planStopTime - injTime : -1f, "F3") + ",\n  \"zero_cmd_delay_s\": " + F(cmdZeroTime >= 0f && injTime >= 0f ? cmdZeroTime - injTime : -1f, "F3") + ",\n  \"actual_stop_confirm_delay_s\": " + F(actualStopConfirmTime >= 0f && injTime >= 0f ? actualStopConfirmTime - injTime : -1f, "F3") + ",\n" +
+                "  \"release_time_s\": " + F(releaseTime, "F3") + ",\n  \"first_new_frame_delay_s\": " + F(firstNewFrameTime >= 0f && releaseTime >= 0f ? firstNewFrameTime - releaseTime : -1f, "F3") + ",\n  \"recovered_plan_delay_s\": " + F(recoveredPlanTime >= 0f && releaseTime >= 0f ? recoveredPlanTime - releaseTime : -1f, "F3") + ",\n  \"resume_delay_s\": " + F(resumeTime >= 0f && releaseTime >= 0f ? resumeTime - releaseTime : -1f, "F3") + ",\n  \"hold_max_speed_mps\": " + F(holdMax, "F4") + ",\n  \"recovered\": " + (recovered ? "true" : "false") + ",\n  \"resumed\": " + (resumed ? "true" : "false") + ",\n  \"stop_threshold_mps\": 0.05,\n  \"stop_confirm_s\": 0.25,\n  \"acceptance_pass\": " + (accepted ? "true" : "false") + ",\n  \"fault_stop_pass\": " + (faultOk ? "true" : "false") + ",\n  \"false_fault_injection\": false,\n  \"note\": \"perception detection uses new invalid frame (occlusion) or last-valid-frame age>0.30s (drop); status2 never counts as a new fault; pre_speed is snapshotted at injection\"\n}\n";
+            WriteText("vision_summary.json", json);
+            game.vision.occludedForTest = false; game.vision.captureEnabled = true;
+            yield break;
+        }

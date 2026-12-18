@@ -112,5 +112,13 @@ namespace PatrolV2
 
         [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
         public static extern int VnavV2_GetConfigInfo([Out] double[] vals, int n, out ulong cfgHash);
+
+        // V2.5: independent confidence factors + per-row acceptance diagnostics for the last frame.
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int VnavV2_GetLastDiag([Out] double[] vals, int n);
+
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int VnavV2_GetRowDiag([Out] float[] x, [Out] float[] l, [Out] float[] r,
+            [Out] float[] validColFrac, [Out] int[] flags, int maxRows);
     }
 }

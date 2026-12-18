@@ -34,6 +34,36 @@ namespace PatrolV2
     /// </summary>
     public class LocalPlanner
     {
+        // V2.5: single admission predicate shared by planner normal driving and fault-test injection gate.
+        public static bool IsStatusOk(PerceptionFrame frame)
+        {
+            return frame != null && frame.status == 1 && frame.fitted && frame.metricValid && frame.confidence >= 0.30f;
+        }
+
+        // V2.5: real injection admission gate used by TestHarness. Reuses planner criteria; returns
+        // a concrete rejection reason instead of timeout-based self-declared pass.
+        public static bool EvaluateInjectionGate(PerceptionFrame frame, float ageSeconds, float absSpeed,
+            bool planValid, bool planStop, out string reason)
+        {
+            if (!planValid) { reason = "plan_invalid"; return false; }
+            if (planStop) { reason = "plan_stop_requested"; return false; }
+            if (frame == null) { reason = "no_frame"; return false; }
+            if (ageSeconds > 0.30f) { reason = "stale_frame_age_" + ageSeconds.ToString("F2"); return false; }
+            if (frame.status == 2)
+            {
+                bool lowEligible = frame.fitted && frame.metricValid && frame.confidence >= 0.25f;
+                reason = lowEligible ? "status2_low_confidence_crawl" : "status2_invalid_fit_or_conf";
+                return false;
+            }
+            if (frame.status != 1) { reason = "status_" + frame.status; return false; }
+            if (!frame.fitted) { reason = "not_fitted"; return false; }
+            if (!frame.metricValid) { reason = "metric_invalid"; return false; }
+            if (frame.confidence < 0.30f) { reason = "confidence_below_0.30"; return false; }
+            if (absSpeed <= 0.20f) { reason = "speed_not_above_0.2"; return false; }
+            reason = "ok";
+            return true;
+        }
+
         private class TrackedJunction
         {
             public string type;
@@ -67,6 +97,38 @@ namespace PatrolV2
         private bool blindActive;
         private float branchSearchTime, branchSearchDist;
         private float branchPreTravel; private int branchPreTarget; private float branchLockLat;
+        // V2.5 branch diagnostics/ablation switches (defaults preserve V2.4 behaviour unless noted).
+        private static string ResolveProfileId()
+        {
+            string p = Environment.GetEnvironmentVariable("PATROL_PROFILE");
+            if (string.IsNullOrEmpty(p))
+            {
+                string[] a = Environment.GetCommandLineArgs();
+                for (int i = 0; i + 1 < a.Length; i++) if (a[i] == "-profile") { p = a[i + 1]; break; }
+            }
+            if (string.IsNullOrEmpty(p))
+            {
+                string[] a = Environment.GetCommandLineArgs();
+                for (int i = 0; i < a.Length; i++)
+                    if (a[i].StartsWith("-profile=")) { p = a[i].Substring(9); break; }
+            }
+            return p ?? "";
+        }
+        private static readonly bool IsFieldCameraProfile = ResolveProfileId().IndexOf("FIELD", StringComparison.OrdinalIgnoreCase) >= 0;
+        // Geometry-only branch parameters calibrated per camera profile (not perception thresholds):
+        // the high-mounted legacy camera (0.55 m/12 deg) estimates the side-road mouth ~1 m closer
+        // at its lock distance, so its arc start needs the corresponding longitudinal compensation.
+        private static readonly float BranchAnchorOffset = EnvFloat("PATROL_BRANCH_AOFF", -0.40f);
+        private static readonly float BranchAnchorOffsetLeft = EnvFloat("PATROL_BRANCH_AOFF_L", IsFieldCameraProfile ? 0.35f : 1.30f);
+        private static readonly float BranchAnchorMax = EnvFloat("PATROL_BRANCH_AMAX", IsFieldCameraProfile ? 4.1f : 6.1f);
+        private static readonly float BranchLatComp = EnvFloat("PATROL_BRANCH_KD", 0f);
+        private static readonly bool BranchTrackRecent = EnvInt("PATROL_BRANCH_RECENT", 0) != 0;
+        private static readonly bool BranchLeftMid = EnvInt("PATROL_BRANCH_LMID", 0) != 0;
+        private static readonly bool BranchYaw15 = EnvInt("PATROL_BRANCH_YAW15", 0) != 0;
+        private static readonly bool BranchRmid = EnvFloat("PATROL_BRANCH_RMID", 1f) > 0.5f;
+        private static readonly bool BranchYlineNew = EnvInt("PATROL_BRANCH_YLINE", 1) != 0;
+        private static float EnvFloat(string k, float d) { float v; return float.TryParse(Environment.GetEnvironmentVariable(k), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : d; }
+        private static int EnvInt(string k, int d) { int v; return int.TryParse(Environment.GetEnvironmentVariable(k), out v) ? v : d; }
         private float blindStartTime;
         private bool blindExhausted;
         private float blindNoVisionSince = -1f;
@@ -139,7 +201,7 @@ namespace PatrolV2
             }
             temporalHoldActive = false;
             temporalHoldSeconds = 0f;
-            bool rawStatusOk = frame.status == 1 && frame.fitted && frame.metricValid && frame.confidence >= 0.30f;
+            bool rawStatusOk = IsStatusOk(frame);
             if (rawStatusOk)
             {
                 lastHealthyFrame = frame;
@@ -180,7 +242,7 @@ namespace PatrolV2
 
             // V2.1: status==2 (LOW_CONF) is a perception-fault state, never a licence to crawl.
             // The only exception is the bounded, target-branch blind continuation declared above.
-            bool statusOk = frame.status == 1 && frame.fitted && frame.metricValid && frame.confidence >= 0.30f;
+            bool statusOk = IsStatusOk(frame);
             if (temporalHoldActive)
             {
                 res.branchNote = "短时视觉保持 " + temporalHoldSeconds.ToString("F2") + "s";
@@ -307,7 +369,7 @@ namespace PatrolV2
                     res.activeJunction = branchEv;
                     res.dbgJuncX = branchEv.xStart;
                 }
-                if (branchPreTravel > 0.30f && !branchArcActive && !branchLocked && rawAny != null && rawAny.xStart <= 4.6f && !(left ? rawAny.hasL : rawAny.hasR))
+                if ((branchPreTravel > 0.30f || junc != null) && !branchArcActive && !branchLocked && rawAny != null && rawAny.xStart <= 4.6f && !(left ? rawAny.hasL : rawAny.hasR))
                 {
                     branchLocked = false; branchLockedTarget = 0; blindActive = false;
                     res.targetBranchAvailable = false;
@@ -316,11 +378,11 @@ namespace PatrolV2
                     res.stop = true; res.stopReason = res.branchNote; targetSpeed = 0f;
                 }
                 bool hasObservedSide = branchEv != null && (left ? branchEv.hasL : branchEv.hasR);
-                if (branchEv != null && branchEv.xStart <= 6.2f && hasObservedSide && (branchLocked || branchPreTravel > 0.30f))
+                if (branchEv != null && branchEv.xStart <= 6.2f && hasObservedSide && (branchLocked || branchPreTravel > 0.30f || object.ReferenceEquals(branchEv, junc)))
                 {
                     res.targetBranchAvailable = true;
                     if (!branchLocked) branchLockLat = frame.lateralDev;
-                    bool useMidpointAnchor = targetBranch == 2 && branchLockLat < -0.015f && branchEv.hasL && branchEv.hasR;
+                    bool useMidpointAnchor = branchEv.hasL && branchEv.hasR && ((BranchRmid && targetBranch == 2 && branchLockLat < -0.015f) || (BranchLeftMid && targetBranch == 1 && branchLockLat < -0.05f));
                     branchLocked = true;
                     branchLockedTarget = targetBranch;
                     branchLockedTime = Time.time;
@@ -335,12 +397,14 @@ namespace PatrolV2
                         // The long-range junction estimate is biased/useful only as a trigger;
                         // lock the turn anchor once the junction is within ~3.6 m (before the
                         // low camera's natural blackout zone right at the mouth).
-                        float lockX = object.ReferenceEquals(branchEv, junc) ? 3.6f : 3.05f;
+                        float lockX = object.ReferenceEquals(branchEv, junc) ? 4.0f : 3.05f;
                         float anchorX = useMidpointAnchor ? BranchCenterX(branchEv) : branchEv.xStart;
+                        float latComp = (left && branchLockLat < -0.03f) ? BranchLatComp * (-branchLockLat) : 0f;
+                        float anchorVal = anchorX + (left ? BranchAnchorOffsetLeft : BranchAnchorOffset) - latComp;
                         if (anchorX <= lockX)
                         {
                             branchArcActive = true;
-                            branchAnchorDist = Mathf.Clamp(anchorX + 0.45f, 0.05f, 4.1f);
+                            branchAnchorDist = Mathf.Clamp(anchorVal, 0.05f, BranchAnchorMax);
                             lastAnchorTime = Time.time;
                             branchTurnYaw = 0f;
                         }
@@ -361,10 +425,12 @@ namespace PatrolV2
                 }
                 else if (branchLocked && branchLockedTarget == targetBranch && lockedJunc != null)
                 {
-                    if (!branchArcActive && lockedJunc.xStart <= 3.6f)
+                    if (!branchArcActive && lockedJunc.xStart <= 4.0f)
                     {
+                        float latComp = (left && branchLockLat < -0.03f) ? BranchLatComp * (-branchLockLat) : 0f;
+                        float anchorVal = lockedJunc.xStart + (left ? BranchAnchorOffsetLeft : BranchAnchorOffset) - latComp;
                         branchArcActive = true;
-                        branchAnchorDist = Mathf.Clamp(lockedJunc.xStart + 0.45f, 0.05f, 4.1f);
+                        branchAnchorDist = Mathf.Clamp(anchorVal, 0.05f, BranchAnchorMax);
                         lastAnchorTime = Time.time;
                         branchTurnYaw = 0f;
                     }
@@ -409,8 +475,8 @@ namespace PatrolV2
                     res.branchNote = rawJ != null ? "路口候选稳定中..." : "等待视觉路口候选"; res.dbgJuncX = rawJ != null ? rawJ.xStart : (rawAny != null ? rawAny.xStart : -1f);
                     targetSpeed = Mathf.Min(targetSpeed, 0.42f);
                 }
-                if (useBranchArc) targetSpeed = Mathf.Min(targetSpeed, 0.36f);
-                float turnDoneYaw = (targetBranch == 2 && branchLockLat < -0.015f && branchLocked && lockedJunc != null && lockedJunc.hasL && lockedJunc.hasR) ? 1.45f : 1.10f;
+                if (useBranchArc) targetSpeed = Mathf.Min(targetSpeed, branchAnchorDist <= 1.4f ? 0.36f : 0.55f);
+                float turnDoneYaw = (targetBranch == 2 && branchLockLat < -0.015f && branchLocked && lockedJunc != null && lockedJunc.hasL && lockedJunc.hasR) ? 1.45f : ((BranchYaw15 && targetBranch == 1 && branchLockLat < -0.05f && branchLocked && lockedJunc != null && lockedJunc.hasL && lockedJunc.hasR) ? 1.45f : 1.10f);
                 if (branchArcActive && branchTurnTargetReady(targetBranch) && branchTurnYaw >= turnDoneYaw && statusOk)
                 {
                     // Turn complete: hand control back to the vision road centreline so the car follows
@@ -503,7 +569,7 @@ namespace PatrolV2
             if (lowConfCrawl) targetSpeed = Mathf.Min(targetSpeed, terminalApproach ? 0.45f : 0.30f);
             res.valid = true;
             res.targetSpeed = Mathf.Clamp(targetSpeed, 0f, profile.maxSpeed);
-            if (!lowConfCrawl) lastGoodPath = new List<Vector2>(path);
+            if (!lowConfCrawl || branchArcActive) lastGoodPath = new List<Vector2>(path);
             if (branchLocked && targetBranch == branchLockedTarget) branchLockedTime = Time.time;
             res.planLatencyMs = (float)sw.Elapsed.TotalMilliseconds;
             planLatencyMs = res.planLatencyMs;
@@ -703,7 +769,13 @@ namespace PatrolV2
             foreach (var t in tracked)
             {
                 if (t.seenCount < 2 || t.conf < 0.40f) continue;
-                if (t.lastSeq != frame.seq) continue;
+                if (BranchTrackRecent)
+                {
+                    // V2.5: candidate temporarily dropped by a low-confidence frame but still recent;
+                    // AdvanceTrackedJunctions dead-reckons xStart between observations.
+                    if (Time.time - t.lastTime > 0.30f) continue;
+                }
+                else if (t.lastSeq != frame.seq) continue;
                 if (t.xStart < -1.6f || t.xStart > 6.2f) continue;
                 if (t.xStart < bestX) { bestX = t.xStart; best = t; }
             }
@@ -828,8 +900,10 @@ namespace PatrolV2
             // biased by the side-road apron and previously steered the car across the lane
             // before the turn.  y0 is kept on the car origin line (0) for the same reason.
             float side = left ? 1f : -1f;
-            float R = 1.12f;
-            float yLine = left ? -0.05f : (branchLockLat < -0.05f ? 0.05f : 0f);
+            float R = left ? 1.22f : 1.12f;
+            { string rrEnv = System.Environment.GetEnvironmentVariable("PATROL_BRANCH_R"); if (!string.IsNullOrEmpty(rrEnv) && float.TryParse(rrEnv, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float rvEnv) && rvEnv > 0.35f && rvEnv < 2.5f) R = rvEnv; }
+            float yLEnv = 0.03f; { string yLs = System.Environment.GetEnvironmentVariable("PATROL_BRANCH_YL"); if (!string.IsNullOrEmpty(yLs)) float.TryParse(yLs, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out yLEnv); }
+            float yLine = left ? (BranchYlineNew ? yLEnv : -0.05f) : (branchLockLat < -0.05f ? 0.05f : 0f);
             var pts = new List<Vector2>();
             pts.Add(Vector2.zero);
             float xEndPre = Mathf.Max(0.05f, x0);
@@ -911,6 +985,7 @@ namespace PatrolV2
             }
             float ld = Mathf.Clamp(0.85f + 0.55f * Mathf.Max(0f, currentSpeed), 0.95f, 1.75f);
             if (plan.junctionInRange || plan.branchTarget != 0) ld = Mathf.Min(ld, 1.35f);
+            if (plan.branchTarget != 0) { float ldB = 1.35f; string ldBEnv = System.Environment.GetEnvironmentVariable("PATROL_BRANCH_LD"); if (!string.IsNullOrEmpty(ldBEnv)) float.TryParse(ldBEnv, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out ldB); ld = Mathf.Min(ld, ldB); }
             float accum = 0f;
             Vector2 target = plan.path[plan.path.Count - 1];
             for (int i = 1; i < plan.path.Count; i++)
@@ -936,4 +1011,5 @@ namespace PatrolV2
         }
     }
 }
+
 

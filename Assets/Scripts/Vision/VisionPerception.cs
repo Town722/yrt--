@@ -42,6 +42,21 @@ namespace PatrolV2
         public bool fitted;
         public bool metricValid;
         public bool stopActive;
+        // V2.5 confidence-factor diagnostics (native independent observables).
+        public double diagSegQuality, diagFitQ, diagVfFactor, diagValidFrac, diagRms;
+        public double diagSegRawQuality, diagWidthNear, diagMinVisibleX, diagMaxVisibleX;
+        public int diagVcnt, diagVtot, diagRidx, diagRows, diagCValid, diagRawValid, diagRowsVisible, diagVcntVisibleMask, diagVtotVisibleMask; public bool diagSpanOk;
+        public bool diagFrozen, diagFitted;
+        public float[] rowX = new float[0], rowL = new float[0], rowR = new float[0], rowValidColFrac = new float[0];
+        public int[] rowFlags = new int[0];
+        public void ClearDiag()
+        {
+            diagSegQuality = diagFitQ = diagVfFactor = diagValidFrac = diagRms = 0;
+            diagSegRawQuality = diagWidthNear = diagMinVisibleX = diagMaxVisibleX = 0;
+            diagVcnt = diagVtot = diagRidx = diagRows = diagCValid = diagRawValid = diagRowsVisible = diagVcntVisibleMask = diagVtotVisibleMask = 0;
+            diagFrozen = diagFitted = false;
+            rowX = new float[0]; rowL = new float[0]; rowR = new float[0]; rowValidColFrac = new float[0]; rowFlags = new int[0];
+        }
         // V2.2: perceivable terminal marker detector output (from raw RGB only; no scene truth).
         public bool terminalDetected;
         public float terminalRangeEstM = -1f;
@@ -121,9 +136,13 @@ namespace PatrolV2
         [NonSerialized] public double[] nativeCalib = new double[12];
         [NonSerialized] public float measuredCameraGroundHeight = -1f;
         [NonSerialized] public float lastProjectionMaxErrorM = -1f;
+        // V2.5 diagnostic-only camera sweep (final driving always uses profile field config).
+        [NonSerialized] public bool diagOverride = false;
+        [NonSerialized] public float diagH = 0.24f, diagPitch = 0f;
         private float latencySumMs;
         private float tempCfgPathAscii = 0f;
         private string tempCfgPath = "";
+        private string streamingRoot = "";
 
         public bool HasLatest { get { return hasLatest; } }
         public float AgeSeconds { get { return hasLatest ? Mathf.Max(0f, Time.time - lastProcessTime) : 999f; } }
@@ -153,6 +172,47 @@ namespace PatrolV2
             }
         }
 
+        /// <summary>V2.5 诊断专用：固定车体/道路/曝光，仅切换相机高度和俯角并同步生成匹配标定配置。</summary>
+        public bool ConfigureDiagnosticCamera(float heightM, float pitchDeg)
+        {
+            try
+            {
+                var prof = vehicle != null ? vehicle.profile : null;
+                if (prof == null) return false;
+                diagOverride = true; diagH = heightM; diagPitch = pitchDeg;
+                string baseCfg = Path.Combine(streamingRoot, "field.cfg");
+                string text = File.ReadAllText(baseCfg);
+                var lines = text.Replace("\r\n", "\n").Split('\n');
+                var sb = new StringBuilder();
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    string ln = lines[i];
+                    if (ln.StartsWith("calib.height_m=")) ln = "calib.height_m=" + heightM.ToString("F3", CultureInfo.InvariantCulture);
+                    else if (ln.StartsWith("calib.pitch_deg=")) ln = "calib.pitch_deg=" + pitchDeg.ToString("F2", CultureInfo.InvariantCulture);
+                    sb.Append(ln); if (i < lines.Length - 1) sb.Append('\n');
+                }
+                File.WriteAllText(tempCfgPath, sb.ToString(), new UTF8Encoding(false));
+                configSource = "diag_h" + heightM.ToString("F2", CultureInfo.InvariantCulture) + "_p" + pitchDeg.ToString("F1", CultureInfo.InvariantCulture);
+                int r = VisionNative.VnavV2_Reset(tempCfgPath);
+                initOk = r == 1;
+                if (algorithmCamera != null)
+                    algorithmCamera.transform.localPosition = new Vector3(prof.cameraLocalX, heightM, prof.cameraLocalZ);
+                if (displayCamera != null)
+                    displayCamera.transform.localPosition = new Vector3(prof.cameraLocalX, heightM, prof.cameraLocalZ);
+                foreach (var cam in new[] { algorithmCamera, displayCamera })
+                {
+                    if (cam == null) continue;
+                    cam.transform.localRotation = Quaternion.Euler(pitchDeg, 0f, 0f);
+                }
+                return initOk && VerifyNativeConfig("diagConfig");
+            }
+            catch (Exception e)
+            {
+                Debug.LogError("[VisionPerception] diag camera config failed: " + e.Message);
+                return false;
+            }
+        }
+
         private static ulong Fnv1a64(byte[] data)
         {
             ulong h = 1469598103934665603UL;
@@ -176,21 +236,21 @@ namespace PatrolV2
                 configHash = Fnv1a64(bytes);
                 var prof = vehicle != null ? vehicle.profile : null;
                 bool field = prof != null && prof.hasFieldGeometry;
-                float wantH = field ? prof.cameraLocalY : 0.55f;
-                float wantPitch = field ? prof.cameraPitchDeg : 12f;
+                float wantH = diagOverride ? diagH : (field ? prof.cameraLocalY : 0.55f);
+                float wantPitch = diagOverride ? diagPitch : (field ? prof.cameraPitchDeg : 12f);
                 bool ok = rc == 1 && nh == configHash && vals[8] == 320.0 && vals[9] == 240.0 &&
                           vals[10] == 1.0 && vals[11] == 1.0 &&
                           Mathf.Abs((float)vals[4] - wantH) <= 1e-4f &&
                           Mathf.Abs((float)vals[5] - wantPitch) <= 1e-4f;
-                if (field)
+                if (field || diagOverride)
                 {
-                    // 光心真实局部位置（后轴地面原点系）也必须与配置高度/前伸一致。
+                    // 光心真实局部位置（后轴地面原点系）也必须与配置高度/俯角一致。
                     if (algorithmCamera != null)
                     {
                         Vector3 lp = algorithmCamera.transform.localPosition;
-                        ok = ok && Mathf.Abs(lp.y - prof.cameraLocalY) <= 1e-3f &&
+                        ok = ok && Mathf.Abs(lp.y - wantH) <= 1e-3f &&
                              Mathf.Abs(lp.z - prof.cameraLocalZ) <= 1e-3f &&
-                             Mathf.Abs(Mathf.DeltaAngle(algorithmCamera.transform.localEulerAngles.x, prof.cameraPitchDeg)) <= 0.05f;
+                             Mathf.Abs(Mathf.DeltaAngle(algorithmCamera.transform.localEulerAngles.x, wantPitch)) <= 0.05f;
                     }
                 }
                 configCheckOk = ok;
@@ -219,6 +279,7 @@ namespace PatrolV2
 
         public void Initialize(string streamingAssetsDir)
         {
+            streamingRoot = streamingAssetsDir;
             // Prefab was serialized with the old 15 Hz target; enforce >=20 Hz at runtime.
             if (captureHz < 19.5f) captureHz = 20f;
             if (initialized) return;
@@ -309,6 +370,29 @@ namespace PatrolV2
             if (!initialized) return;
             if (!captureEnabled) { droppedCaptureFrames++; return; }
             CaptureOnce();
+        }
+
+        /// <summary>V2.5: 保存当前 320x240 算法输入原始字节（bottom-up），供同帧冻结回放。</summary>
+        public byte[] SnapshotRawInput()
+        {
+            if (rawBottomUp == null) return new byte[0];
+            byte[] copy = new byte[rawBottomUp.Length];
+            Buffer.BlockCopy(rawBottomUp, 0, copy, 0, rawBottomUp.Length);
+            return copy;
+        }
+
+        /// <summary>V2.5: 把同一冻结帧按当前已加载配置送入 native，不经过相机/时序。</summary>
+        public PerceptionFrame ProcessFrozenRaw(byte[] rawBottomUpBytes, int seq)
+        {
+            if (!initOk || rawBottomUpBytes == null || rawBottomUpBytes.Length < 320 * 240 * 3) return latest;
+            GCHandle pin = GCHandle.Alloc(rawBottomUpBytes, GCHandleType.Pinned);
+            int rc;
+            try { rc = VisionNative.VnavV2_Process(pin.AddrOfPinnedObject(), 320, 240, (long)(Time.time * 1e9), seq, 0f, 0f, 1, ref nativeFrame); }
+            finally { pin.Free(); }
+            if (rc < 0) nativeErrorCount++;
+            Decode(nativeFrame, seq, episodeId);
+            latest.episode = episodeId;
+            return latest;
         }
 
         public void CaptureOnce()
@@ -495,6 +579,39 @@ namespace PatrolV2
                 });
             }
             latest = p;
+            PopulateDiag(p);
+        }
+
+        private void PopulateDiag(PerceptionFrame p)
+        {
+            if (p == null) return;
+            try
+            {
+                double[] dv = new double[24];
+                VisionNative.VnavV2_GetLastDiag(dv, dv.Length);
+                p.diagSegQuality = dv[1]; p.diagFitQ = dv[2]; p.diagVfFactor = dv[3];
+                p.diagValidFrac = dv[4]; p.diagRms = dv[5];
+                p.diagVcnt = (int)Math.Round(dv[6]); p.diagVtot = (int)Math.Round(dv[7]);
+                p.diagRidx = (int)Math.Round(dv[8]); p.diagRows = (int)Math.Round(dv[9]);
+                p.diagCValid = (int)Math.Round(dv[10]); p.diagRawValid = (int)Math.Round(dv[11]);
+                p.diagFrozen = dv[14] > 0.5; p.diagWidthNear = dv[15];
+                p.diagSegRawQuality = dv[16]; p.diagFitted = dv[17] > 0.5; p.diagSpanOk = dv[18] > 0.5;
+                p.diagRowsVisible = (int)Math.Round(dv[19]);
+                p.diagVcntVisibleMask = (int)Math.Round(dv[20]);
+                p.diagVtotVisibleMask = (int)Math.Round(dv[21]);
+                p.diagMinVisibleX = dv[22]; p.diagMaxVisibleX = dv[23];
+                int cap = 256;
+                float[] xs = new float[cap], ls = new float[cap], rs = new float[cap], vf = new float[cap];
+                int[] fl = new int[cap];
+                int n = VisionNative.VnavV2_GetRowDiag(xs, ls, rs, vf, fl, cap);
+                if (n > 0)
+                {
+                    p.rowX = new float[n]; p.rowL = new float[n]; p.rowR = new float[n]; p.rowValidColFrac = new float[n]; p.rowFlags = new int[n];
+                    Array.Copy(xs, p.rowX, n); Array.Copy(ls, p.rowL, n); Array.Copy(rs, p.rowR, n);
+                    Array.Copy(vf, p.rowValidColFrac, n); Array.Copy(fl, p.rowFlags, n);
+                }
+            }
+            catch { }
         }
 
         /// <summary>直接把 BEV 地面点投影到 320x240 输入像素（左上前向坐标）。</summary>

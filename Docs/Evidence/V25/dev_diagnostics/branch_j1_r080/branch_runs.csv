@@ -1,0 +1,2 @@
+tag,junction,target,side,mode,offset_m,progress_m,gate,min_wheel_clear_m,min_env_clear_m,min_center_clear_m,max_branch_lat_m,edge_pressed_samples,oob_samples,collisions,pass,clean_pass,steer_min_deg,steer_max_deg,s_main_jump_max_m,avail_time_s,blind_time_s,blind_dist_m,blind_continued,blind_stop_delay_s,reacquire_delay_s,stop_protection_ok,stop_reason
+J1_R_o2,1,2,right,0,-0.30,2.20,0,-0.495,-0.622,-0.622,1.198,937,920,0,0,0,-20.25,7.47,0.010,3.53,0.00,0.000,0,-1.00,-1.00,0,未检测到有效道路

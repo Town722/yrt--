@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -87,6 +88,11 @@ static BevMapper g_mapper;
 static RoadSegmenter g_segmenter;
 static bool g_ready = false;
 static unsigned long long g_cfg_hash = 0;
+static RoadGeom g_last_geom;
+static SegResult g_last_seg;
+static int g_last_process_ok = 0;
+static int g_diag_frames_written = 0;
+static double g_prev_width = 0.0;
 #ifdef _WIN32
 std::wstring widen_utf8(const char* s);
 #endif
@@ -171,6 +177,7 @@ __declspec(dllexport) int VnavV2_StructSize() { return static_cast<int>(sizeof(V
 
 // Keep V1 API unchanged for compatibility.
 __declspec(dllexport) int ResetRoad(const char* path) {
+  g_prev_width = 0.0;
   try {
     g_ready = false;
     g_cfg = Config();
@@ -217,6 +224,11 @@ __declspec(dllexport) int VnavV2_Reset(const char* cfg_path) {
     g_mapper.configure(g_cfg);
     g_segmenter.configure(g_cfg, g_mapper.grid);
     if (!g_mapper.metric_valid) return -2;
+    g_last_geom = RoadGeom();
+    g_last_seg = SegResult();
+    g_last_process_ok = 0;
+    g_prev_width = 0.0;
+    g_diag_frames_written = 0;
     g_ready = true;
     return 1;
   } catch (...) {
@@ -235,6 +247,96 @@ __declspec(dllexport) int VnavV2_GetConfigInfo(double* vals, int n, unsigned lon
   vals[10] = c.calibrated ? 1.0 : 0.0; vals[11] = g_mapper.metric_valid ? 1.0 : 0.0;
   if (hash_out) *hash_out = g_cfg_hash;
   return g_ready ? 1 : 0;
+}
+
+// V2.5 diagnostics: expose every confidence factor and row counters of the last processed frame.
+// vals[0..23] = conf, seg_quality, fit_q, vf_factor, valid_frac, fit_rms, vcnt, vtot, ridx,
+// rows, c_valid, raw_valid, mask_area, seed_score, appearance_frozen, width_near,
+// seg_raw_quality, fitted, fit_span_ok, rows_visible, vcnt_valid_mask, vtot_valid_mask,
+// min_visible_x, max_visible_x
+__declspec(dllexport) int VnavV2_GetLastDiag(double* vals, int n) {
+  if (!vals || n < 24) return -1;
+  const RoadGeom& g = g_last_geom;
+  vals[0] = g.conf; vals[1] = g.dbg_seg_quality; vals[2] = g.dbg_fit_q; vals[3] = g.dbg_vf_factor;
+  vals[4] = g.valid_frac; vals[5] = g.fit_rms; vals[6] = g.dbg_vcnt; vals[7] = g.dbg_vtot;
+  vals[8] = g.dbg_ridx; vals[9] = g.dbg_rows; vals[10] = g.dbg_c_valid; vals[11] = g.dbg_raw_valid;
+  vals[12] = g_last_seg.mask_area_m2; vals[13] = g_last_seg.seed_score;
+  vals[14] = g_last_seg.appearance_frozen ? 1.0 : 0.0; vals[15] = g.width_near;
+  vals[16] = clampd(0.45 + 0.55 * g_last_seg.seed_score, 0.0, 1.0);
+  vals[17] = g.fitted ? 1.0 : 0.0;
+  vals[18] = g.dbg_span_ok ? 1.0 : 0.0;
+  int vis = 0, vc_vis = 0, vt_vis = 0;
+  double minx = 1e9, maxx = -1e9;
+  for (int r = 0; r < g_mapper.valid_mask.rows && r < g.dbg_rows; ++r) {
+    int any = 0;
+    for (int c = 0; c < g_mapper.valid_mask.cols; ++c) if (g_mapper.valid_mask.at<uint8_t>(r, c)) { any = 1; break; }
+    if (!any) continue;
+    ++vis;
+    double X = g.X[r];
+    if (X < minx) minx = X;
+    if (X > maxx) maxx = X;
+    double w = g.c_valid[r] ? (g.Lc[r] - g.Rc[r]) : -1.0;
+    bool wok = g.c_valid[r] && w >= 0.55 * g.width_near && w <= 1.6 * g.width_near;
+    if (X >= 0.5 && X <= 5.5) {
+      ++vt_vis;
+      if (wok) ++vc_vis;
+    }
+  }
+  vals[19] = vis; vals[20] = vc_vis; vals[21] = vt_vis;
+  vals[22] = minx < 1e8 ? minx : 0.0; vals[23] = maxx > -1e8 ? maxx : 0.0;
+  return g_last_process_ok;
+}
+
+// Per-row diagnostics of last frame. flags bits:
+// 1 c_valid, 2 raw_valid, 4 in_fit_range(0.5..fit_x1), 8 width_ok, 16 counted_vtot(0.5..5.5),
+// 32 counted_vcnt, 64 row_visible_any, 128 c_valid_with_visible_mask
+__declspec(dllexport) int VnavV2_GetRowDiag(float* x_out, float* l_out, float* r_out,
+                                           float* valid_col_frac, int* flags, int max_rows) {
+  if (!x_out || !l_out || !r_out || !valid_col_frac || !flags || max_rows <= 0) return -1;
+  const RoadGeom& g = g_last_geom;
+  int n = std::min(max_rows, g.dbg_rows);
+  const double fit_x1 = g_cfg.num("geo.fit_x1", 6.5);
+  const double w0 = g.width_near;
+  for (int r = 0; r < n; ++r) {
+    x_out[r] = static_cast<float>(g.X[r]);
+    l_out[r] = std::isfinite(g.Lc[r]) ? static_cast<float>(g.Lc[r]) : 0.f;
+    r_out[r] = std::isfinite(g.Rc[r]) ? static_cast<float>(g.Rc[r]) : 0.f;
+    int vis_cols = 0;
+    if (r < g_mapper.valid_mask.rows) {
+      for (int c = 0; c < g_mapper.valid_mask.cols; ++c) vis_cols += g_mapper.valid_mask.at<uint8_t>(r, c) ? 1 : 0;
+    }
+    valid_col_frac[r] = g_mapper.valid_mask.cols > 0 ? static_cast<float>(vis_cols) / g_mapper.valid_mask.cols : 0.f;
+    int f = 0;
+    bool cv = g.c_valid[r] != 0;
+    bool rv = g.raw_valid[r] != 0;
+    double X = g.X[r];
+    if (cv) f |= 1;
+    if (rv) f |= 2;
+    if (X >= 0.5 && X <= fit_x1) f |= 4;
+    double w = cv ? (g.Lc[r] - g.Rc[r]) : 0.0;
+    bool wok = cv && w >= 0.55 * w0 && w <= 1.6 * w0;
+    if (wok) f |= 8;
+    if (X >= 0.5 && X <= 5.5) f |= 16;
+    if (X >= 0.5 && X <= 5.5 && wok) f |= 32;
+    if (g.edge_clipped[r]) f |= 256;
+    if (vis_cols > 0) f |= 64;
+    if (vis_cols > 0 && cv) f |= 128;
+    {
+      double C0 = g.predict_center(X);
+      double half = 0.5 * g.predict_width(X) + g_cfg.num("geo.corridor_margin", 0.22);
+      int cL = g_mapper.grid.col_of(C0 + half), cR = g_mapper.grid.col_of(C0 - half);
+      if (cL > cR) std::swap(cL, cR);
+      cL = std::max(0, cL); cR = std::min(g_mapper.valid_mask.cols - 1, cR);
+      int inb = 0, totc = 0;
+      if (r < g_mapper.valid_mask.rows && cR >= cL) {
+        const uint8_t* vp = g_mapper.valid_mask.ptr<uint8_t>(r);
+        for (int c = cL; c <= cR; ++c) { ++totc; if (vp[c]) ++inb; }
+      }
+      if (totc > 0 && static_cast<double>(inb) / totc >= 0.80 && !g.edge_clipped[r]) f |= 512;
+    }
+    flags[r] = f;
+  }
+  return n;
 }
 
 // Ground-plane point (x forward, y left relative to camera ground point) -> input pixel.
@@ -293,7 +395,72 @@ __declspec(dllexport) int VnavV2_Process(const unsigned char* pixels, int width,
     double q = clampd(.45 + .55 * seg.seed_score, 0., 1.);
     if (seg.appearance_frozen) q *= .8;
     if (seg.mask_area_m2 < .4) q *= .4;
-    const RoadGeom g = analyze_road(seg.mask, g_mapper.grid, g_cfg, q);
+    const RoadGeom g = analyze_road(seg.mask, g_mapper.grid, g_cfg, q, g_mapper.valid_mask, g_prev_width);
+    if (g.fitted && std::isfinite(g.width_near) && g.width_near > 1.4 && g.width_near < 4.5 && g.conf > 0.30) g_prev_width = g.width_near;
+    g_last_geom = g;
+    g_last_seg = seg;
+    g_last_process_ok = 1;
+    if (const char* ddir = std::getenv("VNAV_DIAG_DIR")) {
+      int limit = 3;
+      if (const char* ls = std::getenv("VNAV_DIAG_LIMIT")) limit = std::atoi(ls);
+      if (g_diag_frames_written < limit) {
+        std::string dir(ddir);
+        char prefix[32];
+        std::snprintf(prefix, sizeof(prefix), "/f%04d", frame_idx);
+        std::string base = dir + prefix;
+        cv::imwrite(base + "_input.png", bgr);
+        cv::imwrite(base + "_bev.png", bev);
+        cv::imwrite(base + "_mask.png", seg.mask);
+        cv::imwrite(base + "_valid.png", g_mapper.valid_mask);
+        cv::Mat ov = bev.clone();
+        cv::Mat inp_ov = bgr.clone();
+        for (int r = 0; r < g_mapper.grid.rows; ++r) {
+          if (!g.c_valid[r]) continue;
+          double X = g.X[r];
+          bool inr = X >= 0.5 && X <= g_cfg.num("geo.fit_x1", 6.5);
+          double w = g.Lc[r] - g.Rc[r];
+          bool wok = w >= 0.55 * g.width_near && w <= 1.6 * g.width_near;
+          cv::Scalar col = (inr && wok) ? cv::Scalar(0, 255, 0) : cv::Scalar(0, 0, 255);
+          int cl = g_mapper.grid.col_of(g.Lc[r]), cr = g_mapper.grid.col_of(g.Rc[r]);
+          cv::line(ov, cv::Point(cl, r), cv::Point(cr, r), col, 1);
+          int cc = g_mapper.grid.col_of(0.5 * (g.Lc[r] + g.Rc[r]));
+          if (cc >= 0 && cc < g_mapper.grid.cols) {
+            float u = g_mapper.map_x.at<float>(r, cc), v = g_mapper.map_y.at<float>(r, cc);
+            if (u >= 0 && u < bgr.cols && v >= 0 && v < bgr.rows)
+              cv::circle(inp_ov, cv::Point(cvRound(u), cvRound(v)), 1, col, -1);
+          }
+          if (g.raw_valid[r]) {
+            int cm = g_mapper.grid.col_of(0.5 * (g.Lraw[r] + g.Rraw[r]));
+            if (cm >= 0 && cm < g_mapper.grid.cols)
+              cv::circle(ov, cv::Point(cm, r), 0, cv::Scalar(255, 128, 0), -1);
+          }
+        }
+        cv::imwrite(base + "_bev_accept_overlay.png", ov);
+        cv::imwrite(base + "_input_accept_overlay.png", inp_ov);
+        // row flags CSV for this exact frame
+        std::ofstream rf(base + "_rows.csv");
+        rf << "row,X,Lc,Rc,width,valid_col_frac,flags\n";
+        const double fit_x1 = g_cfg.num("geo.fit_x1", 6.5);
+        for (int r = 0; r < g_mapper.grid.rows; ++r) {
+          int vis = 0;
+          for (int c = 0; c < g_mapper.valid_mask.cols; ++c) vis += g_mapper.valid_mask.at<uint8_t>(r, c) ? 1 : 0;
+          double vfcol = static_cast<double>(vis) / std::max(1, g_mapper.valid_mask.cols);
+          int f = 0; bool cv = g.c_valid[r] != 0; bool rv = g.raw_valid[r] != 0;
+          double w = cv ? (g.Lc[r] - g.Rc[r]) : 0.0;
+          bool wok = cv && w >= 0.55 * g.width_near && w <= 1.6 * g.width_near;
+          if (cv) f |= 1; if (rv) f |= 2;
+          if (g.X[r] >= 0.5 && g.X[r] <= fit_x1) f |= 4;
+          if (wok) f |= 8;
+          if (g.X[r] >= 0.5 && g.X[r] <= 5.5) f |= 16;
+          if (g.X[r] >= 0.5 && g.X[r] <= 5.5 && wok) f |= 32;
+          if (vis > 0) f |= 64; if (vis > 0 && cv) f |= 128;
+          rf << r << "," << g.X[r] << ","
+             << (std::isfinite(g.Lc[r]) ? g.Lc[r] : 0.0) << ","
+             << (std::isfinite(g.Rc[r]) ? g.Rc[r] : 0.0) << "," << w << "," << vfcol << "," << f << "\n";
+        }
+        g_diag_frames_written++;
+      }
+    }
 
     out->confidence = static_cast<float>(g.conf);
     out->seed_score = static_cast<float>(seg.seed_score);
@@ -312,7 +479,8 @@ __declspec(dllexport) int VnavV2_Process(const unsigned char* pixels, int width,
     (void)wheel_speed_right;
 
     if (g.fitted && std::isfinite(g.conf)) {
-      const double x0 = 0.55;
+      double x0 = 0.55;
+      if (g.center_xmin > 0.6) x0 = std::max(x0, g.center_xmin - 0.05);
       const double x1 = std::min(6.5, g_mapper.grid.x_max);
       const double step = 0.25;
       for (double x = x0; x <= x1 + 1e-6 && out->center_n < kMaxCenter; x += step) {

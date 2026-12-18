@@ -91,3 +91,15 @@ V2.1 工程：`D:\融合通信项目\07-开发\PatrolForestV21`（Unity 6000.3.3
 - [ ] 实车档 600 s perf、terminal/noroad、V2.4 演示视频未执行
 - [x] 文档与证据：Docs/实测报告_V2.4.md、Docs/Evidence/V24/、PROGRESS；保留 V2.3 证据与失败记录
 - [ ] 本地提交 V2.4（仅本地，不推送、不接实车）
+
+## PatrolForest V2.5（基于 907d732，本地分支 patrolforest-v5，待 GPT 复审）
+
+- [x] 最小复现 diag_geom_v6 四组冻结帧：h024_p00 conf 0.5036 / fit0.9002 / vf1.0 / seg0.5594；h024_p12 conf0；h055_p00 0.6707；h055_p12 0.1518；noVisFit 消融已跑（DevEvidence/v25）。
+- [x] geo.v25_visible_fit=1 接入 field.cfg 与 native/外部 road.cpp（DLL SHA256 8199B93B...E3A7FE）；未下调 0.30、未延长盲行预算。
+- [x] 实车档 J1_R_o2 + J2_L_o2 串跑原序 3 轮全部 clean_pass=1 / oob0 / edge0 / collision0（branch_combined_round4/5/6）。
+- [x] 旧高机位档 J1_R_o2 + J2_L_o2 串跑 2 轮 clean_pass=1 / oob0 / edge0（branch_combined_default_round1/2），原因为高机位开口锁存偏差，按相机档位校准 AOFF_L=1.30 / AMAX=6.1。
+- [x] 测试判据修复：pre_speed 注入快照 + 前 1s 最小速度；遮挡新帧/断帧齿龄检测；预停真实调用同一 EvaluateInjectionGate 并以 plan_invalid 拒绝（优先检查控制门控）。两档 none/occlusion/drop/prestop 全部 acceptance_pass=true（vision_*）。
+- [x] 实车档 12 个正常岔路矩阵已跑（branch_matrix_field_normal）：结果见 branch_runs.csv；J3_L 转弯后视觉无路停车 FAIL，未解决。
+- [ ] 12/12 三轮/反序/固定种子乱序、缺失侧/盲行负例复跑未完成。
+- [ ] 两档 route/terminal/noroad/复位/物理/600s 性能、真实 PBR A–J 矩阵、写实资产升级未完成（如实 NOT RUN）。
+- [ ] 演示视频 Docs/演示视频_山林巡查车V2.5.mp4 + 报告 Docs/实测报告_V2.5.md；本地提交待完成。
