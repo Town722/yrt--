@@ -110,6 +110,17 @@ namespace PatrolV2
         private bool hasLatest;
         private long frameSeq;
         [NonSerialized] public int episodeId;
+        [NonSerialized] public string configSource = "";
+        [NonSerialized] public string configTempPath = "";
+        [NonSerialized] public ulong configHash = 0;
+        [NonSerialized] public ulong nativeConfigHash = 0;
+        [NonSerialized] public bool configCheckOk = false;
+        [NonSerialized] public int configCheckCount = 0;
+        [NonSerialized] public int configMismatchCount = 0;
+        [NonSerialized] public string configCheckMessage = "";
+        [NonSerialized] public double[] nativeCalib = new double[12];
+        [NonSerialized] public float measuredCameraGroundHeight = -1f;
+        [NonSerialized] public float lastProjectionMaxErrorM = -1f;
         private float latencySumMs;
         private float tempCfgPathAscii = 0f;
         private string tempCfgPath = "";
@@ -135,7 +146,75 @@ namespace PatrolV2
             if (readTex != null) readTex.Apply(false, false);
             // V2.2: clear native temporal interpolation/visual queue on reset/teleport so stale frames
             // cannot leak into the next scored segment.
-            if (initOk && !string.IsNullOrEmpty(tempCfgPath)) { try { VisionNative.VnavV2_Reset(tempCfgPath); } catch { } }
+            if (initOk && !string.IsNullOrEmpty(tempCfgPath))
+            {
+                try { VisionNative.VnavV2_Reset(tempCfgPath); } catch { }
+                VerifyNativeConfig("plannerReset");
+            }
+        }
+
+        private static ulong Fnv1a64(byte[] data)
+        {
+            ulong h = 1469598103934665603UL;
+            if (data == null) return 0;
+            for (int i = 0; i < data.Length; i++) { h ^= data[i]; h *= 1099511628211UL; }
+            return h;
+        }
+
+        /// <summary>V2.4: 校验 C++ Config 实际解析到的内外参、哈希与当前车辆档一致，防止两档共用旧配置文件。</summary>
+        public bool VerifyNativeConfig(string stage)
+        {
+            configCheckCount++;
+            try
+            {
+                double[] vals = new double[12];
+                ulong nh;
+                int rc = VisionNative.VnavV2_GetConfigInfo(vals, vals.Length, out nh);
+                nativeCalib = vals;
+                nativeConfigHash = nh;
+                byte[] bytes = File.Exists(tempCfgPath) ? File.ReadAllBytes(tempCfgPath) : null;
+                configHash = Fnv1a64(bytes);
+                var prof = vehicle != null ? vehicle.profile : null;
+                bool field = prof != null && prof.hasFieldGeometry;
+                float wantH = field ? prof.cameraLocalY : 0.55f;
+                float wantPitch = field ? prof.cameraPitchDeg : 12f;
+                bool ok = rc == 1 && nh == configHash && vals[8] == 320.0 && vals[9] == 240.0 &&
+                          vals[10] == 1.0 && vals[11] == 1.0 &&
+                          Mathf.Abs((float)vals[4] - wantH) <= 1e-4f &&
+                          Mathf.Abs((float)vals[5] - wantPitch) <= 1e-4f;
+                if (field)
+                {
+                    // 光心真实局部位置（后轴地面原点系）也必须与配置高度/前伸一致。
+                    if (algorithmCamera != null)
+                    {
+                        Vector3 lp = algorithmCamera.transform.localPosition;
+                        ok = ok && Mathf.Abs(lp.y - prof.cameraLocalY) <= 1e-3f &&
+                             Mathf.Abs(lp.z - prof.cameraLocalZ) <= 1e-3f &&
+                             Mathf.Abs(Mathf.DeltaAngle(algorithmCamera.transform.localEulerAngles.x, prof.cameraPitchDeg)) <= 0.05f;
+                    }
+                }
+                configCheckOk = ok;
+                configCheckMessage = string.Format(CultureInfo.InvariantCulture,
+                    "{0}: rc={1} hash={2:X16}/{3:X16} cfgH={4:F4} cfgPitch={5:F4} wantH={6:F4} wantPitch={7:F4} fx={8:F1} fy={9:F1} cx={10:F1} cy={11:F1} size={12}x{13}",
+                    stage, rc, configHash, nh, vals[4], vals[5], wantH, wantPitch, vals[0], vals[1], vals[2], vals[3], (int)vals[8], (int)vals[9]);
+                if (!ok)
+                {
+                    configMismatchCount++;
+                    Debug.LogError("[VisionPerception] 配置校验失败 " + configCheckMessage);
+                }
+                else
+                {
+                    Debug.Log("[VisionPerception] 配置校验通过 " + configCheckMessage);
+                }
+                return ok;
+            }
+            catch (Exception e)
+            {
+                configCheckOk = false; configMismatchCount++;
+                configCheckMessage = stage + ": exception " + e.Message;
+                Debug.LogError("[VisionPerception] 配置校验异常 " + configCheckMessage);
+                return false;
+            }
         }
 
         public void Initialize(string streamingAssetsDir)
@@ -149,15 +228,25 @@ namespace PatrolV2
                 managedStructSize = Marshal.SizeOf(typeof(VnavFrameV2));
                 nativeStructSize = VisionNative.VnavV2_StructSize();
                 nativeVersion = VisionNative.VnavV2_Version();
-                string src = Path.Combine(streamingAssetsDir, "default.cfg");
+                var prof = vehicle != null ? vehicle.profile : null;
+                bool field = prof != null && prof.hasFieldGeometry;
+                configSource = field ? "field.cfg" : "default.cfg";
+                string src = Path.Combine(streamingAssetsDir, configSource);
+                if (!File.Exists(src))
+                {
+                    initOk = false;
+                    initMessage = "missing profile config: " + src;
+                    return;
+                }
                 string tempDir = Path.Combine(Application.temporaryCachePath, "vnav_v2");
                 Directory.CreateDirectory(tempDir);
-                tempCfgPath = Path.Combine(tempDir, "patrol_v2.cfg");
+                tempCfgPath = Path.Combine(tempDir, field ? "patrol_field_v24.cfg" : "patrol_old_v24.cfg");
                 File.Copy(src, tempCfgPath, true);
                 int r = VisionNative.VnavV2_Reset(tempCfgPath);
                 initOk = r == 1 && nativeStructSize == managedStructSize && nativeVersion == 2;
-                initMessage = "reset=" + r + " nativeSize=" + nativeStructSize + " managedSize=" + managedStructSize + " ver=" + nativeVersion;
+                initMessage = "cfg=" + configSource + " profile=" + (prof != null ? prof.id : "null") + " reset=" + r + " nativeSize=" + nativeStructSize + " managedSize=" + managedStructSize + " ver=" + nativeVersion;
                 if (r != 1) initOk = false;
+                if (initOk) initOk = VerifyNativeConfig("init");
             }
             catch (Exception e)
             {
@@ -425,28 +514,70 @@ namespace PatrolV2
             if (displayCamera == null || vehicle == null) return -1f;
             displayCamera.enabled = true;
             float camLocalZ = displayCamera.transform.localPosition.z;
-            float maxErr = 0f;
+            float maxErr = 0f, maxErrM = 0f;
             var sb = new StringBuilder();
-            sb.AppendLine("x_m,y_left_m,native_u,native_v,unity_u,unity_v,error_px");
-            for (int ix = 1; ix <= 5; ix++)
+            sb.AppendLine("x_m,y_left_m,dist_m,native_u,native_v,unity_u,unity_v,error_px,error_m");
+            Transform baseT = displayCamera.transform.parent != null ? displayCamera.transform.parent : transform;
+            // V2.4: independent ground clearance check: raycast down from actual camera world position, skipping robot colliders.
             {
-                for (int iy = -1; iy <= 1; iy++)
+                Vector3 cw = displayCamera.transform.position;
+                RaycastHit[] hits = Physics.RaycastAll(new Vector3(cw.x, cw.y + 0.02f, cw.z), Vector3.down, 3f);
+                float best = 999f;
+                for (int h = 0; h < hits.Length; h++)
                 {
-                    float x = ix * 1.0f, y = iy * 1.0f;
+                    if (hits[h].collider == null) continue;
+                    if (hits[h].collider.transform.IsChildOf(vehicle.transform)) continue;
+                    best = Mathf.Min(best, hits[h].distance + 0.02f);
+                }
+                measuredCameraGroundHeight = best < 900f ? best : -1f;
+            }
+            float[] xs = { 0.6f, 1.0f, 1.5f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 8.0f };
+            float[] ys = { -1.0f, -0.5f, 0.0f, 0.5f, 1.0f };
+            for (int ix = 0; ix < xs.Length; ix++)
+            {
+                for (int iy = 0; iy < ys.Length; iy++)
+                {
+                    float x = xs[ix], y = ys[iy];
                     float u, v;
                     int rr = VisionNative.VnavV2_ProjectGround(x, y, out u, out v);
                     Vector3 local = new Vector3(-y, 0f, camLocalZ + x);
-                    Transform baseT = displayCamera.transform.parent != null ? displayCamera.transform.parent : transform;
                     Vector3 world = baseT.TransformPoint(local);
                     Vector3 vp = displayCamera.WorldToViewportPoint(world);
                     float uu = vp.x * 320f;
                     float vv = (1f - vp.y) * 240f;
-                    float err = rr == 0 ? 999f : Mathf.Sqrt((u - uu) * (u - uu) + (v - vv) * (v - vv));
+                    bool inFront = vp.z > 0f;
+                    float err = (!inFront || rr == 0) ? 999f : Mathf.Sqrt((u - uu) * (u - uu) + (v - vv) * (v - vv));
+                    float errM = 999f;
+                    if (err < 900f)
+                    {
+                        // Map pixel delta back to metres via native Jacobian at this ground point.
+                        float eps = 0.01f;
+                        float ux1 = 0, vx1 = 0, ux0 = 0, vx0 = 0, uy1 = 0, vy1 = 0, uy0 = 0, vy0 = 0;
+                        bool okJ = VisionNative.VnavV2_ProjectGround(x + eps, y, out ux1, out vx1) != 0 &&
+                                   VisionNative.VnavV2_ProjectGround(x - eps, y, out ux0, out vx0) != 0 &&
+                                   VisionNative.VnavV2_ProjectGround(x, y + eps, out uy1, out vy1) != 0 &&
+                                   VisionNative.VnavV2_ProjectGround(x, y - eps, out uy0, out vy0) != 0;
+                        if (okJ)
+                        {
+                            double a = (ux1 - ux0) / (2 * eps), b = (uy1 - uy0) / (2 * eps);
+                            double c = (vx1 - vx0) / (2 * eps), d = (vy1 - vy0) / (2 * eps);
+                            double det = a * d - b * c;
+                            if (Math.Abs(det) > 1e-9)
+                            {
+                                double du = u - uu, dv = v - vv;
+                                double dx = (d * du - b * dv) / det;
+                                double dy = (-c * du + a * dv) / det;
+                                errM = (float)Math.Sqrt(dx * dx + dy * dy);
+                            }
+                        }
+                    }
                     if (err < 999f && err > maxErr) maxErr = err;
-                    sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0:F3},{1:F3},{2:F3},{3:F3},{4:F3},{5:F3},{6:F3}",
-                        x, y, u, v, uu, vv, err));
+                    if (errM < 999f && errM > maxErrM) maxErrM = errM;
+                    sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0:F3},{1:F3},{2:F2},{3:F3},{4:F3},{5:F3},{6:F3},{7:F3},{8:F4}",
+                        x, y, x, u, v, uu, vv, err, errM));
                 }
             }
+            lastProjectionMaxErrorM = maxErrM < 999f ? maxErrM : -1f;
             if (!string.IsNullOrEmpty(csvPath))
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(csvPath));

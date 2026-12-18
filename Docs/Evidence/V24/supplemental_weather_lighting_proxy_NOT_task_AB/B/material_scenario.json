@@ -1,0 +1,12 @@
+{
+  "code": "B",
+  "applied": "B_cloudy_default",
+  "weather": 林荫多云,
+  "sun_intensity": 0.720,
+  "sun_euler": [55.00,65.00],
+  "fog_density": 0.00750,
+  "post_saturation": 1.060,
+  "post_contrast": 1.040,
+  "road_found": true,
+  "shoulder_found": false
+}

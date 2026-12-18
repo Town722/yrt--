@@ -1,0 +1,12 @@
+{
+  "code": "J1",
+  "applied": "J_seed_1",
+  "weather": 林荫多云,
+  "sun_intensity": 0.945,
+  "sun_euler": [46.97,319.49],
+  "fog_density": 0.00752,
+  "post_saturation": 1.136,
+  "post_contrast": 1.064,
+  "road_found": true,
+  "shoulder_found": false
+}

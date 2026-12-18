@@ -1,0 +1,46 @@
+Mono path[0] = 'D:/融合通信项目/07-开发/PatrolForestV22/Build/Patrol_Data/Managed'
+Mono config path = 'D:/融合通信项目/07-开发/PatrolForestV22/Build/MonoBleedingEdge/etc'
+Input System module state changed to: Initialized.
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+Initialize engine version: 6000.3.30f1 (2fdaaa454674)
+[Subsystems] Discovering subsystems at path D:/融合通信项目/07-开发/PatrolForestV22/Build/Patrol_Data/UnitySubsystems
+[D3D12 Device Filter] Vendor Name: NVIDIA
+[D3D12 Device Filter] Device Name: NVIDIA GeForce RTX 4060 Laptop GPU
+[D3D12 Device Filter] Driver Version: 32.0.16.2114
+[D3D12 Device Filter] Feature Level: 12.2
+[D3D12 Device Filter] Graphics Memory: 7956 MB
+[D3D12 Device Filter] Processor Count: 32
+[D3D12 Device Filter] Device Type: Discrete
+GfxDevice: creating device client; kGfxThreadingModeSplitJobs
+d3d12: failed to query info queue interface (0x80004002).
+Direct3D:
+    Version:         Direct3D 12 [level 12.2]
+    Renderer:        NVIDIA GeForce RTX 4060 Laptop GPU (ID=0x28e0)
+    Vendor:          NVIDIA
+    VRAM:            7956 MB
+    App VRAM Budget: 7188 MB
+    Driver:          32.0.16.2114
+Begin MonoManager ReloadAssembly
+- Loaded All Assemblies, in  1.759 seconds
+- Finished resetting the current domain, in  0.004 seconds
+[Physics::Module] Selected backend.
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+<RI> Initializing input.
+<RI> Input initialized.
+UnloadTime: 3.411000 ms
+[VisionPerception] 配置校验通过 init: rc=1 hash=D18F2F6DC43E56CD/D18F2F6DC43E56CD cfgH=0.5500 cfgPitch=12.0000 wantH=0.5500 wantPitch=12.0000 fx=210.0 fy=210.0 cx=159.5 cy=119.5 size=320x240
+[VisionPerception] 初始化成功: cfg=default.cfg profile=TOP_AKM_DL reset=1 nativeSize=3608 managedSize=3608 ver=2
+[VisionPerception] 配置校验通过 plannerReset: rc=1 hash=D18F2F6DC43E56CD/D18F2F6DC43E56CD cfgH=0.5500 cfgPitch=12.0000 wantH=0.5500 wantPitch=12.0000 fx=210.0 fy=210.0 cx=159.5 cy=119.5 size=320x240
+[Harness] scenario=projection out=D:\融合通信项目\07-开发\PatrolForestV22\DevEvidence\v24_quick\old_projection dur=0
+[Harness] projection maxErr=0.7071
+[Harness] scenario done: projection
+[Physics::Module] Cleanup current backend.
+[Physics::Module] Id: 0xf2b8ea05
+Input System module state changed to: ShutdownInProgress.
+Input System polling thread exited.
+Input System module state changed to: Shutdown.

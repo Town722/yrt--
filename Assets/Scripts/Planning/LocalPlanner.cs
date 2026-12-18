@@ -77,6 +77,10 @@ namespace PatrolV2
         private float lowConfElapsed;
         private float lowConfDist;
         private float okSince = -1f;
+        private PerceptionFrame lastHealthyFrame;
+        private float lastHealthyTime = -999f;
+        [System.NonSerialized] public bool temporalHoldActive;
+        [System.NonSerialized] public float temporalHoldSeconds;
 
         public void Reset()
         {
@@ -100,6 +104,10 @@ namespace PatrolV2
             lowConfElapsed = 0f;
             lowConfDist = 0f;
             okSince = -1f;
+            lastHealthyFrame = null;
+            lastHealthyTime = -999f;
+            temporalHoldActive = false;
+            temporalHoldSeconds = 0f;
         }
 
         public PlannerResult Build(PerceptionFrame frame, float ageSeconds, float currentSpeed,
@@ -129,6 +137,28 @@ namespace PatrolV2
                     return res;
                 }
             }
+            temporalHoldActive = false;
+            temporalHoldSeconds = 0f;
+            bool rawStatusOk = frame.status == 1 && frame.fitted && frame.metricValid && frame.confidence >= 0.30f;
+            if (rawStatusOk)
+            {
+                lastHealthyFrame = frame;
+                lastHealthyTime = Time.time;
+            }
+            else if (lastHealthyFrame != null && currentSpeed > 0.10f && frame.status != 4 && frame.status != 5
+                     && Time.time - lastHealthyTime <= 0.105f)
+            {
+                // Bounded 0.1 s temporal bridging over a single transient low-confidence/no-road frame.
+                // Native thresholds and the 0.30 planner confidence gate are unchanged; if bad
+                // frames persist beyond 0.1 s (or the vehicle is slow/stopped) normal stop logic runs.
+                temporalHoldActive = true;
+                temporalHoldSeconds = Time.time - lastHealthyTime;
+                frame = lastHealthyFrame;
+            }
+            else if (!rawStatusOk)
+            {
+                lastHealthyFrame = null;
+            }
             UpdateTracker(frame);
             AdvanceTrackedJunctions(currentSpeed, frame.seq);
             if ((targetBranch == 1 || targetBranch == 2) && !branchLocked) branchPreTravel += Mathf.Abs(currentSpeed) * Mathf.Clamp(Time.deltaTime, 0f, 0.1f);
@@ -151,6 +181,10 @@ namespace PatrolV2
             // V2.1: status==2 (LOW_CONF) is a perception-fault state, never a licence to crawl.
             // The only exception is the bounded, target-branch blind continuation declared above.
             bool statusOk = frame.status == 1 && frame.fitted && frame.metricValid && frame.confidence >= 0.30f;
+            if (temporalHoldActive)
+            {
+                res.branchNote = "短时视觉保持 " + temporalHoldSeconds.ToString("F2") + "s";
+            }
             if (statusOk)
             {
                 blindNoVisionSince = -1f;
@@ -273,7 +307,7 @@ namespace PatrolV2
                     res.activeJunction = branchEv;
                     res.dbgJuncX = branchEv.xStart;
                 }
-                if (branchPreTravel > 0.30f && !branchArcActive && rawAny != null && rawAny.xStart <= 4.6f && !(left ? rawAny.hasL : rawAny.hasR))
+                if (branchPreTravel > 0.30f && !branchArcActive && !branchLocked && rawAny != null && rawAny.xStart <= 4.6f && !(left ? rawAny.hasL : rawAny.hasR))
                 {
                     branchLocked = false; branchLockedTarget = 0; blindActive = false;
                     res.targetBranchAvailable = false;
@@ -286,12 +320,13 @@ namespace PatrolV2
                 {
                     res.targetBranchAvailable = true;
                     if (!branchLocked) branchLockLat = frame.lateralDev;
+                    bool useMidpointAnchor = targetBranch == 2 && branchLockLat < -0.015f && branchEv.hasL && branchEv.hasR;
                     branchLocked = true;
                     branchLockedTarget = targetBranch;
                     branchLockedTime = Time.time;
                     lockedJunc = new JunctionInfo
                     {
-                        type = branchEv.type, xStart = branchEv.xStart, xEnd = branchEv.xEnd,
+                        type = branchEv.type, xStart = useMidpointAnchor ? BranchCenterX(branchEv) : branchEv.xStart, xEnd = branchEv.xEnd,
                         extL = branchEv.extL, extR = branchEv.extR, hasL = branchEv.hasL, hasR = branchEv.hasR,
                         forward = branchEv.forward, conf = branchEv.conf
                     };
@@ -301,10 +336,11 @@ namespace PatrolV2
                         // lock the turn anchor once the junction is within ~3.6 m (before the
                         // low camera's natural blackout zone right at the mouth).
                         float lockX = object.ReferenceEquals(branchEv, junc) ? 3.6f : 3.05f;
-                        if (branchEv.xStart <= lockX)
+                        float anchorX = useMidpointAnchor ? BranchCenterX(branchEv) : branchEv.xStart;
+                        if (anchorX <= lockX)
                         {
                             branchArcActive = true;
-                            branchAnchorDist = Mathf.Clamp(branchEv.xStart + 0.45f, 0.05f, 4.1f);
+                            branchAnchorDist = Mathf.Clamp(anchorX + 0.45f, 0.05f, 4.1f);
                             lastAnchorTime = Time.time;
                             branchTurnYaw = 0f;
                         }
@@ -374,7 +410,8 @@ namespace PatrolV2
                     targetSpeed = Mathf.Min(targetSpeed, 0.42f);
                 }
                 if (useBranchArc) targetSpeed = Mathf.Min(targetSpeed, 0.36f);
-                if (branchArcActive && branchTurnTargetReady(targetBranch) && branchTurnYaw >= 1.10f && statusOk)
+                float turnDoneYaw = (targetBranch == 2 && branchLockLat < -0.015f && branchLocked && lockedJunc != null && lockedJunc.hasL && lockedJunc.hasR) ? 1.45f : 1.10f;
+                if (branchArcActive && branchTurnTargetReady(targetBranch) && branchTurnYaw >= turnDoneYaw && statusOk)
                 {
                     // Turn complete: hand control back to the vision road centreline so the car follows
                     // the branch's forward curve instead of holding the junction arc forever.
@@ -757,6 +794,9 @@ namespace PatrolV2
         }
 
         private bool branchTurnTargetReady(int targetBranch) { return branchLocked && branchLockedTarget == targetBranch; }
+        // Vision junction xStart/xEnd bracket the side-opening; the perpendicular branch centreline
+        // crosses the main path at the midpoint of that opening, not at its near edge.
+        private static float BranchCenterX(JunctionInfo j) { return 0.5f * (j.xStart + j.xEnd); }
 
         private float PredictMainY(List<Vector2> basePts, float x)
         {

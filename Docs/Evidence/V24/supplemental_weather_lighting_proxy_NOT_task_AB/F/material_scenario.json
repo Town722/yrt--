@@ -1,0 +1,12 @@
+{
+  "code": "F",
+  "applied": "F_wrong_texture_phase_noise",
+  "weather": 晴天林隙,
+  "sun_intensity": 1.280,
+  "sun_euler": [42.00,325.00],
+  "fog_density": 0.00480,
+  "post_saturation": 1.060,
+  "post_contrast": 1.040,
+  "road_found": true,
+  "shoulder_found": false
+}

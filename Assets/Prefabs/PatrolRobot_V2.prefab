@@ -40,7 +40,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 419578649554017154}
-  m_Mesh: {fileID: 4300000, guid: aa574980d19a4ab4f9777680036cf95b, type: 2}
+  m_Mesh: {fileID: 4300000, guid: dbb4e1bfa6563b14186dfbff70471629, type: 2}
 --- !u!23 &3752010837469074617
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -279,7 +279,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1552854675699358177}
-  m_Mesh: {fileID: 4300000, guid: 935e28b36cfa41a4e9725cfd7b43b3ee, type: 2}
+  m_Mesh: {fileID: 4300000, guid: dbb4e1bfa6563b14186dfbff70471629, type: 2}
 --- !u!23 &3428447454127123120
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -1012,8 +1012,8 @@ LODGroup:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6973331817592410187}
   serializedVersion: 2
-  m_LocalReferencePoint: {x: 0, y: 0.43050003, z: 0.10975003}
-  m_Size: 1.3045
+  m_LocalReferencePoint: {x: 0, y: 0.29960972, z: 0.072825015}
+  m_Size: 0.59035003
   m_FadeMode: 0
   m_AnimateCrossFading: 0
   m_LastLODIsBillboard: 0
@@ -1116,8 +1116,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 87890d25d03e79840b3d6bdc7c4c3fae, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PatrolV2.VehiclePhysicsController
-  profileIndex: 2
-  useDefaultDL: 1
+  profileIndex: 3
+  useDefaultDL: 0
   wheelColliders:
   - {fileID: 1844584372184975536}
   - {fileID: 269102783483190088}
@@ -1319,7 +1319,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7386115589632867345}
-  m_Mesh: {fileID: 4300000, guid: 77799399fe1d54c4bbfa812e911805c3, type: 2}
+  m_Mesh: {fileID: 4300000, guid: dbb4e1bfa6563b14186dfbff70471629, type: 2}
 --- !u!23 &396515623311529500
 MeshRenderer:
   m_ObjectHideFlags: 0

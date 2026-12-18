@@ -54,6 +54,8 @@ namespace PatrolV2
         [NonSerialized] public float steerSlewRadPerSec;
         [NonSerialized] public int collisionCount;
         [NonSerialized] public int hardCollisionCount;
+        // V2.4: one-step high brake impulse after ResetTo to physically bleed residual WheelCollider internal rpm.
+        [NonSerialized] public bool resetWheelLockPending = false;
         [NonSerialized] public float maxCollisionSpeed;
         [NonSerialized] public float lastCollisionTime = -999f;
 
@@ -189,7 +191,11 @@ namespace PatrolV2
                     float targetPos = 0.55f;
                     float wheelMass = profile.hasFieldGeometry ? 0.32f : 1.2f;
                     // Mount height: root origin lies on the ground plane when suspension sits at targetPos (wheel bottom touches y=0 at root.y=0).
-                    float mountY = radius + suspDist * (1f - targetPos);
+                    // Calibrated rest mount for the field suspension: at mount=radius+0.060 m the loaded
+// chassis root sits on the physical road plane, so measured optical height = 0.240 m.
+                    float mountY = profile.hasFieldGeometry
+                        ? radius + 0.060f
+                        : radius + suspDist * (1f - targetPos);
                     t.localPosition = new Vector3(xs[i], mountY, zs[i]);
                     t.localRotation = Quaternion.identity;
                     colliderBasePos[i] = t.localPosition;
@@ -256,8 +262,10 @@ namespace PatrolV2
                 {
                     if (profile.hasFieldGeometry)
                     {
-                        box.size = new Vector3(profile.bodyWidth, profile.bodyHeight * 0.82f, profile.bodyLength);
-                        box.center = new Vector3(0f, profile.bodyHeight * 0.47f, halfL);
+                        box.size = new Vector3(profile.bodyWidth, profile.bodyHeight * 0.68f, profile.bodyLength);
+                        // Keep the collision proxy clear of the ground so the four tires (not the belly box)
+                        // carry the 12.8 kg chassis and root origin stays on the rear-axle ground plane.
+                        box.center = new Vector3(0f, 0.080f + profile.bodyHeight * 0.34f, halfL);
                     }
                     else
                     {
@@ -349,6 +357,7 @@ namespace PatrolV2
             rb.velocity = Vector3.zero;
             rb.angularVelocity = Vector3.zero;
             ResetState();
+            resetWheelLockPending = true;
             // Re-zero after ResetState touched collider torques so the first physics step starts from rest.
             rb.velocity = Vector3.zero;
             rb.angularVelocity = Vector3.zero;
@@ -514,6 +523,13 @@ namespace PatrolV2
             if (emergencyBrake || (testMotorOverride && Mathf.Abs(vCmd) < 0.01f))
             {
                 // keep override torque untouched
+            }
+            if (resetWheelLockPending)
+            {
+                // One 10 ms physical brake pulse: 7 N·m only removed ~99 of 101.5 rpm in the first step;
+                // 600 N·m clamps the cached WheelCollider angular state to zero without touching telemetry.
+                frontBrake = 600f; rearBrake = 600f; motorTorqueLeft = 0f; motorTorqueRight = 0f;
+                resetWheelLockPending = false;
             }
             if (wheelColliders[FL] != null) { wheelColliders[FL].motorTorque = 0f; wheelColliders[FL].brakeTorque = frontBrake; wheelColliders[FL].steerAngle = -steerLeftRad * Mathf.Rad2Deg; }
             if (wheelColliders[FR] != null) { wheelColliders[FR].motorTorque = 0f; wheelColliders[FR].brakeTorque = frontBrake; wheelColliders[FR].steerAngle = -steerRightRad * Mathf.Rad2Deg; }

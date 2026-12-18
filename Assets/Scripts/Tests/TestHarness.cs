@@ -22,6 +22,9 @@ namespace PatrolV2
         private float durationArg = 0f;
         private int branchArg = 0;
         private int weatherArg = 0;
+        private string injectArg = "none";
+        private string matArg = "A";
+        private string caseFilter = "";
         private float poseArg = 1.0f;
         private float lateralArg = 0f;
         private bool active = false;
@@ -48,12 +51,94 @@ namespace PatrolV2
             float.TryParse(ArgValue(args, "-duration", "0"), NumberStyles.Float, CultureInfo.InvariantCulture, out durationArg);
             int.TryParse(ArgValue(args, "-branch", "0"), out branchArg);
             int.TryParse(ArgValue(args, "-weather", "0"), out weatherArg);
+            injectArg = ArgValue(args, "-inject", "none").Trim().ToLowerInvariant();
+            matArg = ArgValue(args, "-material", "A").Trim().ToUpperInvariant();
+            caseFilter = ArgValue(args, "-case", "").Trim();
             float.TryParse(ArgValue(args, "-pose", "1.0"), NumberStyles.Float, CultureInfo.InvariantCulture, out poseArg);
             float.TryParse(ArgValue(args, "-lateral", "0.0"), NumberStyles.Float, CultureInfo.InvariantCulture, out lateralArg);
             if (string.IsNullOrEmpty(scenario) || HasArg(args, "-normal")) return;
             active = true;
             if (game == null) game = FindObjectOfType<PatrolGame>();
-            if (game != null) game.cliMode = true;
+            if (game != null)
+            {
+                game.cliMode = true;
+                if (game.vehicle != null)
+                {
+                    string profEarly = ArgValue(args, "-profile", Environment.GetEnvironmentVariable("PATROL_PROFILE") ?? "");
+                    if (!string.IsNullOrEmpty(profEarly)) game.vehicle.profileOverrideId = profEarly;
+                }
+            }
+        }
+
+        private void ApplyMaterialScenario(string code)
+        {
+            if (string.IsNullOrEmpty(code)) code = "A";
+            bool jitter = code.StartsWith("J");
+            Material road = null, shoulder = null;
+            Renderer[] rs = FindObjectsOfType<Renderer>();
+            for (int i = 0; i < rs.Length; i++)
+            {
+                var m = rs[i].sharedMaterial;
+                if (m == null) continue;
+                if (road == null && m.name.StartsWith("Mat_Road")) road = m;
+                if (shoulder == null && m.name.StartsWith("Mat_Shoulder")) shoulder = m;
+            }
+            var post = game.mainCamera != null ? game.mainCamera.GetComponent<PatrolPostFX>() : null;
+            var sun = game.weather != null ? game.weather.sun : null;
+            string applied = "";
+            if (code.StartsWith("A")) { if (code.Length > 1) { int w; if (int.TryParse(code.Substring(1), out w)) game.weather.SetWeather(w); else game.weather.SetWeather(0); } else game.weather.SetWeather(0); applied = "A_sunny_default"; }
+            else if (code.StartsWith("B")) { game.weather.SetWeather(1); applied = "B_cloudy_default"; }
+            else if (code.StartsWith("C")) { game.weather.SetWeather(2); applied = "C_mist_default"; }
+            else if (code.StartsWith("D"))
+            {
+                game.weather.SetWeather(0);
+                if (sun != null) { sun.intensity = 1.85f; sun.color = new Color(1f, 0.84f, 0.62f); sun.transform.rotation = Quaternion.Euler(11f, 168f, 0f); }
+                RenderSettings.fogDensity = 0.0062f;
+                applied = "D_low_backlight";
+            }
+            else if (code.StartsWith("E"))
+            {
+                game.weather.SetWeather(0);
+                if (sun != null) sun.intensity = 2.1f;
+                RenderSettings.ambientSkyColor *= 1.45f; RenderSettings.ambientEquatorColor *= 1.45f; RenderSettings.ambientGroundColor *= 1.35f;
+                if (post != null) { post.saturation = 1.18f; post.contrast = 0.82f; post.vignette = 0.05f; }
+                applied = "E_overexposure";
+            }
+            else if (code.StartsWith("F"))
+            {
+                game.weather.SetWeather(0);
+                int seed = 4127;
+                var tex = new Texture2D(256, 256, TextureFormat.RGB24, false);
+                var rnd = new System.Random(seed);
+                var px = new Color[256 * 256];
+                for (int i = 0; i < px.Length; i++) { float g = 0.25f + 0.5f * (float)rnd.NextDouble(); px[i] = new Color(g, g * 0.93f, g * 0.8f, 1f); }
+                tex.SetPixels(px); tex.Apply(false, false); tex.name = "RuntimeNoise_RoadTest";
+                if (road != null) { road.SetTexture("_MainTex", tex); road.SetTextureScale("_MainTex", new Vector2(2.6f, 0.45f)); road.SetColor("_Color", new Color(0.72f, 0.70f, 0.66f)); }
+                if (shoulder != null) { shoulder.SetTexture("_MainTex", tex); shoulder.SetTextureScale("_MainTex", new Vector2(0.5f, 2.2f)); }
+                applied = "F_wrong_texture_phase_noise";
+            }
+            else if (code.StartsWith("I"))
+            {
+                game.weather.SetWeather(0);
+                if (sun != null) { sun.transform.rotation = Quaternion.Euler(18f, -25f, 0f); sun.intensity = 1.55f; }
+                if (road != null) { road.SetFloat("_Glossiness", 0.90f); road.SetFloat("_Metallic", 0.05f); road.SetColor("_Color", new Color(0.95f, 0.94f, 0.91f)); }
+                applied = "I_strong_specular";
+            }
+            else if (jitter)
+            {
+                int seed = 0; int.TryParse(code.Substring(1), out seed); if (seed <= 0) seed = 1;
+                var rnd = new System.Random(seed * 7919 + 17);
+                game.weather.SetWeather(seed % 3);
+                if (sun != null) { sun.transform.rotation = Quaternion.Euler(22f + (float)rnd.NextDouble() * 36f, -180f + (float)rnd.NextDouble() * 360f, 0f); sun.intensity *= 0.75f + 0.6f * (float)rnd.NextDouble(); }
+                RenderSettings.fogDensity *= 0.65f + 0.8f * (float)rnd.NextDouble();
+                RenderSettings.ambientSkyColor *= 0.82f + 0.36f * (float)rnd.NextDouble();
+                if (post != null) { post.saturation = 0.86f + 0.34f * (float)rnd.NextDouble(); post.contrast = 0.9f + 0.24f * (float)rnd.NextDouble(); }
+                if (road != null) { float g = 0.72f + 0.24f * (float)rnd.NextDouble(); road.SetColor("_Color", new Color(g, g * 0.97f, g * 0.91f)); road.SetTextureScale("_MainTex", new Vector2(0.7f + 0.8f * (float)rnd.NextDouble(), 0.7f + 0.8f * (float)rnd.NextDouble())); }
+                applied = "J_seed_" + seed;
+            }
+            string info = "{\n  \"code\": \"" + Esc(code) + "\",\n  \"applied\": \"" + Esc(applied) + "\",\n  \"weather\": \"" + (game.weather != null ? Esc(game.weather.CurrentName) : "null") + "\",\n  \"sun_intensity\": " + (sun != null ? F(sun.intensity, "F3") : "0") + ",\n  \"sun_euler\": " + (sun != null ? "[" + F(sun.transform.eulerAngles.x, "F2") + "," + F(sun.transform.eulerAngles.y, "F2") + "]" : "[]") + ",\n  \"fog_density\": " + F(RenderSettings.fogDensity, "F5") + ",\n  \"post_saturation\": " + (post != null ? F(post.saturation, "F3") : "0") + ",\n  \"post_contrast\": " + (post != null ? F(post.contrast, "F3") : "0") + ",\n  \"road_found\": " + (road != null ? "true" : "false") + ",\n  \"shoulder_found\": " + (shoulder != null ? "true" : "false") + "\n}\n";
+            if (!string.IsNullOrEmpty(outDir)) WriteText("material_scenario.json", info);
+            Debug.Log("[Harness] material scenario " + applied);
         }
 
         private IEnumerator Start()
@@ -75,7 +160,8 @@ namespace PatrolV2
             }
             if (!game.initialized) game.InitializeRuntime();
             if (!string.IsNullOrEmpty(outDir)) Directory.CreateDirectory(outDir);
-            Debug.Log("[Harness] scenario=" + scenario + " out=" + outDir + " dur=" + durationArg);
+            ApplyMaterialScenario(matArg);
+            Debug.Log("[Harness] scenario=" + scenario + " out=" + outDir + " dur=" + durationArg + " material=" + matArg);
             switch (scenario.ToLowerInvariant())
             {
                 case "physics": yield return RunPhysicsSuite(); break;
@@ -554,10 +640,27 @@ namespace PatrolV2
         // ------------------------------------------------------------------
         private IEnumerator RunProjection()
         {
-            game.autoMode = true;
+            game.autoMode = false;
+            game.testControl = true;
             game.hudVisible = false;
+            game.ApplyRoutePose(1.0f);
+            // Let suspension/contact settle so optical-centre-to-ground height is measured in steady contact.
+            yield return new WaitForSeconds(1.5f);
             float maxErr = game.vision.RunProjectionSelfTest(Path.Combine(outDir, "projection.csv"));
-            string json = "{\n  \"max_error_px\": " + F(maxErr, "F4") + ",\n  \"threshold_px\": 2.0,\n  \"pass\": " + (maxErr >= 0f && maxErr <= 2.0f ? "true" : "false") + ",\n  \"managed_struct_size\": " + game.vision.managedStructSize + ",\n  \"native_struct_size\": " + game.vision.nativeStructSize + ",\n  \"native_version\": " + game.vision.nativeVersion + "\n}\n";
+            var prof = game.vehicle.profile;
+            float wantH = prof != null && prof.hasFieldGeometry ? prof.cameraLocalY : 0.55f;
+            string json = "{\n  \"max_error_px\": " + F(maxErr, "F4") + ",\n  \"max_error_m\": " + F(game.vision.lastProjectionMaxErrorM, "F4") + ",\n  \"threshold_px\": 2.0,\n  \"pass\": " + (maxErr >= 0f && maxErr <= 2.0f ? "true" : "false") + ",\n" +
+                "  \"profile\": \"" + Esc(prof != null ? prof.id : "null") + "\",\n  \"config_source\": \"" + Esc(game.vision.configSource) + "\",\n" +
+                "  \"config_hash_fnv1a64\": \"" + game.vision.configHash.ToString("X16") + "\",\n  \"native_config_hash\": \"" + game.vision.nativeConfigHash.ToString("X16") + "\",\n" +
+                "  \"config_check_ok\": " + (game.vision.configCheckOk ? "true" : "false") + ",\n  \"config_check_count\": " + game.vision.configCheckCount + ",\n  \"config_mismatch_count\": " + game.vision.configMismatchCount + ",\n" +
+                "  \"config_check_message\": \"" + Esc(game.vision.configCheckMessage) + "\",\n" +
+                "  \"cfg_height_m\": " + F((float)game.vision.nativeCalib[4], "F4") + ",\n  \"cfg_pitch_deg\": " + F((float)game.vision.nativeCalib[5], "F4") + ",\n" +
+                "  \"camera_local_pos_m\": [" + F(game.vision.algorithmCamera.transform.localPosition.x, "F4") + "," + F(game.vision.algorithmCamera.transform.localPosition.y, "F4") + "," + F(game.vision.algorithmCamera.transform.localPosition.z, "F4") + "],\n" +
+                "  \"camera_local_pitch_deg\": " + F(game.vision.algorithmCamera.transform.localEulerAngles.x, "F4") + ",\n" +
+                "  \"measured_camera_ground_height_m\": " + F(game.vision.measuredCameraGroundHeight, "F4") + ",\n  \"expected_ground_height_m\": " + F(wantH, "F4") + ",\n" +
+                "  \"vehicle_root_y\": " + F(game.vehicle.transform.position.y, "F4") + ",\n  \"camera_world_y\": " + F(game.vision.algorithmCamera.transform.position.y, "F4") + ",\n  \"route_ground_y\": " + F(game.route.SamplePosition(1f).y, "F4") + ",\n" +
+                "  \"height_error_m\": " + F(Mathf.Abs(game.vision.measuredCameraGroundHeight - wantH), "F4") + ",\n" +
+                "  \"managed_struct_size\": " + game.vision.managedStructSize + ",\n  \"native_struct_size\": " + game.vision.nativeStructSize + ",\n  \"native_version\": " + game.vision.nativeVersion + "\n}\n";
             WriteText("projection_summary.json", json);
             Debug.Log("[Harness] projection maxErr=" + F(maxErr));
             yield break;
@@ -567,6 +670,150 @@ namespace PatrolV2
         // Vision live trace (M2): drive on route start, occlusion/drop tests
         // ------------------------------------------------------------------
         private IEnumerator RunVisionTrace()
+        {
+            game.autoMode = true;
+            game.hudVisible = false;
+            game.branchTarget = 0;
+            game.weather.SetWeather(weatherArg);
+            game.ApplyRoutePose(poseArg, lateralArg);
+            yield return new WaitForSeconds(0.5f);
+            string mode = string.IsNullOrEmpty(injectArg) ? "none" : injectArg;
+            bool isOcc = mode == "occlusion", isDrop = mode == "drop", isPre = mode == "prestop";
+            bool isFault = isOcc || isDrop || isPre;
+            var vlog = new StringBuilder("time_s,seq,status,confidence,fitted,metric_valid,mask_area,shadow_ratio,blown_ratio,mask_ge_0p4,conf_ge_0p25,final_valid_cond,plan_valid,plan_stop,plan_speed,cmd_speed,speed,vision_age,plan_ms,phase\n");
+            var plog = new StringBuilder("sim_time_s,phase,speed_mps,cmd_speed_mps,plan_valid,plan_stop,steer_cmd_deg,steer_act_deg,conf,vision_seq\n");
+            float dur = durationArg > 0 ? durationArg : 12f;
+            float tStart = Time.time;
+            float validRun = 0f;
+            bool injectionAttempted = false, injectionValid = false, prestopRejected = false;
+            string invalidReason = "";
+            float injTime = -1f, releaseTime = -1f, detectTime = -1f, planStopTime = -1f, cmdZeroTime = -1f, actualStopConfirmTime = -1f, firstNewFrameTime = -1f, recoveredPlanTime = -1f, resumeTime = -1f;
+            float stopStable = 0f, holdMax = 0f; bool released = false, recovered = false, resumed = false;
+            int seqAtRelease = -1, lastLoggedSeq = -1; float lastFixed = -1f;
+            string phase = "pre";
+            string frozen = "";
+            while (Time.time - tStart < dur)
+            {
+                yield return new WaitForFixedUpdate();
+                float now = Time.time - tStart;
+                var p = game.vision.latest;
+                var pl = game.currentPlan;
+                var v = game.vehicle;
+                float sp = Mathf.Abs(v.actualSpeed);
+                if (p != null && p.seq != lastLoggedSeq)
+                {
+                    lastLoggedSeq = p.seq;
+                    bool areaOk = p.maskArea >= 0.4f, confOk = p.confidence >= 0.25f;
+                    bool fvalid = p.fitted && p.metricValid && confOk && areaOk && p.status != 4 && p.status != 5;
+                    vlog.AppendFormat(inv, "{0:F4},{1},{2},{3:F4},{4},{5},{6:F4},{7:F4},{8:F4},{9},{10},{11},{12},{13},{14:F4},{15:F4},{16:F4},{17:F4},{18:F2},{19}\n",
+                        now, p.seq, p.status, p.confidence, p.fitted ? 1 : 0, p.metricValid ? 1 : 0, p.maskArea, p.shadowRatio, p.blownRatio,
+                        areaOk ? 1 : 0, confOk ? 1 : 0, fvalid ? 1 : 0, pl.valid ? 1 : 0, pl.stop ? 1 : 0, pl.targetSpeed, v.commandSpeed, sp, game.vision.AgeSeconds, game.currentPlanLatencyMs, phase);
+                }
+                if (!string.IsNullOrEmpty(outDir) && frozen == "") { }
+                if (isPre && phase == "pre" && sp > 0.2f && validRun >= 0.2f && !injectionAttempted)
+                {
+                    // Negative control: stop before injection; the pre-injection gate below must reject it.
+                    game.autoMode = false; game.manualBrake = true; game.manualThrottle = 0f;
+                    injectionAttempted = true;
+                }
+                if (phase == "pre")
+                {
+                    bool healthy = pl.valid && !pl.stop && sp > 0.2f && p != null && game.vision.AgeSeconds < 0.2f &&
+                                   p.fitted && p.metricValid && p.confidence >= 0.25f && p.maskArea >= 0.4f &&
+                                   (p.status == 1 || p.status == 2);
+                    if (isPre && injectionAttempted)
+                    {
+                        if (sp < 0.05f)
+                        {
+                            if (validRun >= 1.0f && injTime < 0f) { invalidReason = "prestop_gate_bug"; }
+                        }
+                        if (now > 5.0f && !prestopRejected)
+                        {
+                            prestopRejected = true; injectionValid = false; invalidReason = "already_stopped_before_injection";
+                            phase = "done";
+                        }
+                    }
+                    else if (healthy) validRun += Time.fixedDeltaTime; else validRun = 0f;
+                    if (!isFault && now > 1.0f) { phase = "free"; }
+                    if (isFault && !isPre && !injectionAttempted && validRun >= 1.0f)
+                    {
+                        injectionAttempted = true; injectionValid = true; injTime = now; phase = "fault";
+                        if (isOcc) game.vision.occludedForTest = true; else game.vision.captureEnabled = false;
+                        seqAtRelease = -1;
+                    }
+                    if (isFault && !isPre && !injectionAttempted && now > 12.0f)
+                    {
+                        injectionAttempted = true; injectionValid = false; invalidReason = "timeout_no_1s_healthy_gt0p2"; phase = "done";
+                    }
+                }
+                else if (phase == "fault")
+                {
+                    float elapsed = now - injTime;
+                    if (detectTime < 0f && (pl.stop || p == null || p.status != 1)) detectTime = now;
+                    if (planStopTime < 0f && pl.stop) planStopTime = now;
+                    if (cmdZeroTime < 0f && Mathf.Abs(v.commandSpeed) < 0.001f) cmdZeroTime = now;
+                    if (sp < 0.05f)
+                    {
+                        stopStable += Time.fixedDeltaTime;
+                        if (stopStable >= 0.25f && actualStopConfirmTime < 0f) actualStopConfirmTime = now;
+                    }
+                    else stopStable = 0f;
+                    if (actualStopConfirmTime >= 0f)
+                    {
+                        holdMax = Mathf.Max(holdMax, sp);
+                        if (!released && now - actualStopConfirmTime >= 0.8f)
+                        {
+                            released = true; releaseTime = now;
+                            game.vision.occludedForTest = false; game.vision.captureEnabled = true;
+                            seqAtRelease = p != null ? p.seq : -1;
+                            phase = "recover";
+                        }
+                    }
+                    if (!released && elapsed > 5.0f) { invalidReason = "no_actual_stop_within_5s"; phase = "done"; }
+                }
+                else if (phase == "recover")
+                {
+                    if (firstNewFrameTime < 0f && p != null && p.seq != seqAtRelease && p.seq > seqAtRelease && game.vision.AgeSeconds < 0.2f) firstNewFrameTime = now;
+                    if (!recovered && pl.valid && !pl.stop && p != null && (p.status == 1 || p.status == 2) && firstNewFrameTime >= 0f)
+                    {
+                        recovered = true; recoveredPlanTime = now; phase = "resume";
+                    }
+                    if (now - releaseTime > 5.0f && !recovered) { invalidReason = "no_recovery_plan_within_5s"; phase = "done"; }
+                }
+                else if (phase == "resume")
+                {
+                    if (!resumed && pl.valid && !pl.stop && Mathf.Abs(v.commandSpeed) > 0.1f && sp > 0.1f) { resumed = true; resumeTime = now; phase = "done"; }
+                    if (now - recoveredPlanTime > 5.0f && !resumed) { invalidReason = "no_resume_within_5s"; phase = "done"; }
+                }
+                else if (phase == "free" && Time.time - tStart > dur - 0.5f) phase = "free_end";
+                if (phase != "pre" && phase != "fault" && phase != "recover" && phase != "resume" && phase != "done" && phase != "free" && phase != "free_end") phase = "done";
+                if (Time.fixedTime != lastFixed)
+                {
+                    lastFixed = Time.fixedTime;
+                    plog.AppendFormat(inv, "{0:F3},{1},{2:F4},{3:F4},{4},{5},{6:F2},{7:F2},{8:F4},{9}\n",
+                        now, phase, sp, v.commandSpeed, pl.valid ? 1 : 0, pl.stop ? 1 : 0, v.commandSteerRad * Mathf.Rad2Deg, v.steerActualRad * Mathf.Rad2Deg, p != null ? p.confidence : 0f, p != null ? p.seq : -1);
+                }
+                if (phase == "done") break;
+            }
+            WriteText("vision_trace.csv", vlog.ToString());
+            WriteText("vision_fault_physics.csv", plog.ToString());
+            if (game.vision.rawUprightTex != null) File.WriteAllBytes(Path.Combine(outDir, "vision_raw_320x240.png"), game.vision.rawUprightTex.EncodeToPNG());
+            bool noneOk = mode == "none" && validRun >= 1.0f;
+            bool faultOk = (isOcc || isDrop) && injectionValid && detectTime >= 0f && planStopTime >= 0f && cmdZeroTime >= 0f && actualStopConfirmTime >= 0f && holdMax < 0.05f && released && firstNewFrameTime >= 0f && recovered && resumed;
+            bool preOk = isPre && prestopRejected && !injectionValid;
+            bool accepted = mode == "none" ? noneOk : (preOk || faultOk);
+            string json = "{\n  \"inject_mode\": \"" + Esc(mode) + "\",\n  \"duration_s\": " + F(dur, "F2") + ",\n  \"profile\": \"" + Esc(game.vehicle.profile != null ? game.vehicle.profile.id : "null") + "\",\n" +
+                "  \"material\": \"" + Esc(matArg) + "\",\n  \"config_source\": \"" + Esc(game.vision.configSource) + "\",\n  \"config_hash\": \"" + game.vision.configHash.ToString("X16") + "\",\n  \"config_check_ok\": " + (game.vision.configCheckOk ? "true" : "false") + ",\n  \"config_mismatch_count\": " + game.vision.configMismatchCount + ",\n" +
+                "  \"init_ok\": " + (game.vision.initOk ? "true" : "false") + ",\n  \"capture_count\": " + game.vision.captureCount + ",\n  \"native_error_count\": " + game.vision.nativeErrorCount + ",\n  \"avg_vision_latency_ms\": " + F(game.vision.avgLatencyMs, "F2") + ",\n" +
+                "  \"pre_injection_valid_run_s\": " + F(validRun, "F3") + ",\n  \"injection_attempted\": " + (injectionAttempted ? "true" : "false") + ",\n  \"injection_valid\": " + (injectionValid ? "true" : "false") + ",\n  \"prestop_rejected\": " + (prestopRejected ? "true" : "false") + ",\n  \"invalid_reason\": \"" + Esc(invalidReason) + "\",\n" +
+                "  \"pre_speed_mps\": " + F(game.vehicle.actualSpeed, "F3") + ",\n  \"inject_time_s\": " + F(injTime, "F3") + ",\n  \"detect_delay_s\": " + F(detectTime >= 0f && injTime >= 0f ? detectTime - injTime : -1f, "F3") + ",\n  \"plan_stop_delay_s\": " + F(planStopTime >= 0f && injTime >= 0f ? planStopTime - injTime : -1f, "F3") + ",\n  \"zero_cmd_delay_s\": " + F(cmdZeroTime >= 0f && injTime >= 0f ? cmdZeroTime - injTime : -1f, "F3") + ",\n  \"actual_stop_confirm_delay_s\": " + F(actualStopConfirmTime >= 0f && injTime >= 0f ? actualStopConfirmTime - injTime : -1f, "F3") + ",\n" +
+                "  \"release_time_s\": " + F(releaseTime, "F3") + ",\n  \"first_new_frame_delay_s\": " + F(firstNewFrameTime >= 0f && releaseTime >= 0f ? firstNewFrameTime - releaseTime : -1f, "F3") + ",\n  \"recovered_plan_delay_s\": " + F(recoveredPlanTime >= 0f && releaseTime >= 0f ? recoveredPlanTime - releaseTime : -1f, "F3") + ",\n  \"resume_delay_s\": " + F(resumeTime >= 0f && releaseTime >= 0f ? resumeTime - releaseTime : -1f, "F3") + ",\n  \"hold_max_speed_mps\": " + F(holdMax, "F4") + ",\n  \"recovered\": " + (recovered ? "true" : "false") + ",\n  \"resumed\": " + (resumed ? "true" : "false") + ",\n  \"stop_threshold_mps\": 0.05,\n  \"stop_confirm_s\": 0.25,\n  \"acceptance_pass\": " + (accepted ? "true" : "false") + ",\n  \"fault_stop_pass\": " + (faultOk ? "true" : "false") + ",\n  \"note\": \"physics logged per fixed step in vision_fault_physics.csv; vision rows unique seq; mean_fps not a performance metric\"\n}\n";
+            WriteText("vision_summary.json", json);
+            game.vision.occludedForTest = false; game.vision.captureEnabled = true;
+            yield break;
+        }
+
+        private IEnumerator RunVisionTraceLegacy()
         {
             game.autoMode = true;
             game.hudVisible = false;
@@ -1857,7 +2104,7 @@ namespace PatrolV2
             game.autoMode = true;
             game.manualThrottle = 0f;
             float t0 = Time.time;
-            var trace = new StringBuilder("t,s_main,main_lat,speed,steer_cmd_deg,steer_act_deg,plan_valid,plan_stop,avail,stop_reason,branch_note,junc_in_range,branch_progress_m,branch_lat_m,branch_half_width_m,min_wheel_clear_m,min_env_clear_m,min_clear_m,edge_pressed,out_of_bounds,collisions,vision_status,conf,term_det,term_range_est,dbg_juncx,dbg_anchor,dbg_arcx,dbg_yaw,dbg_done\n");
+            var trace = new StringBuilder("t,s_main,main_lat,speed,steer_cmd_deg,steer_act_deg,plan_valid,plan_stop,avail,stop_reason,branch_note,junc_in_range,branch_progress_m,branch_lat_m,branch_half_width_m,min_wheel_clear_m,min_env_clear_m,min_clear_m,edge_pressed,out_of_bounds,collisions,vision_status,conf,term_det,term_range_est,dbg_juncx,dbg_anchor,dbg_arcx,dbg_yaw,dbg_done,shadow_ratio,blown_ratio,mask_area\n");
             bool occInjected = false, occCleared = false, shotDone = false, branchConfirmed = false;
             float occT = -1f, occClearT = -1f, occHold = mode == 1 ? 0.5f : 4.0f;
             float blindStopHold = 0f; float blindStopAt = -1f;
@@ -1931,13 +2178,14 @@ namespace PatrolV2
                 if (Time.time - lastTraceT >= 0.05f || Mathf.Abs(now - lastTraceT) < 0.001f)
                 {
                     lastTraceT = Time.time;
-                    trace.AppendFormat(inv, "{0:F2},{1:F2},{2:F3},{3:F3},{4:F2},{5:F2},{6},{7},{8},{9},{10},{11},{12:F2},{13:F3},{14:F3},{15:F3},{16:F3},{17:F3},{18},{19},{20},{21},{22:F3},{23},{24:F2},{25:F2},{26:F2},{27:F2},{28:F2},{29}\n",
+                    trace.AppendFormat(inv, "{0:F2},{1:F2},{2:F3},{3:F3},{4:F2},{5:F2},{6},{7},{8},{9},{10},{11},{12:F2},{13:F3},{14:F3},{15:F3},{16:F3},{17:F3},{18},{19},{20},{21},{22:F3},{23},{24:F2},{25:F2},{26:F2},{27:F2},{28:F2},{29},{30:F3},{31:F3},{32:F3}\n",
                         now, sOut, latMain, v.actualSpeed, cmd, v.steerActualRad * Mathf.Rad2Deg,
                         pl.valid ? 1 : 0, pl.stop ? 1 : 0, pl.targetBranchAvailable ? 1 : 0, Esc(pl.stopReason), Esc(pl.branchNote),
                         pl.junctionInRange && pl.activeJunction != null ? 1 : 0, pBr, latBr, hwBr,
                         cw, ce, cc, edge ? 1 : 0, oob ? 1 : 0, v.collisionCount - collStart,
                         p != null ? p.status : -1, p != null ? p.confidence : 0f,
-                        p != null && p.terminalDetected ? 1 : 0, p != null ? p.terminalRangeEstM : -1f, pl.dbgJuncX, pl.dbgAnchor, pl.dbgArcStart, pl.dbgTurnYaw, pl.dbgTurnDone ? 1 : 0);
+                        p != null && p.terminalDetected ? 1 : 0, p != null ? p.terminalRangeEstM : -1f, pl.dbgJuncX, pl.dbgAnchor, pl.dbgArcStart, pl.dbgTurnYaw, pl.dbgTurnDone ? 1 : 0,
+                        p != null ? p.shadowRatio : 0f, p != null ? p.blownRatio : 0f, p != null ? p.maskArea : 0f);
                 }
                 if (!shotDone && junctionIdx == 2 && Mathf.Abs(latOffset) < 0.01f && mode == 0 && res.availTime >= 0f && now >= res.availTime + 1.2f)
                 {
@@ -2004,6 +2252,12 @@ namespace PatrolV2
                 res.cleanPass = res.pass && res.edgeSamples == 0;
             }
             if (string.IsNullOrEmpty(res.stopReason)) res.stopReason = game.currentPlan.stopReason;
+            if (!res.gate)
+            {
+                yield return CaptureShot("fail_" + tag + ".png");
+                if (game.vision.rawUprightTex != null && !string.IsNullOrEmpty(outDir))
+                    File.WriteAllBytes(Path.Combine(outDir, "fail_raw_" + tag + ".png"), game.vision.rawUprightTex.EncodeToPNG());
+            }
             WriteText("branch_trace_" + tag + ".csv", trace.ToString());
             game.vision.occludedForTest = false;
             if (done != null) done(res);
@@ -2375,13 +2629,40 @@ namespace PatrolV2
             bool pass = velImmediate < 1e-4f && angImmediate < 1e-4f && rpmMaxStep < 1.0f && steerMaxStep < 0.5f &&
                         planarSpeed < 0.03f && angStep < 0.05f && epAfter == preEpisode + 1 && seqAfter > preSeq &&
                         Mathf.Abs(postEncL) < 1 && Mathf.Abs(postEncR) < 1 && posDrift < 0.05f;
+            // V2.4 continuous resets: repeat drive -> teleport reset twice, verify wheel rpm each first step.
+            var cRows = new StringBuilder();
+            bool contPass = true;
+            int prevEp = epAfter;
+            for (int cyc = 0; cyc < 2; cyc++)
+            {
+                SetCmd(1.0f, 0.08f); game.manualBrake = false;
+                yield return new WaitForSeconds(0.9f);
+                float cs = v.actualSpeed;
+                SetCmd(0f, 0f); game.manualBrake = true;
+                game.ApplyRoutePose(70f + cyc * 15f, 0.0f);
+                yield return new WaitForFixedUpdate();
+                yield return new WaitForFixedUpdate();
+                float cmax = 0f;
+                for (int i = 0; i < 4; i++) if (v.wheelColliders[i] != null) cmax = Mathf.Max(cmax, Mathf.Abs(v.wheelColliders[i].rpm));
+                Vector3 cv = new Vector3(rb.velocity.x, 0f, rb.velocity.z);
+                bool cok = cmax < 1.0f && cv.magnitude < 0.03f && game.vision.episodeId == prevEp + 1;
+                if (!cok) contPass = false;
+                prevEp = game.vision.episodeId;
+                cRows.AppendFormat(inv, "    {{\"cycle\":{0},\"pre_speed_mps\":{1:F4},\"first_step_wheel_rpm_max\":{2:F4},\"first_step_planar_mps\":{3:F4},\"episode\":{4},\"pass\":{5}}}{6}\n",
+                    cyc + 2, cs, cmax, cv.magnitude, prevEp, cok ? "true" : "false", cyc == 0 ? "," : "");
+            }
+            pass = pass && contPass;
             var sb = new StringBuilder("{\n");
             sb.AppendFormat(inv, "  \"profile\": \"{0}\",\n", v.profile != null ? v.profile.id : "null");
             sb.AppendFormat(inv, "  \"pre_speed_mps\": {0:F4},\n  \"pre_yaw_rate_radps\": {1:F4},\n  \"pre_enc_l\": {2},\n  \"pre_enc_r\": {3},\n  \"pre_steer_fl_deg\": {4:F3},\n", preSpeed, preYaw, preEncL, preEncR, preSteerL);
             sb.AppendFormat(inv, "  \"post_reset_velocity_mps\": {0:F6},\n  \"post_reset_angular_radps\": {1:F6},\n", velImmediate, angImmediate);
             sb.AppendFormat(inv, "  \"post_reset_wheel_rpm_max\": {0:F4},\n  \"post_reset_steer_max_deg\": {1:F4},\n  \"post_reset_enc_l\": {2},\n  \"post_reset_enc_r\": {3},\n", Mathf.Max(Mathf.Max(Mathf.Abs(rpm0[0]), Mathf.Abs(rpm0[1])), Mathf.Max(Mathf.Abs(rpm0[2]), Mathf.Abs(rpm0[3]))), steerMax0, postEncL, postEncR);
             sb.AppendFormat(inv, "  \"first_fixed_step_velocity_mps\": {0:F6},\n  \"first_fixed_step_planar_speed_mps\": {5:F6},\n  \"first_fixed_step_vertical_mps\": {6:F6},\n  \"first_fixed_step_angular_radps\": {1:F6},\n  \"first_fixed_step_wheel_rpm_max\": {2:F4},\n  \"first_fixed_step_steer_max_deg\": {3:F4},\n  \"first_fixed_step_pos_drift_m\": {4:F5},\n", velStep, angStep, rpmMaxStep, steerMaxStep, posDrift, planarSpeed, rb.velocity.y);
-            sb.AppendFormat(inv, "  \"vision_episode_before\": {0},\n  \"vision_episode_after\": {1},\n  \"vision_latest_episode\": {2},\n  \"vision_seq_before\": {3},\n  \"vision_seq_after\": {4},\n  \"pass\": {5}\n}}\n", preEpisode, epAfter, epLatest, preSeq, seqAfter, pass ? "true" : "false");
+            sb.AppendFormat(inv, "  \"wheel_rpm_first_step\": [{0:F4},{1:F4},{2:F4},{3:F4}],\n", rpmStep[0], rpmStep[1], rpmStep[2], rpmStep[3]);
+            sb.AppendFormat(inv, "  \"grounded_first_step\": [{0},{1},{2},{3}],\n  \"brake_torque_after_reset\": {4:F3},\n  \"steer_max_step_deg\": {5:F4},\n",
+                v.groundedFL ? "true" : "false", v.groundedFR ? "true" : "false", v.groundedRL ? "true" : "false", v.groundedRR ? "true" : "false", v.brakeTorqueFront, steerMaxStep);
+            sb.AppendFormat(inv, "  \"continuous_reset_pass\": {0},\n  \"continuous_reset_cycles\": [\n{1}  ],\n", contPass ? "true" : "false", cRows.ToString());
+            sb.AppendFormat(inv, "  \"vision_episode_before\": {0},\n  \"vision_episode_after\": {1},\n  \"vision_latest_episode\": {2},\n  \"vision_seq_before\": {3},\n  \"vision_seq_after\": {4},\n  \"config_check_ok\": {5},\n  \"pass\": {6}\n}}\n", preEpisode, epAfter, epLatest, preSeq, seqAfter, game.vision.configCheckOk ? "true" : "false", pass ? "true" : "false");
             WriteText("reset_probe.json", sb.ToString());
             game.manualBrake = true; SetCmd(0f, 0f);
         }

@@ -109,5 +109,8 @@ namespace PatrolV2
 
         [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
         public static extern int VnavV2_ProjectGround(float x, float y, out float u, out float v);
+
+        [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int VnavV2_GetConfigInfo([Out] double[] vals, int n, out ulong cfgHash);
     }
 }

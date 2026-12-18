@@ -76,3 +76,18 @@ V2.1 工程：`D:\融合通信项目\07-开发\PatrolForestV21`（Unity 6000.3.3
 - [x] 旧档 full route 最终默认构建复测 PASS：`Docs/Evidence/V23/route_final`，333.64 s，路线346.45/目标328.45/驻停326.61，到站误差1.843 m，驻留2.00 s，max_lat0.065 m，碰撞0，min_conf0.309
 - [x] 文档：Docs/实测报告_V2.3.md、Docs/车辆参数与标定台账_V1.md、Docs/Evidence/V23/（保留 V2.2 证据只读）
 - [ ] 本地提交 V2.3：提交后等待 GPT 复审；不推送、不接实车、不开发学习型绕行
+
+## PatrolForest V2.4（基于 9613e69，本地分支 patrolforest-v4，待 GPT 复审）
+
+- [x] 相机配置一致性：新增 field.cfg（0.240 m / 0°，hash DE855EE49EC29B97）；Bridge/VisionNative/VisionPerception 校验哈希与几何；投影 field PASS（0.7072 px，高度误差 0）；旧档 default.cfg 保持（投影高度偏差 0.1151 m 如实记录）
+- [x] 复位首步残余轮速：首步 10 ms 制动锁存；old/field 两档 reset_probe 均 PASS，连续复位 cycle2/3 PASS，配置检查通过
+- [x] 动态遮挡/丢帧/预停负例新门禁：old 与 field 六例均 PASS（occlusion/drop/prestop，实际停稳、恢复规划、重新起步、负例拒绝）
+- [x] 实车档物理回归：physics_field 全项 PASS，质量 12.8 kg，编码器 abs 207198/207200，定圆 0.604/0.605 m
+- [x] 旧档 route 回归：route_old_pass PASS（334.29 s，s_final 326.60，到站 1.848 m，lat 0.064，collision 0，FPS 59.98）
+- [ ] 实车档 route FAIL：低机位视觉 conf≈0.271 持续（status=2），低于正常阈值 0.30，低置信慢行耗尽停车，420 s 仅 2.85 m；需提升视觉鲁棒性而非降阈值
+- [ ] 旧档 narrow branch：10/12 PASS，0 越界/0 碰撞/0 压边；失败 J1_R_o2（progress 0.65 未完成）、J2_L_o2（未检测到有效道路）；三轮/反序/随机/wide/shape 冻结回放与实车档 branch 未完成
+- [ ] 材质 A–J 完整矩阵未完成：当前 ApplyMaterialScenario 为天气/光照代理而非任务定义，PBR/真实坡道/路肩/树影缺失，shoulder_found=false；短探针仅作记录不作验收
+- [ ] 写实建模：field prefab 重建并生成 10 张 1080p 截图（Docs/Evidence/V24/field_shots），两杆左高右低，但白盒过曝、无写实 PBR 资产、未达 GTA5 目标；未做顶点/侧视实测
+- [ ] 实车档 600 s perf、terminal/noroad、V2.4 演示视频未执行
+- [x] 文档与证据：Docs/实测报告_V2.4.md、Docs/Evidence/V24/、PROGRESS；保留 V2.3 证据与失败记录
+- [ ] 本地提交 V2.4（仅本地，不推送、不接实车）

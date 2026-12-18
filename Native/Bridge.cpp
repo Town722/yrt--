@@ -86,6 +86,29 @@ static Config g_cfg;
 static BevMapper g_mapper;
 static RoadSegmenter g_segmenter;
 static bool g_ready = false;
+static unsigned long long g_cfg_hash = 0;
+#ifdef _WIN32
+std::wstring widen_utf8(const char* s);
+#endif
+
+static unsigned long long hash_file_utf8(const char* path) {
+  unsigned long long h = 1469598103934665603ULL;
+#ifdef _WIN32
+  std::wstring w = widen_utf8(path);
+  if (w.empty()) return 0;
+  FILE* f = _wfopen(w.c_str(), L"rb");
+#else
+  FILE* f = std::fopen(path, "rb");
+#endif
+  if (!f) return 0;
+  unsigned char buf[4096];
+  size_t n;
+  while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0) {
+    for (size_t i = 0; i < n; ++i) { h ^= buf[i]; h *= 1099511628211ULL; }
+  }
+  std::fclose(f);
+  return h;
+}
 
 void set_jstr(char* dst, int idx, int stride, const std::string& s) {
   char* p = dst + idx * stride;
@@ -154,6 +177,7 @@ __declspec(dllexport) int ResetRoad(const char* path) {
     g_segmenter = RoadSegmenter();
     std::string err;
     if (!load_config_robust(path, err)) return 0;
+    g_cfg_hash = hash_file_utf8(path);
     g_mapper.configure(g_cfg);
     g_segmenter.configure(g_cfg, g_mapper.grid);
     g_ready = g_mapper.metric_valid;
@@ -189,6 +213,7 @@ __declspec(dllexport) int VnavV2_Reset(const char* cfg_path) {
     g_segmenter = RoadSegmenter();
     std::string err;
     if (!cfg_path || !*cfg_path || !load_config_robust(cfg_path, err)) return 0;
+    g_cfg_hash = hash_file_utf8(cfg_path);
     g_mapper.configure(g_cfg);
     g_segmenter.configure(g_cfg, g_mapper.grid);
     if (!g_mapper.metric_valid) return -2;
@@ -197,6 +222,19 @@ __declspec(dllexport) int VnavV2_Reset(const char* cfg_path) {
   } catch (...) {
     return -1;
   }
+}
+
+// V2.4: expose the calibration actually parsed by native Config so C# can verify init/reset mismatch.
+// vals[0..11] = fx, fy, cx, cy, height_m, pitch_deg, k1, k2, width, height_px, calibrated, metric_valid
+__declspec(dllexport) int VnavV2_GetConfigInfo(double* vals, int n, unsigned long long* hash_out) {
+  if (!vals || n < 12) return -1;
+  const Calib& c = g_mapper.cam;
+  vals[0] = c.fx; vals[1] = c.fy; vals[2] = c.cx; vals[3] = c.cy;
+  vals[4] = c.height_m; vals[5] = c.pitch_deg; vals[6] = c.k1; vals[7] = c.k2;
+  vals[8] = static_cast<double>(c.width); vals[9] = static_cast<double>(c.height);
+  vals[10] = c.calibrated ? 1.0 : 0.0; vals[11] = g_mapper.metric_valid ? 1.0 : 0.0;
+  if (hash_out) *hash_out = g_cfg_hash;
+  return g_ready ? 1 : 0;
 }
 
 // Ground-plane point (x forward, y left relative to camera ground point) -> input pixel.

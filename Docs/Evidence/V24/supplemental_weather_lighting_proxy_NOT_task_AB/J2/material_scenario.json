@@ -1,0 +1,12 @@
+{
+  "code": "J2",
+  "applied": "J_seed_2",
+  "weather": 薄雾清晨,
+  "sun_intensity": 0.406,
+  "sun_euler": [50.07,169.02],
+  "fog_density": 0.01991,
+  "post_saturation": 0.931,
+  "post_contrast": 1.103,
+  "road_found": true,
+  "shoulder_found": false
+}
