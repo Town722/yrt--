@@ -103,3 +103,9 @@ V2.1 工程：`D:\融合通信项目\07-开发\PatrolForestV21`（Unity 6000.3.3
 - [ ] 12/12 三轮/反序/固定种子乱序、缺失侧/盲行负例复跑未完成。
 - [ ] 两档 route/terminal/noroad/复位/物理/600s 性能、真实 PBR A–J 矩阵、写实资产升级未完成（如实 NOT RUN）。
 - [ ] 演示视频 Docs/演示视频_山林巡查车V2.5.mp4 + 报告 Docs/实测报告_V2.5.md；本地提交待完成。
+
+## 2026-12-18 V2.5 实车档车辆模型重建（修正模型回退）
+- 修复 build.ps1 未传 PATROL_VEHICLE_PROFILE 导致默认构建回退旧橙色 V2 车的根因；build.ps1 与 BuildPrefab 现默认实车档，仅显式 V2_LEGACY 才构建旧车。
+- 按 2026-12-17 实车照片与尺寸书新增 BuildFieldBodyMeshV25 / BuildFieldWheelMesh：银色铝架与多孔顶板、圆角白蘑菇 GPS 罩（Mat_CarWhite）、前向黑色立体相机条对齐真实光心、黑电子盒/白标签、红黑线+黄 XT60、双电机/摆臂/避震、双天线(570/500 mm)、粗花纹黑胎+银色六辐分叉轮毂。
+- 重建 prefab 引用 FieldBody_V25_LOD0(909d4c5b...99f5) 与 FieldWheel_V25_LOD0(a7553e1e...9cfe)；重拍 field_shots_v25 10 张、重录演示视频（1195 帧）并替换 Docs/演示视频_山林巡查车V2.5.mp4；报告第 6 节记录。
+- 算法、阈值与测试判据未改动；历史模型与证据保留。

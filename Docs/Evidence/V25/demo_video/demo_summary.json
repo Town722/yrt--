@@ -1,13 +1,13 @@
 {
-  "total_s": 80.05,
-  "frames": 15206,
-  "avg_fps": 189.95,
-  "max_speed_mps": 1.029,
-  "max_abs_steer_deg": 14.55,
-  "occlusion_stop_delay_s": 0.17,
+  "total_s": 80.06,
+  "frames": 15565,
+  "avg_fps": 194.42,
+  "max_speed_mps": 1.030,
+  "max_abs_steer_deg": 14.63,
+  "occlusion_stop_delay_s": 0.12,
   "occlusion_speed_after_hold_mps": 0.000,
-  "occlusion_command_zero_frames": 954,
+  "occlusion_command_zero_frames": 990,
   "recover_delay_s": 0.07,
-  "enc_rl_end": 172996,
-  "enc_rr_end": 173564
+  "enc_rl_end": 171256,
+  "enc_rr_end": 171740
 }

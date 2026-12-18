@@ -26,6 +26,7 @@ namespace PatrolV2.EditorTools
         public Material carLight;
         public Material carTail;
         public Material carAccent;
+        public Material carWhite;
         public Material postFx;
         public Material sky;
         public Texture2D roadN;
@@ -283,10 +284,11 @@ namespace PatrolV2.EditorTools
             Save(lib.carGraphite);
 
             lib.carMetal = GetOrCreate("Mat_CarMetal", std);
-            lib.carMetal.SetColor("_Color", new Color(0.56f, 0.59f, 0.62f, 1f));
+            lib.carMetal.SetColor("_Color", new Color(0.74f, 0.78f, 0.82f, 1f));
             lib.carMetal.SetTexture("_MainTex", lib.metalT);
-            lib.carMetal.SetFloat("_Metallic", 0.82f);
-            lib.carMetal.SetFloat("_Glossiness", 0.66f);
+            // With no baked reflection probes, high metallic renders near-black; keep brushed-aluminium readability.
+            lib.carMetal.SetFloat("_Metallic", 0.32f);
+            lib.carMetal.SetFloat("_Glossiness", 0.58f);
             Save(lib.carMetal);
 
             lib.carRubber = GetOrCreate("Mat_CarRubber", std);
@@ -323,6 +325,13 @@ namespace PatrolV2.EditorTools
             lib.carAccent.SetFloat("_Metallic", 0.15f);
             lib.carAccent.SetFloat("_Glossiness", 0.5f);
             Save(lib.carAccent);
+
+            // Field vehicle white GPS/AP dome: matte off-white plastic (NOT emissive carLight).
+            lib.carWhite = GetOrCreate("Mat_CarWhite", std);
+            lib.carWhite.SetColor("_Color", new Color(0.86f, 0.86f, 0.83f, 1f));
+            lib.carWhite.SetFloat("_Metallic", 0.0f);
+            lib.carWhite.SetFloat("_Glossiness", 0.38f);
+            Save(lib.carWhite);
 
             lib.postFx = GetOrCreate("Mat_PostFX", postSh);
             Save(lib.postFx);

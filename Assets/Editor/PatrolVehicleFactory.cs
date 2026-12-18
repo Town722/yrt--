@@ -7,7 +7,7 @@ namespace PatrolV2.EditorTools
     public static class PatrolVehicleFactory
     {
         // Submesh / material indices for body: paint, graphite, metal, rubber, glass, light, accent, tail
-        private const int PAINT = 0, GRAPH = 1, METAL = 2, RUBBER = 3, GLASS = 4, LIGHT = 5, ACCENT = 6, TAIL = 7;
+        private const int PAINT = 0, GRAPH = 1, METAL = 2, RUBBER = 3, GLASS = 4, LIGHT = 5, ACCENT = 6, TAIL = 7, WHITE = 8;
         private const float R = 0.127f, T = 0.595f, L = 0.525f;
 
         private static void Box(MB mb, int sub, float x, float y, float z, float sx, float sy, float sz, Quaternion? rot = null, float uv = 3f)
@@ -480,16 +480,326 @@ namespace PatrolV2.EditorTools
             return SaveMesh(mb.ToMesh("FieldBody_V23_LOD0"), assetPath);
         }
 
+        // V2.5 field wheel: black knobby tyre + silver 6-spoke split rim, no legacy orange ring.
+        // Unit radius 1, unit width along X (-0.5..0.5). Submesh: 0 rubber, 1 silver rim, 2 graphite, 3 spare metal.
+        public static Mesh BuildFieldWheelMesh(string assetPath)
+        {
+            var mb = new MB(4);
+            // Open-centre tyre carcass (no full rubber disc covering the rim).
+            mb.AddCylinder(new Vector3(-0.47f, 0, 0), new Vector3(0.47f, 0, 0), 0.955f, 0.955f, 32, Color.white, 0, false, false, 2f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                mb.AddCylinder(new Vector3(side * 0.47f, 0, 0), new Vector3(side * 0.50f, 0, 0), 0.955f, 0.895f, 32, Color.white, 0, false, false, 2f);
+                // Annular sidewall from inner rim bead (0.635) out to tyre shoulder (0.895); leaves the silver rim visible.
+                int swSeg = 32;
+                for (int j = 0; j < swSeg; j++)
+                {
+                    float a0 = 2f * Mathf.PI * j / swSeg, a1 = 2f * Mathf.PI * (j + 1) / swSeg;
+                    Vector3 rIn0 = new Vector3(side * 0.473f, Mathf.Cos(a0) * 0.635f, Mathf.Sin(a0) * 0.635f);
+                    Vector3 rIn1 = new Vector3(side * 0.473f, Mathf.Cos(a1) * 0.635f, Mathf.Sin(a1) * 0.635f);
+                    Vector3 rOut0 = new Vector3(side * 0.498f, Mathf.Cos(a0) * 0.895f, Mathf.Sin(a0) * 0.895f);
+                    Vector3 rOut1 = new Vector3(side * 0.498f, Mathf.Cos(a1) * 0.895f, Mathf.Sin(a1) * 0.895f);
+                    mb.AddQuad(0, rIn0, rIn1, rOut1, rOut0, Color.white, new Vector3(side, 0, 0),
+                        new Vector2(0.76f, j / 32f), new Vector2(0.76f, (j + 1) / 32f), new Vector2(1f, (j + 1) / 32f), new Vector2(1f, j / 32f));
+                }
+                // sidewall bead ring
+                mb.AddCylinder(new Vector3(side * 0.495f, 0, 0), new Vector3(side * 0.505f, 0, 0), 0.88f, 0.86f, 28, Color.white, 0, false, false, 2f);
+                // Chunky shoulder blocks: two staggered rows of knobby lugs.
+                for (int i = 0; i < 22; i++)
+                {
+                    float ang = (i * 360f / 22f + (side > 0 ? 8f : 0f)) * Mathf.Deg2Rad;
+                    Vector3 dir = new Vector3(0, Mathf.Cos(ang), Mathf.Sin(ang));
+                    Vector3 c = dir * 0.96f + new Vector3(side * 0.415f, 0, 0);
+                    Quaternion rot = Quaternion.AngleAxis(ang * Mathf.Rad2Deg, Vector3.right) * Quaternion.Euler(0, 0, side * 16f);
+                    mb.AddBox(c, new Vector3(0.20f, 0.075f, 0.070f), Color.white, 0, rot, 2f);
+                }
+                // centre chevron lugs (full width, alternating slight skew)
+                for (int i = 0; i < 18; i++)
+                {
+                    float ang = (i * 360f / 18f + 5f) * Mathf.Deg2Rad;
+                    Vector3 dir = new Vector3(0, Mathf.Cos(ang), Mathf.Sin(ang));
+                    Vector3 c = dir * 0.995f;
+                    Quaternion rot = Quaternion.AngleAxis(ang * Mathf.Rad2Deg, Vector3.right) * Quaternion.Euler(0, 0, (i % 2 == 0 ? 1 : -1) * 22f);
+                    mb.AddBox(c, new Vector3(0.50f, 0.050f, 0.075f), Color.white, 0, rot, 2f);
+                }
+            }
+            // Silver rim barrel + inner dark cut-out backing.
+            mb.AddCylinder(new Vector3(-0.42f, 0, 0), new Vector3(0.42f, 0, 0), 0.635f, 0.635f, 32, Color.white, 1, false, false, 2f);
+            mb.AddCylinder(new Vector3(-0.40f, 0, 0), new Vector3(0.40f, 0, 0), 0.585f, 0.585f, 28, Color.white, 2, false, false, 2f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                // outer lip flange: open tube + narrow annular face (never a solid disc over the spokes)
+                mb.AddCylinder(new Vector3(side * 0.42f, 0, 0), new Vector3(side * 0.492f, 0, 0), 0.665f, 0.665f, 32, Color.white, 1, false, false, 2f);
+                for (int j = 0; j < 32; j++)
+                {
+                    float a0 = 2f * Mathf.PI * j / 32f, a1 = 2f * Mathf.PI * (j + 1) / 32f;
+                    Vector3 li0 = new Vector3(side * 0.492f, Mathf.Cos(a0) * 0.635f, Mathf.Sin(a0) * 0.635f);
+                    Vector3 li1 = new Vector3(side * 0.492f, Mathf.Cos(a1) * 0.635f, Mathf.Sin(a1) * 0.635f);
+                    Vector3 lo0 = new Vector3(side * 0.492f, Mathf.Cos(a0) * 0.665f, Mathf.Sin(a0) * 0.665f);
+                    Vector3 lo1 = new Vector3(side * 0.492f, Mathf.Cos(a1) * 0.665f, Mathf.Sin(a1) * 0.665f);
+                    mb.AddQuad(1, li0, li1, lo1, lo0, Color.white, new Vector3(side, 0, 0));
+                }
+                // split six-spoke pattern (main spoke + small Y-branch near rim)
+                for (int k = 0; k < 6; k++)
+                {
+                    float a = (k * 60f + 30f) * Mathf.Deg2Rad;
+                    Vector3 radial = new Vector3(0, Mathf.Cos(a), Mathf.Sin(a));
+                    Vector3 tangent = new Vector3(0, -Mathf.Sin(a), Mathf.Cos(a));
+                    Vector3 c = radial * 0.355f + new Vector3(side * 0.458f, 0, 0);
+                    Quaternion rot = Quaternion.AngleAxis(a * Mathf.Rad2Deg, Vector3.right);
+                    mb.AddBox(c, new Vector3(0.036f, 0.405f, 0.092f), Color.white, 1, rot, 2f);
+                    for (int br = -1; br <= 1; br += 2)
+                    {
+                        float ba = a + br * 13f * Mathf.Deg2Rad;
+                        Vector3 brad = new Vector3(0, Mathf.Cos(ba), Mathf.Sin(ba));
+                        Vector3 bc = brad * 0.525f + new Vector3(side * 0.450f, 0, 0);
+                        Quaternion brot = Quaternion.AngleAxis(ba * Mathf.Rad2Deg, Vector3.right);
+                        mb.AddBox(bc, new Vector3(0.030f, 0.145f, 0.060f), Color.white, 1, brot, 2f);
+                    }
+                    // dark recess between spokes + bolt
+                    Vector3 bpos = radial * 0.525f + new Vector3(side * 0.478f, 0, 0);
+                    mb.AddBox(bpos, new Vector3(0.012f, 0.022f, 0.022f), Color.white, 2, rot, 2f);
+                }
+                // hub and centre cap
+                mb.AddCylinder(new Vector3(side * 0.42f, 0, 0), new Vector3(side * 0.482f, 0, 0), 0.185f, 0.165f, 20, Color.white, 1, true, true, 2f);
+                mb.AddCylinder(new Vector3(side * 0.482f, 0, 0), new Vector3(side * 0.492f, 0, 0), 0.065f, 0.052f, 16, Color.white, 2, true, true, 2f);
+            }
+            return SaveMesh(mb.ToMesh("FieldWheel_V25_LOD0"), assetPath);
+        }
+
+        // V2.5 field body, rebuilt from the 2026-12-17 real-vehicle photos:
+        // open silver aluminium frame with perforated-look top deck, rounded white elliptical GPS/AP dome on a pedestal
+        // (215 x 205 x 100 mm, y=0.220..0.320), front black stereo camera bar at optical centre z=0.3537/y=0.240,
+        // black electronics + visible labels, red/black power cables + yellow XT60, dual motors, twin rear antennas.
+        // NOTE: bodyVisual is shifted +wheelbase/2 (0.15935 m) at runtime, so every z below is authored relative to
+        // the chassis midpoint while the logical z comment is referenced to the rear-axle origin.
+        public static Mesh BuildFieldBodyMeshV25(string assetPath)
+        {
+            const float WB = 0.3187f, TR = 0.3212f, WR = 0.0625f;
+            const float zShift = -WB * 0.5f;
+            float Z(float rearAxleZ) => rearAxleZ + zShift;
+            float HX = 0.1385f; // frame half width (0.277 m deck; 0.362 m is wheel outer width)
+            var mb = new MB(9);
+            void Cbl(int sub, Vector3[] pts, float r)
+            {
+                for (int i = 0; i < pts.Length - 1; i++) Cyl(mb, sub, pts[i], pts[i + 1], r, r, 8);
+            }
+
+            // ---------------- lower aluminium tray + side extrusion rails ----------------
+            Box(mb, METAL, 0f, 0.074f, Z(0.159f), 0.286f, 0.007f, 0.426f);
+            for (int sx = -1; sx <= 1; sx += 2)
+                Box(mb, METAL, sx * (HX - 0.004f), 0.083f, Z(0.159f), 0.010f, 0.024f, 0.438f);
+            for (int sz = 0; sz < 2; sz++)
+            {
+                float wz = sz == 0 ? -0.060f : 0.378f;
+                Box(mb, METAL, 0f, 0.083f, Z(wz), 0.284f, 0.024f, 0.010f);
+                // dark end-cap extrusion slots
+                for (int i = -1; i <= 1; i++) Box(mb, GRAPH, i * 0.075f, 0.083f, Z(wz + (sz == 0 ? -0.006f : 0.006f)), 0.040f, 0.010f, 0.002f);
+            }
+            // lower floor lightening slots (subtle graphite insets)
+            for (int i = 0; i < 4; i++) Box(mb, GRAPH, 0f, 0.0782f, Z(0.045f + i * 0.075f), 0.185f, 0.0015f, 0.030f);
+
+            // ---------------- silver corner extrusion posts + cross rails ----------------
+            float postRearZ = -0.042f, postFrontZ = 0.352f;
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int iz = 0; iz < 2; iz++)
+                {
+                    float wz = iz == 0 ? postRearZ : postFrontZ;
+                    Box(mb, METAL, sx * HX, 0.156f, Z(wz), 0.014f, 0.156f, 0.014f);
+                    Box(mb, GRAPH, sx * HX, 0.0805f, Z(wz), 0.024f, 0.007f, 0.024f);
+                    Box(mb, GRAPH, sx * HX, 0.2315f, Z(wz), 0.024f, 0.005f, 0.024f);
+                    // longitudinal extrusion slot lines on posts
+                    Box(mb, GRAPH, sx * (HX + 0.0072f), 0.156f, Z(wz), 0.0012f, 0.130f, 0.004f);
+                }
+            for (int sx = -1; sx <= 1; sx += 2)
+                Box(mb, METAL, sx * HX, 0.220f, Z(0.155f), 0.012f, 0.012f, 0.396f);
+            for (int iz = 0; iz < 2; iz++)
+            {
+                float wz = iz == 0 ? postRearZ : postFrontZ;
+                Box(mb, METAL, 0f, 0.220f, Z(wz), 0.286f, 0.012f, 0.012f);
+            }
+
+            // ---------------- top aluminium deck (silver, perforated look) ----------------
+            Box(mb, METAL, 0f, 0.2305f, Z(0.156f), 0.286f, 0.006f, 0.404f);
+            // rounded dark holes / connector cut-outs visible on the top deck around the dome
+            float[,] holes = { {-0.112f,0.030f},{-0.112f,0.105f},{-0.110f,0.280f},{-0.108f,0.338f},{0.112f,0.030f},{0.112f,0.100f},{0.110f,0.278f},{0.108f,0.340f},{0.0f,0.338f},{0.0f,0.012f} };
+            for (int i = 0; i < holes.GetLength(0); i++)
+                Cyl(mb, GRAPH, new Vector3(holes[i, 0], 0.2325f, Z(holes[i, 1])), new Vector3(holes[i, 0], 0.2350f, Z(holes[i, 1])), 0.0075f, 0.0075f, 12);
+            // deck edge screws
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int i = 0; i < 6; i++)
+                    Cyl(mb, METAL, new Vector3(sx * 0.128f, 0.2335f, Z(0.008f + i * 0.060f)), new Vector3(sx * 0.128f, 0.2362f, Z(0.008f + i * 0.060f)), 0.004f, 0.004f, 8);
+
+            // ---------------- under-deck black electronics ----------------
+            // rear battery / power box with silver straps and off-white rating label
+            Box(mb, GRAPH, 0f, 0.132f, Z(0.070f), 0.180f, 0.088f, 0.120f);
+            for (int sx = -1; sx <= 1; sx += 2) Box(mb, METAL, sx * 0.088f, 0.132f, Z(0.070f), 0.006f, 0.094f, 0.096f);
+            Box(mb, WHITE, 0f, 0.143f, Z(0.0085f), 0.078f, 0.030f, 0.002f);
+            Box(mb, WHITE, 0.0908f, 0.151f, Z(0.070f), 0.002f, 0.022f, 0.060f);
+            // front compute box with cooling fins and silver front label strip
+            Box(mb, GRAPH, 0f, 0.171f, Z(0.262f), 0.176f, 0.056f, 0.108f);
+            for (int i = 0; i < 5; i++) Box(mb, GRAPH, -0.060f + i * 0.030f, 0.201f, Z(0.262f), 0.010f, 0.008f, 0.090f);
+            Box(mb, METAL, 0.040f, 0.171f, Z(0.3165f), 0.060f, 0.016f, 0.002f);
+            Box(mb, LIGHT, -0.064f, 0.171f, Z(0.3165f), 0.006f, 0.006f, 0.003f);
+            // centre power distribution module
+            Box(mb, GRAPH, 0f, 0.148f, Z(0.166f), 0.108f, 0.050f, 0.088f);
+            Box(mb, METAL, 0f, 0.175f, Z(0.166f), 0.086f, 0.004f, 0.058f);
+            // low-slung battery pack visible between the motors
+            Box(mb, GRAPH, 0f, 0.104f, Z(0.158f), 0.176f, 0.048f, 0.236f);
+            Box(mb, WHITE, 0f, 0.104f, Z(0.277f), 0.070f, 0.020f, 0.002f);
+
+            // top-deck black modules: rear-left NUC + front-right receiver/connector block
+            Box(mb, GRAPH, -0.058f, 0.249f, Z(-0.012f), 0.104f, 0.032f, 0.070f);
+            Box(mb, METAL, -0.058f, 0.252f, Z(0.0238f), 0.060f, 0.010f, 0.002f);
+            for (int i = 0; i < 5; i++) Box(mb, GRAPH, -0.095f + i * 0.015f, 0.244f, Z(0.0242f), 0.006f, 0.012f, 0.002f);
+            Box(mb, GRAPH, 0.088f, 0.247f, Z(0.288f), 0.052f, 0.028f, 0.060f);
+            Cyl(mb, METAL, new Vector3(0.088f, 0.261f, Z(0.298f)), new Vector3(0.088f, 0.276f, Z(0.298f)), 0.006f, 0.006f, 10);
+            // small GPS puck on right-rear deck
+            Cyl(mb, GRAPH, new Vector3(0.090f, 0.2335f, Z(0.035f)), new Vector3(0.090f, 0.247f, Z(0.035f)), 0.019f, 0.017f, 16);
+            Cyl(mb, WHITE, new Vector3(0.090f, 0.247f, Z(0.035f)), new Vector3(0.090f, 0.2495f, Z(0.035f)), 0.010f, 0.008f, 12);
+
+            // ---------------- white rounded elliptical GPS/AP dome (215 x 205 x 100 mm) ----------------
+            // bottom 0.220, top 0.320, centre ~0.270; sits slightly rear of midpoint.
+            float domeCX = 0f, domeCZ = 0.112f, domeRX = 0.1075f, domeRZ = 0.1025f;
+            float[] dY = { 0.220f, 0.224f, 0.232f, 0.244f, 0.258f, 0.274f, 0.290f, 0.304f, 0.314f, 0.320f };
+            float[] dS = { 0.76f, 0.88f, 0.955f, 1.00f, 1.00f, 0.985f, 0.955f, 0.900f, 0.820f, 0.690f };
+            int seg = 32;
+            Vector3 DomePt(int ring, int j)
+            {
+                float a = 2f * Mathf.PI * j / seg;
+                float ca = Mathf.Cos(a), sa = Mathf.Sin(a);
+                const float e = 2.6f;
+                float px = Mathf.Sign(ca) * Mathf.Pow(Mathf.Abs(ca), 2f / e) * domeRX * dS[ring];
+                float pz = Mathf.Sign(sa) * Mathf.Pow(Mathf.Abs(sa), 2f / e) * domeRZ * dS[ring];
+                return new Vector3(domeCX + px, dY[ring], Z(domeCZ + pz));
+            }
+            for (int r = 0; r < dY.Length - 1; r++)
+                for (int j = 0; j < seg; j++)
+                {
+                    int j2 = (j + 1) % seg;
+                    Vector3 a = DomePt(r, j), b = DomePt(r, j2), c = DomePt(r + 1, j2), d = DomePt(r + 1, j);
+                    Vector3 outHint = new Vector3(a.x - domeCX, 0.08f, (a.z - Z(domeCZ))) + (c - a) * 0.05f;
+                    mb.AddQuad(WHITE, a, b, c, d, Color.white, outHint,
+                        new Vector2(j / (float)seg, r / (float)dY.Length), new Vector2((j + 1) / (float)seg, r / (float)dY.Length),
+                        new Vector2((j + 1) / (float)seg, (r + 1) / (float)dY.Length), new Vector2(j / (float)seg, (r + 1) / (float)dY.Length));
+                }
+            Vector3 topC = new Vector3(domeCX, 0.320f, Z(domeCZ));
+            Vector3 botC = new Vector3(domeCX, 0.220f, Z(domeCZ));
+            for (int j = 0; j < seg; j++)
+            {
+                int j2 = (j + 1) % seg;
+                mb.AddTri(WHITE, topC, DomePt(dY.Length - 1, j), DomePt(dY.Length - 1, j2), Color.white, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), new Vector2(1f, 1f), Vector3.up);
+                mb.AddTri(WHITE, botC, DomePt(0, j), DomePt(0, j2), Color.white, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1f), new Vector2(1f, 1f), Vector3.down);
+            }
+            // subtle white pedestal and top detailing/indicator LEDs on front face
+            Cyl(mb, WHITE, new Vector3(0f, 0.230f, Z(domeCZ)), new Vector3(0f, 0.241f, Z(domeCZ)), 0.060f, 0.052f, 24);
+            Box(mb, GRAPH, -0.010f, 0.283f, Z(domeCZ + 0.091f), 0.0045f, 0.0045f, 0.0030f);
+            Box(mb, LIGHT, 0.004f, 0.283f, Z(domeCZ + 0.091f), 0.0035f, 0.0035f, 0.0030f);
+            Box(mb, WHITE, 0f, 0.3212f, Z(domeCZ - 0.006f), 0.060f, 0.0022f, 0.012f);
+
+            // ---------------- front camera bar aligned with real optical centre (0, 0.240, 0.3537) ----------------
+            // silver gantry arms from deck front edge to camera
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                Box(mb, METAL, sx * 0.072f, 0.183f, Z(0.336f), 0.010f, 0.110f, 0.010f, Quaternion.Euler(-10f, 0f, 0f));
+                Box(mb, METAL, sx * 0.072f, 0.228f, Z(0.343f), 0.010f, 0.010f, 0.060f);
+            }
+            Box(mb, METAL, 0f, 0.2595f, Z(0.346f), 0.150f, 0.005f, 0.036f);
+            // black 165 x 30 x 40 mm stereo-camera bar; shell centre just behind optical plane
+            Box(mb, GRAPH, 0f, 0.240f, Z(0.343f), 0.165f, 0.030f, 0.040f);
+            for (int sx = -1; sx <= 1; sx += 2) Box(mb, GRAPH, sx * 0.084f, 0.240f, Z(0.343f), 0.008f, 0.034f, 0.044f);
+            Box(mb, GLASS, 0f, 0.240f, Z(0.3638f), 0.158f, 0.026f, 0.0025f);
+            // RGB lens, IR projector and stereo IR lenses (front face at logical z ~0.369)
+            Cyl(mb, GLASS, new Vector3(-0.048f, 0.240f, Z(0.3640f)), new Vector3(-0.048f, 0.240f, Z(0.3680f)), 0.0105f, 0.0105f, 18);
+            Cyl(mb, GRAPH, new Vector3(-0.048f, 0.240f, Z(0.3680f)), new Vector3(-0.048f, 0.240f, Z(0.3692f)), 0.0075f, 0.0075f, 16);
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                Cyl(mb, GRAPH, new Vector3(sx * 0.020f, 0.240f, Z(0.3640f)), new Vector3(sx * 0.020f, 0.240f, Z(0.3678f)), 0.0085f, 0.0085f, 16);
+                Cyl(mb, GLASS, new Vector3(sx * 0.020f, 0.240f, Z(0.3678f)), new Vector3(sx * 0.020f, 0.240f, Z(0.3686f)), 0.0060f, 0.0060f, 14);
+                Cyl(mb, GRAPH, new Vector3(sx * 0.060f, 0.240f, Z(0.3638f)), new Vector3(sx * 0.060f, 0.240f, Z(0.3650f)), 0.0045f, 0.0045f, 12);
+            }
+
+            // ---------------- twin rear antennas: left top 0.570 m, right top 0.500 m ----------------
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                float topY = sx < 0 ? 0.570f : 0.500f;
+                float mx = sx * 0.112f, mz = -0.028f;
+                // deck mount base + spring + whip tilted slightly rearward
+                Cyl(mb, METAL, new Vector3(mx, 0.230f, Z(mz)), new Vector3(mx, 0.245f, Z(mz)), 0.013f, 0.012f, 14);
+                Cyl(mb, GRAPH, new Vector3(mx, 0.245f, Z(mz)), new Vector3(mx, 0.292f, Z(mz)), 0.0085f, 0.0065f, 12);
+                Cyl(mb, GRAPH, new Vector3(mx, 0.292f, Z(mz)), new Vector3(mx, 0.310f, Z(mz)), 0.012f, 0.010f, 12);
+                Cyl(mb, GRAPH, new Vector3(mx, 0.310f, Z(mz)), new Vector3(mx + sx * 0.010f, topY, Z(mz - 0.030f)), 0.0048f, 0.0028f, 10);
+                Cyl(mb, GRAPH, new Vector3(mx + sx * 0.010f, topY, Z(mz - 0.030f)), new Vector3(mx + sx * 0.011f, topY + 0.006f, Z(mz - 0.031f)), 0.0040f, 0.0030f, 8);
+                // coax lead from mount to top module
+                Cbl(RUBBER, new[] { new Vector3(mx, 0.246f, Z(mz)), new Vector3(sx * 0.084f, 0.240f, Z(-0.008f)), new Vector3(sx * 0.066f, 0.238f, Z(0.030f)) }, 0.0028f);
+            }
+
+            // ---------------- visible power wiring, XT60 plugs and cable bundles ----------------
+            Cbl(TAIL, new[] { new Vector3(0.030f, 0.105f, Z(0.010f)), new Vector3(0.046f, 0.092f, Z(-0.030f)), new Vector3(0.064f, 0.076f, Z(-0.052f)) }, 0.0042f);
+            Cbl(RUBBER, new[] { new Vector3(0.014f, 0.105f, Z(0.010f)), new Vector3(0.032f, 0.086f, Z(-0.034f)), new Vector3(0.050f, 0.070f, Z(-0.056f)) }, 0.0042f);
+            Box(mb, ACCENT, 0.057f, 0.073f, Z(-0.054f), 0.020f, 0.012f, 0.026f, Quaternion.Euler(12f, 0f, 0f));
+            Cbl(TAIL, new[] { new Vector3(-0.030f, 0.105f, Z(0.010f)), new Vector3(-0.050f, 0.090f, Z(-0.032f)), new Vector3(-0.070f, 0.074f, Z(-0.050f)) }, 0.0042f);
+            Cbl(RUBBER, new[] { new Vector3(-0.016f, 0.105f, Z(0.010f)), new Vector3(-0.034f, 0.088f, Z(-0.034f)), new Vector3(-0.056f, 0.070f, Z(-0.055f)) }, 0.0042f);
+            Box(mb, ACCENT, -0.063f, 0.072f, Z(-0.052f), 0.020f, 0.012f, 0.026f, Quaternion.Euler(-10f, 0f, 8f));
+            // right-side harness from front compute box to rear battery box
+            for (int k = 0; k < 3; k++)
+            {
+                float ox = 0.118f + k * 0.0055f, oy = 0.158f + k * 0.006f;
+                Cbl(k == 1 ? TAIL : RUBBER, new[] { new Vector3(ox, oy, Z(0.305f)), new Vector3(ox + 0.004f, oy - 0.006f, Z(0.20f)), new Vector3(ox, oy, Z(0.115f)) }, 0.0034f);
+            }
+            Cbl(RUBBER, new[] { new Vector3(-0.115f, 0.172f, Z(0.300f)), new Vector3(-0.124f, 0.165f, Z(0.195f)), new Vector3(-0.116f, 0.155f, Z(0.095f)) }, 0.0036f);
+            Cbl(TAIL, new[] { new Vector3(-0.108f, 0.160f, Z(0.295f)), new Vector3(-0.118f, 0.152f, Z(0.190f)), new Vector3(-0.108f, 0.144f, Z(0.095f)) }, 0.0032f);
+
+            // ---------------- motors, gearboxes, steering linkage, suspension arms ----------------
+            for (int ix = -1; ix <= 1; ix += 2)
+                for (int iz = 0; iz < 2; iz++)
+                {
+                    float wz = iz == 0 ? 0.035f : 0.285f;
+                    Cyl(mb, GRAPH, new Vector3(ix * 0.020f, 0.059f, Z(wz)), new Vector3(ix * 0.085f, 0.059f, Z(wz)), 0.0255f, 0.0255f, 16);
+                    Cyl(mb, METAL, new Vector3(ix * 0.085f, 0.059f, Z(wz)), new Vector3(ix * 0.098f, 0.059f, Z(wz)), 0.0275f, 0.0255f, 16);
+                    Box(mb, METAL, ix * 0.104f, 0.064f, Z(wz), 0.022f, 0.040f, 0.048f);
+                }
+            // front steering tie rods + rear axle guard
+            Cyl(mb, GRAPH, new Vector3(-0.120f, 0.071f, Z(0.3187f)), new Vector3(0.120f, 0.071f, Z(0.3187f)), 0.0035f, 0.0035f, 8);
+            Cyl(mb, METAL, new Vector3(-0.100f, 0.078f, Z(-0.006f)), new Vector3(0.100f, 0.078f, Z(-0.006f)), 0.0045f, 0.0045f, 8);
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int iz = 0; iz < 2; iz++)
+                {
+                    float wz = iz == 0 ? 0f : 0.3187f;
+                    float wx = sx * TR * 0.5f;
+                    Vector3 hub = new Vector3(wx, WR, Z(wz));
+                    // lower/upper A-arms
+                    Cyl(mb, GRAPH, new Vector3(sx * 0.116f, 0.082f, Z(wz - 0.032f)), new Vector3(wx - sx * 0.026f, 0.086f, Z(wz)), 0.0052f, 0.0052f, 8);
+                    Cyl(mb, GRAPH, new Vector3(sx * 0.116f, 0.082f, Z(wz + 0.032f)), new Vector3(wx - sx * 0.026f, 0.086f, Z(wz)), 0.0052f, 0.0052f, 8);
+                    Cyl(mb, GRAPH, new Vector3(sx * 0.122f, 0.118f, Z(wz + 0.016f)), new Vector3(wx - sx * 0.022f, 0.100f, Z(wz)), 0.0048f, 0.0048f, 8);
+                    // kingpin / hub carrier + silver brake/hub disc
+                    Box(mb, GRAPH, wx - sx * 0.019f, WR + 0.016f, Z(wz), 0.014f, 0.072f, 0.038f);
+                    Cyl(mb, METAL, new Vector3(wx - sx * 0.030f, WR, Z(wz)), new Vector3(wx - sx * 0.012f, WR, Z(wz)), 0.033f, 0.031f, 18);
+                    // coil-over shock
+                    Vector3 top = new Vector3(sx * 0.128f, 0.166f, Z(wz - (iz == 0 ? -0.010f : 0.010f)));
+                    Vector3 bot = new Vector3(wx - sx * 0.027f, 0.086f, Z(wz));
+                    Cyl(mb, METAL, top, bot, 0.006f, 0.006f, 8);
+                    for (int s = 0; s < 4; s++)
+                    {
+                        Vector3 a = Vector3.Lerp(top, bot, 0.38f + s * 0.10f);
+                        Vector3 b = Vector3.Lerp(top, bot, 0.46f + s * 0.10f);
+                        Cyl(mb, GRAPH, a, b, 0.010f, 0.010f, 10);
+                    }
+                }
+            return SaveMesh(mb.ToMesh("FieldBody_V25_LOD0"), assetPath);
+        }
+
         public static GameObject BuildPrefab(PatrolMatLib mats, string prefabPath)
         {
             string fieldProfile = System.Environment.GetEnvironmentVariable("PATROL_VEHICLE_PROFILE") ?? "";
-            bool fieldBuild = fieldProfile == "FIELD_AKM_12_8KG";
+            // V2.5: field vehicle is the default build. Only an explicit legacy switch rebuilds the old orange V2 body.
+            bool fieldBuild = !(fieldProfile == "V2_LEGACY" || fieldProfile == "LEGACY" || fieldProfile == "0");
             string meshDir = "Assets/Generated/Meshes";
-            var wheelUnit = BuildWheelMesh(meshDir + "/Wheel_V2_Unit.asset");
+            var wheelUnit = fieldBuild ? BuildFieldWheelMesh(meshDir + "/FieldWheel_V25_LOD0.asset") : BuildWheelMesh(meshDir + "/Wheel_V2_Unit.asset");
             Mesh lod0, lod1, lod2;
             if (fieldBuild)
             {
-                lod0 = BuildFieldBodyMesh(meshDir + "/FieldBody_V23_LOD0.asset");
+                lod0 = BuildFieldBodyMeshV25(meshDir + "/FieldBody_V25_LOD0.asset");
                 lod1 = lod0;
                 lod2 = lod0;
             }
@@ -500,8 +810,8 @@ namespace PatrolV2.EditorTools
                 lod2 = BuildBodyLOD2(meshDir + "/PatrolBody_V2_LOD2.asset");
             }
 
-            Material[] bodyMats = { mats.carPaint, mats.carGraphite, mats.carMetal, mats.carRubber, mats.carGlass, mats.carLight, mats.carAccent, mats.carTail };
-            Material[] wheelMats = { mats.carRubber, mats.carMetal, mats.carGraphite, mats.carPaint };
+            Material[] bodyMats = { mats.carPaint, mats.carGraphite, mats.carMetal, mats.carRubber, mats.carGlass, mats.carLight, mats.carAccent, mats.carTail, mats.carWhite };
+            Material[] wheelMats = { mats.carRubber, mats.carMetal, mats.carGraphite, mats.carMetal };
             int vehicleLayer = LayerMask.NameToLayer("Vehicle");
             if (vehicleLayer < 0) vehicleLayer = 8;
 

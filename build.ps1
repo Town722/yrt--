@@ -1,5 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $env:PATH = "$env:WINDIR\System32;$env:WINDIR;$env:WINDIR\System32\Wbem;$env:PATH"
+# Always build the real field vehicle (1:1 photos/spec) unless the caller explicitly asks for V2_LEGACY.
+if ([string]::IsNullOrWhiteSpace($env:PATROL_VEHICLE_PROFILE)) { $env:PATROL_VEHICLE_PROFILE = 'FIELD_AKM_12_8KG' }
 $root = $PSScriptRoot
 $unity = 'D:\G\ProfessionalSoftware\Editor\Unity.exe'
 if (-not (Test-Path $unity)) { throw "Unity editor not found: $unity" }
