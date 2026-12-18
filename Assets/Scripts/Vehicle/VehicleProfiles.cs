@@ -23,6 +23,10 @@ namespace PatrolV2
         public float steerRateDeg = 95f;
         public float steerLagTau = 0.045f;
         public float tireWidth = 0.085f;
+        // V2.3 实车外观/相机几何（m）。旧档保持 0 表示沿用 prefab 原值。
+        public float bodyLength, bodyWidth, bodyHeight;
+        public float cameraLocalX, cameraLocalY, cameraLocalZ, cameraPitchDeg;
+        public bool hasFieldGeometry;
         public string sourceNote;
     }
 
@@ -55,8 +59,26 @@ namespace PatrolV2
                 maxSteerDeg = 25f, gearRatio = 18f, countsPerRev = 500 * 4 * 18,
                 mass = 24f, maxMotorTorque = 8.0f, maxSpeed = 1.4f, tireWidth = 0.110f,
                 sourceNote = "固件 Robot_Init case 4: 轮距/轴距/轮径/减速比 MD60N_18/GMR_500/限角25°；质量为假设值"
+            },
+            new VehicleProfile
+            {
+                id = "FIELD_AKM_12_8KG", title = "实车阿克曼 FIELD_AKM_12_8KG（实测尺寸/质量）",
+                track = 0.3212f, wheelbase = 0.3187f, wheelDiameter = 0.125f, minTurnRadius = 0.80f,
+                maxSteerDeg = 28.56f, gearRatio = 5.18f, encoderLines = 500, encoderMultiples = 4, countsPerRev = 10360,
+                mass = 12.8f, maxMotorTorque = 1.8f, maxSpeed = 1.4f, tireWidth = 0.0408f,
+                bodyLength = 0.4447f, bodyWidth = 0.3645f, bodyHeight = 0.2785f,
+                cameraLocalX = 0f, cameraLocalY = 0.240f, cameraLocalZ = 0.3537f, cameraPitchDeg = 0f,
+                hasFieldGeometry = true,
+                sourceNote = "卷尺实测：轮距321.2/轴距318.7/轮径123-127取125/胎宽40.8/轮胎直径61.5/整车长444.7/宽364.5/高278.5 mm；质量12.8kg；减速比5.18、编码器500线4倍频→10360计数/圈（实机换算）；最大转角由Rmin=0.80m与轮距/轴距反算28.56°；前伸相机(0,240,353.7)mm水平pitch0；电机扭矩1.8N·m为按12.8kg/62.5mm轮径折算的仿真假设（原24kg档8N·m量级等效），待堵转与制动力标定"
             }
         };
+
+        public static VehicleProfile Resolve(string idOrNull)
+        {
+            if (string.IsNullOrEmpty(idOrNull)) idOrNull = "TOP_AKM_DL";
+            foreach (var p in All) if (p.id == idOrNull) return p;
+            return All[2];
+        }
 
         public static float EffectiveSteerMaxDeg(VehicleProfile p)
         {

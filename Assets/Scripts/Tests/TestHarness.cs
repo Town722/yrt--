@@ -67,6 +67,12 @@ namespace PatrolV2
                 Application.Quit(2);
                 yield break;
             }
+            if (game.vehicle != null)
+            {
+                string[] rawArgs = Environment.GetCommandLineArgs();
+                string prof = ArgValue(rawArgs, "-profile", Environment.GetEnvironmentVariable("PATROL_PROFILE") ?? "");
+                if (!string.IsNullOrEmpty(prof)) game.vehicle.profileOverrideId = prof;
+            }
             if (!game.initialized) game.InitializeRuntime();
             if (!string.IsNullOrEmpty(outDir)) Directory.CreateDirectory(outDir);
             Debug.Log("[Harness] scenario=" + scenario + " out=" + outDir + " dur=" + durationArg);
@@ -85,6 +91,7 @@ namespace PatrolV2
                 case "terminal": yield return RunTerminalSuite(); break;
                 case "slope": yield return RunSlopeProbe(); break;
                 case "noroad_moving": yield return RunNaturalRoadBreak(); break;
+                case "reset_probe": yield return RunResetProbe(); break;
                 case "pose": yield return RunPoseProbe(); break;
                 case "scan": yield return RunRouteScan(); break;
                 default:
@@ -182,8 +189,9 @@ namespace PatrolV2
 
             // ---------- 1. Encoder unit test ----------
             {
+                int unitCpr = game.vehicle.profile.countsPerRev;
                 var enc = new WheelEncoderSimulator { name = "UNIT" };
-                enc.Reset(36000);
+                enc.Reset(unitCpr);
                 var rows = new StringBuilder("step,time_s,total_count,abs_count,delta,raw_u16,raw_s16,phase_a,phase_b,rev_exact\n");
                 int step = 0;
                 float t = 0f;
@@ -201,16 +209,16 @@ namespace PatrolV2
                     if (step % 10 == 0) rows.AppendFormat(inv, "{0},{1:F2},{2},{3},{4},{5},{6},{7},{8},{9:F5}\n", step, t, enc.totalCount, enc.absCount, d, enc.rawU16, enc.rawS16, enc.phaseA ? 1 : 0, enc.phaseB ? 1 : 0, enc.RevolutionsExact);
                 }
                 WriteText("encoder_unit.csv", rows.ToString());
-                summary.AppendFormat(inv, "  \"encoder_10rev_forward_back\": {{\"cpr\":36000,\"after_forward\":{0},\"net\":{1},\"abs\":{2},\"abs_rev\":{3:F4},\"max_step_delta\":{4},\"pass\":{5}}},\n",
-                    countAfterForward, enc.totalCount, enc.absCount, enc.AbsRevolutionsExact, enc.maxStepDelta, (Math.Abs(enc.totalCount) <= 2 && Math.Abs(enc.AbsRevolutionsExact - 20.0) < 0.01) ? "true" : "false");
+                summary.AppendFormat(inv, "  \"encoder_10rev_forward_back\": {{\"cpr\":{6},\"expected_forward\":{7},\"expected_abs\":{8},\"after_forward\":{0},\"net\":{1},\"abs\":{2},\"abs_rev\":{3:F4},\"max_step_delta\":{4},\"pass\":{5}}},\n",
+                    countAfterForward, enc.totalCount, enc.absCount, enc.AbsRevolutionsExact, enc.maxStepDelta, (Math.Abs(enc.totalCount) <= 2 && Math.Abs(enc.AbsRevolutionsExact - 20.0) < 0.01) ? "true" : "false", unitCpr, unitCpr * 10L, unitCpr * 20L);
             }
             // ---------- 2. Encoder single wheel independence (lift RR, drive RL torque) ----------
             {
                 PlaceFlat();
                 yield return Steps(80);
                 game.vehicle.SetTestMotorOverride(false, 0f, 0f);
-                game.vehicle.encoderRL.Reset(game.vehicle.profile.encoderLines * game.vehicle.profile.encoderMultiples * Mathf.RoundToInt(game.vehicle.profile.gearRatio));
-                game.vehicle.encoderRR.Reset(game.vehicle.profile.encoderLines * game.vehicle.profile.encoderMultiples * Mathf.RoundToInt(game.vehicle.profile.gearRatio));
+                game.vehicle.encoderRL.Reset(game.vehicle.profile.countsPerRev);
+                game.vehicle.encoderRR.Reset(game.vehicle.profile.countsPerRev);
                 game.vehicle.SetWheelLift(3, 0.22f); // RR lifted
                 game.vehicle.SetTestMotorOverride(true, 2.0f, 0f);
                 yield return Steps(200);
@@ -491,6 +499,7 @@ namespace PatrolV2
             }
 
             summary.Append("  \"profile\": \"" + game.vehicle.profile.id + "\",\n");
+            summary.AppendFormat(inv, "  \"profile_mass_kg\": {0:F3},\n  \"profile_track_m\": {1:F4},\n  \"profile_wheelbase_m\": {2:F4},\n  \"profile_wheel_diameter_m\": {3:F4},\n  \"profile_tire_width_m\": {4:F4},\n  \"profile_counts_per_rev\": {5},\n  \"profile_max_steer_deg\": {6:F3},\n  \"profile_effective_steer_deg\": {7:F3},\n", game.vehicle.profile.mass, game.vehicle.profile.track, game.vehicle.profile.wheelbase, game.vehicle.profile.wheelDiameter, game.vehicle.profile.tireWidth, game.vehicle.profile.countsPerRev, game.vehicle.profile.maxSteerDeg, VehicleProfiles.EffectiveSteerMaxDeg(game.vehicle.profile));
             summary.Append("  \"badge\": \"" + VehicleProfiles.Badge + "\"\n}\n");
             WriteText("physics_summary.json", summary.ToString());
             Debug.Log("[Harness] physics suite finished");
@@ -1563,6 +1572,7 @@ namespace PatrolV2
             game.weather.SetWeather(weatherArg);
 
             // 1) Hero 3/4 shot at start clearing
+            float ds = game.vehicle.profile.hasFieldGeometry ? 0.45f : 1f; // real car is 1:1 metres, pull camera in
             game.enabled = true;
             game.testControl = false;
             game.ApplyRoutePose(2.0f);
@@ -1572,7 +1582,7 @@ namespace PatrolV2
             Vector3 vp = game.vehicle.transform.position;
             Vector3 vf = game.vehicle.transform.forward;
             Vector3 vr = game.vehicle.transform.right;
-            SetStaticCamera(vp - vf * 2.5f - vr * 2.6f + Vector3.up * 1.75f, vp + Vector3.up * 0.35f + vf * 0.3f, 40f);
+            SetStaticCamera(vp + (-vf * 2.5f - vr * 2.6f + Vector3.up * 1.75f) * ds, vp + Vector3.up * (0.14f) + vf * 0.08f, 40f);
             yield return CaptureShot("01_hero_vehicle.png");
 
             // 2) Forest path chase view
@@ -1580,7 +1590,7 @@ namespace PatrolV2
             game.ApplyRoutePose(58f);
             yield return new WaitForSeconds(0.4f);
             vp = game.vehicle.transform.position; vf = game.vehicle.transform.forward;
-            SetStaticCamera(vp + game.vehicle.transform.rotation * new Vector3(0.55f, 1.38f, -3.0f), vp + Vector3.up * 0.40f + vf * 1.15f, 48f);
+            SetStaticCamera(vp + game.vehicle.transform.rotation * new Vector3(0.55f, 1.38f, -3.0f) * ds + Vector3.up * (game.vehicle.profile.hasFieldGeometry ? 0.15f : 0f), vp + Vector3.up * (0.40f * ds) + vf * (1.15f * ds), 48f);
             yield return CaptureShot("02_forest_path.png");
 
             // 3) Junction cross approach
@@ -1596,7 +1606,7 @@ namespace PatrolV2
             vp = game.vehicle.transform.position;
             Transform vt = game.vehicle.transform;
             float hT = game.vehicle.profile.track * 0.5f, hL = game.vehicle.profile.wheelbase * 0.5f;
-            SetStaticCamera(vt.TransformPoint(new Vector3(-hT - 0.68f, 0.28f, hL + 0.48f)), vt.TransformPoint(new Vector3(-hT, 0.14f, hL + 0.06f)), 34f);
+            SetStaticCamera(vt.TransformPoint(new Vector3(-hT - 0.68f * ds, 0.28f * ds + 0.03f, hL + 0.48f * ds)), vt.TransformPoint(new Vector3(-hT, 0.14f * ds, hL + 0.06f * ds)), 34f);
             yield return CaptureShot("04_wheel_closeup.png");
 
             // 5) Foggy morning
@@ -1604,7 +1614,7 @@ namespace PatrolV2
             game.ApplyRoutePose(118f);
             yield return new WaitForSeconds(0.5f);
             vp = game.vehicle.transform.position; vf = game.vehicle.transform.forward;
-            SetStaticCamera(vp + game.vehicle.transform.rotation * new Vector3(0.4f, 1.55f, -3.4f), vp + Vector3.up * 0.4f + vf * 2.0f, 50f);
+            SetStaticCamera(vp + game.vehicle.transform.rotation * new Vector3(0.4f, 1.55f, -3.4f) * ds + Vector3.up * (game.vehicle.profile.hasFieldGeometry ? 0.15f : 0f), vp + Vector3.up * 0.4f + vf * (2.0f * ds), 50f);
             yield return CaptureShot("05_fog_morning.png");
 
             // 6) Overcast forest
@@ -1612,7 +1622,7 @@ namespace PatrolV2
             game.ApplyRoutePose(185f);
             yield return new WaitForSeconds(0.4f);
             vp = game.vehicle.transform.position; vf = game.vehicle.transform.forward; vr = game.vehicle.transform.right;
-            SetStaticCamera(vp - vf * 4.0f + vr * 2.4f + Vector3.up * 2.2f, vp + vf * 2.8f + Vector3.up * 0.4f, 46f);
+            SetStaticCamera(vp + (-vf * 4.0f + vr * 2.4f + Vector3.up * 2.2f) * ds + Vector3.up * (game.vehicle.profile.hasFieldGeometry ? 0.15f : 0f), vp + vf * (2.8f * ds) + Vector3.up * 0.25f, 46f);
             yield return CaptureShot("06_overcast_forest.png");
 
             // 7) Wide high view
@@ -1620,7 +1630,7 @@ namespace PatrolV2
             game.ApplyRoutePose(240f);
             yield return new WaitForSeconds(0.4f);
             vp = game.vehicle.transform.position; vf = game.vehicle.transform.forward; vr = game.vehicle.transform.right;
-            SetStaticCamera(vp - vf * 12f + Vector3.up * 9.0f + vr * 3.0f, vp + vf * 10f + Vector3.up * 0.5f, 50f);
+            SetStaticCamera(vp + (-vf * 12f + vr * 3.0f) * ds + Vector3.up * (9.0f * ds + 0.3f), vp + vf * (10f * ds) + Vector3.up * 0.25f, 50f);
             yield return CaptureShot("07_high_wide.png");
 
             // 8) Live HUD screenshot with left first-person window (game enabled)
@@ -2323,6 +2333,60 @@ namespace PatrolV2
         }
 
         // ------------------------------------------------------------------
+        // V2.3 reset probe: drive, teleport while moving, verify first physics step starts from rest
+        // ------------------------------------------------------------------
+        private IEnumerator RunResetProbe()
+        {
+            game.autoMode = false; game.testControl = true; game.hudVisible = false;
+            game.weather.SetWeather(0);
+            game.ApplyRoutePose(10f);
+            yield return new WaitForSeconds(0.3f);
+            game.manualBrake = false; game.manualThrottle = 0f;
+            SetCmd(1.1f, 0.12f);
+            yield return new WaitForSeconds(1.1f);
+            var v = game.vehicle; var rb = v.Body;
+            float preSpeed = v.actualSpeed; float preYaw = rb.angularVelocity.y;
+            float preEncL = v.encoderRL.totalCount; float preEncR = v.encoderRR.totalCount;
+            float preSteerL = v.wheelColliders[VehiclePhysicsController.FL].steerAngle;
+            int preEpisode = game.vision.episodeId; int preSeq = game.vision.latest != null ? game.vision.latest.seq : -1;
+            SetCmd(0f, 0f); game.manualBrake = true;
+            game.ApplyRoutePose(60f, 0.0f);
+            Vector3 posAfter = v.transform.position;
+            float velImmediate = rb.velocity.magnitude;
+            float angImmediate = rb.angularVelocity.magnitude;
+            float[] rpm0 = new float[4];
+            for (int i = 0; i < 4; i++) if (v.wheelColliders[i] != null) rpm0[i] = v.wheelColliders[i].rpm;
+            float steerMax0 = 0f; for (int i = 0; i < 4; i++) if (v.wheelColliders[i] != null) steerMax0 = Mathf.Max(steerMax0, Mathf.Abs(v.wheelColliders[i].steerAngle));
+            long postEncL = v.encoderRL.totalCount; long postEncR = v.encoderRR.totalCount;
+            int epAfter = game.vision.episodeId; int seqAfter = game.vision.latest != null ? game.vision.latest.seq : -1;
+            int epLatest = game.vision.latest != null ? game.vision.latest.episode : -1;
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            float velStep = rb.velocity.magnitude; float angStep = rb.angularVelocity.magnitude;
+            Vector3 planar = new Vector3(rb.velocity.x, 0f, rb.velocity.z); float planarSpeed = planar.magnitude;
+            float[] rpmStep = new float[4]; float rpmMaxStep = 0f; float steerMaxStep = 0f;
+            for (int i = 0; i < 4; i++)
+            {
+                if (v.wheelColliders[i] == null) continue;
+                rpmStep[i] = v.wheelColliders[i].rpm; rpmMaxStep = Mathf.Max(rpmMaxStep, Mathf.Abs(rpmStep[i]));
+                steerMaxStep = Mathf.Max(steerMaxStep, Mathf.Abs(v.wheelColliders[i].steerAngle));
+            }
+            float posDrift = Vector3.Distance(v.transform.position, posAfter);
+            bool pass = velImmediate < 1e-4f && angImmediate < 1e-4f && rpmMaxStep < 1.0f && steerMaxStep < 0.5f &&
+                        planarSpeed < 0.03f && angStep < 0.05f && epAfter == preEpisode + 1 && seqAfter > preSeq &&
+                        Mathf.Abs(postEncL) < 1 && Mathf.Abs(postEncR) < 1 && posDrift < 0.05f;
+            var sb = new StringBuilder("{\n");
+            sb.AppendFormat(inv, "  \"profile\": \"{0}\",\n", v.profile != null ? v.profile.id : "null");
+            sb.AppendFormat(inv, "  \"pre_speed_mps\": {0:F4},\n  \"pre_yaw_rate_radps\": {1:F4},\n  \"pre_enc_l\": {2},\n  \"pre_enc_r\": {3},\n  \"pre_steer_fl_deg\": {4:F3},\n", preSpeed, preYaw, preEncL, preEncR, preSteerL);
+            sb.AppendFormat(inv, "  \"post_reset_velocity_mps\": {0:F6},\n  \"post_reset_angular_radps\": {1:F6},\n", velImmediate, angImmediate);
+            sb.AppendFormat(inv, "  \"post_reset_wheel_rpm_max\": {0:F4},\n  \"post_reset_steer_max_deg\": {1:F4},\n  \"post_reset_enc_l\": {2},\n  \"post_reset_enc_r\": {3},\n", Mathf.Max(Mathf.Max(Mathf.Abs(rpm0[0]), Mathf.Abs(rpm0[1])), Mathf.Max(Mathf.Abs(rpm0[2]), Mathf.Abs(rpm0[3]))), steerMax0, postEncL, postEncR);
+            sb.AppendFormat(inv, "  \"first_fixed_step_velocity_mps\": {0:F6},\n  \"first_fixed_step_planar_speed_mps\": {5:F6},\n  \"first_fixed_step_vertical_mps\": {6:F6},\n  \"first_fixed_step_angular_radps\": {1:F6},\n  \"first_fixed_step_wheel_rpm_max\": {2:F4},\n  \"first_fixed_step_steer_max_deg\": {3:F4},\n  \"first_fixed_step_pos_drift_m\": {4:F5},\n", velStep, angStep, rpmMaxStep, steerMaxStep, posDrift, planarSpeed, rb.velocity.y);
+            sb.AppendFormat(inv, "  \"vision_episode_before\": {0},\n  \"vision_episode_after\": {1},\n  \"vision_latest_episode\": {2},\n  \"vision_seq_before\": {3},\n  \"vision_seq_after\": {4},\n  \"pass\": {5}\n}}\n", preEpisode, epAfter, epLatest, preSeq, seqAfter, pass ? "true" : "false");
+            WriteText("reset_probe.json", sb.ToString());
+            game.manualBrake = true; SetCmd(0f, 0f);
+        }
+
+        // ------------------------------------------------------------------
         // Performance 10-minute real-time loop
         // ------------------------------------------------------------------
         private IEnumerator RunPerf()
@@ -2341,6 +2405,10 @@ namespace PatrolV2
             float realStart = Time.realtimeSinceStartup;
             var frameTimes = new List<float>();
             var samples = new StringBuilder("time_s,fps_1s,frame_ms_mean,frame_ms_p95,frame_ms_max,mem_alloc_mb,mem_reserved_mb,mono_mb,gfx_mb,route_s,draw_calls_note\n");
+            // V2.3: incremental durable-lite output. Every second appends one CSV row and rewrites a heartbeat
+            // file with frame count, last frame ms and route progress so a crash/kill still leaves the last frame.
+            WriteText("perf_frames_1s.csv", samples.ToString());
+            WriteText("perf_heartbeat.json", "{\"status\":\"started\",\"duration_s\":" + F(dur, "F1") + ",\"frames_seen\":0}\n");
             float winStart = realStart; int winFrames = 0; float winMsSum = 0f; float winMsMax = 0f; var winMs = new List<float>();
             float totalMsSum = 0f; int totalFrames = 0; int resets = 0, stopResets = 0, endResets = 0, stallFrames = 0;
             float stallTime = 0f, peakAlloc = 0f, peakRes = 0f, peakGfx = 0f, peakWinFrameMs = 0f;
@@ -2348,6 +2416,7 @@ namespace PatrolV2
             double cpuMsSum = 0, gpuMsSum = 0; int timingN = 0;
             var timingBuf = new FrameTiming[1];
             float prevFrame = Time.realtimeSinceStartup;
+            float lastMs = 0f;
             while (Time.realtimeSinceStartup - realStart < dur)
             {
                 float now = Time.realtimeSinceStartup;
@@ -2356,6 +2425,7 @@ namespace PatrolV2
                 // V2.1: never rewrite long/stalled frames. Keep actual wall-clock duration and count stalls.
                 if (ft > 1f) { stallFrames++; stallTime += ft; }
                 float ms = ft * 1000f;
+                lastMs = ms;
                 frameTimes.Add(ft);
                 totalMsSum += ms; totalFrames++;
                 winFrames++; winMsSum += ms; winMsMax = Mathf.Max(winMsMax, ms); winMs.Add(ms);
@@ -2379,9 +2449,19 @@ namespace PatrolV2
                     peakGfx = Mathf.Max(peakGfx, gfx / 1048576f);
                     float sOut, lat; Vector3 cp;
                     game.route.ProjectToMain(game.vehicle.transform.position, out sOut, out cp, out lat);
-                    samples.AppendFormat(inv, "{0:F2},{1:F2},{2:F3},{3:F3},{4:F3},{5:F2},{6:F2},{7:F2},{8:F2},{9:F2},{10}\n",
+                    string row = string.Format(inv, "{0:F2},{1:F2},{2:F3},{3:F3},{4:F3},{5:F2},{6:F2},{7:F2},{8:F2},{9:F2},{10}\n",
                         now - realStart, winFrames / (now - winStart), winMsSum / winFrames, p95, winMsMax,
                         memAlloc / 1048576.0, memRes / 1048576.0, memMono / 1048576.0, gfx / 1048576.0, sOut, 0);
+                    samples.Append(row);
+                    if (!string.IsNullOrEmpty(outDir))
+                    {
+                        File.AppendAllText(Path.Combine(outDir, "perf_frames_1s.csv"), row, new UTF8Encoding(false));
+                        string hb = "{\"status\":\"running\",\"wall_s\":" + F(now - realStart, "F2") +
+                            ",\"frames_seen\":" + totalFrames + ",\"last_frame_ms\":" + F(ms, "F3") +
+                            ",\"fps_1s\":" + F(winFrames / (now - winStart), "F2") + ",\"route_s\":" + F(sOut, "F2") +
+                            ",\"heap_mb\":" + F((float)(memAlloc / 1048576.0), "F2") + ",\"resets\":" + resets + "}";
+                        WriteText("perf_heartbeat.json", hb + "\n");
+                    }
                     winStart = now; winFrames = 0; winMsSum = 0f; winMsMax = 0f; winMs.Clear();
                 }
                 if (game.currentPlan.stop && game.planStopDuration > 2.5f) { game.ResetVehicle(); resets++; stopResets++; }
@@ -2408,7 +2488,9 @@ namespace PatrolV2
             int visionExpected = Mathf.RoundToInt(actualDur * visionTargetHz);
             int visionDropped = Mathf.Max(0, visionExpected - visionUpdates);
             WriteText("perf_frames_1s.csv", samples.ToString());
+            WriteText("perf_heartbeat.json", "{\"status\":\"completed\",\"wall_s\":" + F(actualDur, "F2") + ",\"frames_seen\":" + n + ",\"last_frame_ms\":" + F(lastMs, "F3") + ",\"exit_reason\":\"duration_complete\"}\n");
             string json = "{\n" +
+                "  \"exit_reason\": \"duration_complete\",\n" +
                 "  \"duration_s\": " + F(actualDur, "F2") + ",\n" +
                 "  \"frames\": " + n + ",\n" +
                 "  \"avg_fps\": " + F(meanMs > 0 ? 1000f / meanMs : 0f, "F2") + ",\n" +

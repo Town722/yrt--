@@ -365,13 +365,140 @@ namespace PatrolV2.EditorTools
             return SaveMesh(mb.ToMesh("PatrolBody_V2_LOD2"), assetPath);
         }
 
+        // V2.3 real vehicle visual (FIELD_AKM_12_8KG): 1:1 dimensions in metres, root origin on ground at rear-axle midpoint.
+        // Reference photos: open silver aluminium frame, black battery/compute boxes, 4 corner posts, white GPS dome,
+        // front mast with black Orbbec-style stereo camera, rear antennas, small silver-rim wheels with black tyres.
+        public static Mesh BuildFieldBodyMesh(string assetPath)
+        {
+            const float L = 0.4447f, W = 0.3645f, H = 0.2785f;
+            const float TR = 0.3212f, WB = 0.3187f, WR = 0.0625f, TW = 0.0408f;
+            var mb = new MB(8);
+            // --- lower aluminium tray + side rails + end plates ---
+            Box(mb, METAL, 0f, 0.072f, 0f, 0.320f, 0.006f, 0.420f);
+            Box(mb, METAL, -W * 0.5f + 0.003f, 0.078f, 0f, 0.006f, 0.018f, L);
+            Box(mb, METAL, W * 0.5f - 0.003f, 0.078f, 0f, 0.006f, 0.018f, L);
+            Box(mb, METAL, 0f, 0.078f, L * 0.5f - 0.003f, W, 0.018f, 0.006f);
+            Box(mb, METAL, 0f, 0.078f, -L * 0.5f + 0.003f, W, 0.018f, 0.006f);
+            // centre structural plate with weight-reduction slots suggested by graphite insets
+            Box(mb, METAL, 0f, 0.083f, 0f, 0.285f, 0.008f, 0.372f);
+            for (int i = 0; i < 3; i++) Box(mb, GRAPH, 0f, 0.0875f, -0.11f + i * 0.11f, 0.19f, 0.0015f, 0.028f);
+            // standoffs
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sz = -1; sz <= 1; sz += 2)
+                {
+                    Cyl(mb, METAL, new Vector3(sx * 0.135f, 0.087f, sz * 0.165f), new Vector3(sx * 0.135f, 0.232f, sz * 0.165f), 0.006f, 0.006f, 8);
+                    Cyl(mb, GRAPH, new Vector3(sx * 0.135f, 0.226f, sz * 0.165f), new Vector3(sx * 0.135f, 0.232f, sz * 0.165f), 0.009f, 0.009f, 8);
+                }
+            // --- battery / power box (black, central-rear) ---
+            Box(mb, GRAPH, 0f, 0.132f, -0.045f, 0.226f, 0.092f, 0.278f);
+            Box(mb, GRAPH, 0f, 0.184f, -0.045f, 0.238f, 0.010f, 0.292f);
+            Box(mb, METAL, -0.094f, 0.108f, -0.045f, 0.012f, 0.046f, 0.29f);
+            Box(mb, METAL, 0.094f, 0.108f, -0.045f, 0.012f, 0.046f, 0.29f);
+            Box(mb, ACCENT, 0f, 0.1905f, -0.045f, 0.095f, 0.002f, 0.065f);
+            // --- compute box (black, front-centre) with cooling fins ---
+            Box(mb, GRAPH, 0f, 0.158f, 0.112f, 0.155f, 0.050f, 0.105f);
+            for (int i = 0; i < 6; i++) Box(mb, GRAPH, -0.060f + i * 0.024f, 0.1855f, 0.112f, 0.008f, 0.010f, 0.095f);
+            Box(mb, LIGHT, 0.055f, 0.160f, 0.1655f, 0.008f, 0.006f, 0.004f);
+            // --- top deck plate ---
+            Box(mb, METAL, 0f, 0.232f, 0f, 0.300f, 0.006f, 0.360f);
+            for (int i = 0; i < 4; i++)
+            {
+                Box(mb, GRAPH, -0.10f + (i % 2) * 0.20f, 0.2355f, (i < 2 ? 0.13f : -0.13f), 0.025f, 0.002f, 0.018f);
+            }
+            // --- 4 corner aluminium extrusion posts ---
+            float hx = 0.145f, hz = 0.172f;
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sz = -1; sz <= 1; sz += 2)
+                {
+                    Box(mb, METAL, sx * hx, 0.155f, sz * hz, 0.016f, 0.160f, 0.016f);
+                    Box(mb, GRAPH, sx * hx, 0.079f, sz * hz, 0.024f, 0.006f, 0.024f);
+                    Box(mb, GRAPH, sx * hx, 0.238f, sz * hz, 0.024f, 0.004f, 0.024f);
+                }
+            // front & rear cross tubes
+            Cyl(mb, METAL, new Vector3(-hx, 0.225f, hz), new Vector3(hx, 0.225f, hz), 0.005f, 0.005f, 8);
+            Cyl(mb, METAL, new Vector3(-hx, 0.225f, -hz), new Vector3(hx, 0.225f, -hz), 0.005f, 0.005f, 8);
+            for (int sx = -1; sx <= 1; sx += 2)
+                Cyl(mb, METAL, new Vector3(sx * hx, 0.225f, -hz), new Vector3(sx * hx, 0.225f, hz), 0.005f, 0.005f, 8);
+            // --- white bridge/AP unit: 215 wide x 205 long x 100 high, bottom ~220, top ~320 mm (centre ~270 mm) ---
+            Box(mb, GRAPH, 0f, 0.226f, -0.025f, 0.170f, 0.012f, 0.160f);
+            Box(mb, LIGHT, 0f, 0.235f, -0.025f, 0.200f, 0.018f, 0.192f);
+            Box(mb, LIGHT, 0f, 0.274f, -0.025f, 0.205f, 0.072f, 0.196f);
+            Box(mb, LIGHT, 0f, 0.310f, -0.025f, 0.211f, 0.010f, 0.200f);
+            Box(mb, LIGHT, 0f, 0.316f, -0.025f, 0.215f, 0.008f, 0.205f);
+            Box(mb, GRAPH, 0f, 0.272f, 0.074f, 0.120f, 0.030f, 0.004f);
+            Box(mb, LIGHT, 0.0f, 0.278f, 0.076f, 0.012f, 0.006f, 0.003f);
+            // --- front mast + horizontal arm + Orbbec-style camera (optical centre z=0.3537, y=0.240) ---
+            Box(mb, METAL, 0f, 0.160f, 0.205f, 0.016f, 0.120f, 0.016f);
+            Box(mb, METAL, 0f, 0.232f, 0.275f, 0.016f, 0.012f, 0.150f);
+            Box(mb, GRAPH, 0f, 0.240f, 0.348f, 0.165f, 0.030f, 0.040f);
+            Box(mb, GRAPH, 0f, 0.254f, 0.334f, 0.060f, 0.018f, 0.012f);
+            Box(mb, GRAPH, 0f, 0.220f, 0.334f, 0.060f, 0.014f, 0.012f);
+            // RGB lens (left as seen from front => +x? choose -x), IR projector and stereo IR lenses
+            Cyl(mb, GLASS, new Vector3(-0.048f, 0.240f, 0.361f), new Vector3(-0.048f, 0.240f, 0.3655f), 0.010f, 0.010f, 16);
+            Cyl(mb, GRAPH, new Vector3(-0.048f, 0.240f, 0.3655f), new Vector3(-0.048f, 0.240f, 0.3662f), 0.007f, 0.007f, 16);
+            Cyl(mb, GLASS, new Vector3(0.048f, 0.240f, 0.361f), new Vector3(0.048f, 0.240f, 0.3655f), 0.010f, 0.010f, 16);
+            Cyl(mb, GRAPH, new Vector3(0.048f, 0.240f, 0.3655f), new Vector3(0.048f, 0.240f, 0.3662f), 0.007f, 0.007f, 16);
+            Cyl(mb, GRAPH, new Vector3(0.0f, 0.240f, 0.361f), new Vector3(0.0f, 0.240f, 0.3640f), 0.007f, 0.007f, 12);
+            Box(mb, METAL, 0f, 0.259f, 0.350f, 0.120f, 0.004f, 0.024f);
+            // --- rear antennas: top heights ~570 mm (left) / ~500 mm (right) above ground ---
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                float topY = sx < 0 ? 0.570f : 0.500f;
+                Cyl(mb, GRAPH, new Vector3(sx * 0.120f, 0.235f, -0.150f), new Vector3(sx * 0.120f, 0.260f, -0.150f), 0.009f, 0.007f, 10);
+                Cyl(mb, GRAPH, new Vector3(sx * 0.120f, 0.260f, -0.150f), new Vector3(sx * 0.126f, topY, -0.168f), 0.005f, 0.0035f, 8);
+                Cyl(mb, RUBBER, new Vector3(sx * 0.095f, 0.243f, -0.188f), new Vector3(sx * 0.095f, 0.286f, -0.188f), 0.006f, 0.005f, 10);
+            }
+            // small black GPS receiver puck + cables on deck
+            Cyl(mb, GRAPH, new Vector3(0.085f, 0.235f, 0.105f), new Vector3(0.085f, 0.246f, 0.105f), 0.018f, 0.016f, 16);
+            Cyl(mb, PAINT, new Vector3(-0.105f, 0.236f, -0.095f), new Vector3(-0.060f, 0.236f, -0.030f), 0.003f, 0.003f, 6);
+            Cyl(mb, GRAPH, new Vector3(-0.100f, 0.236f, -0.090f), new Vector3(-0.035f, 0.236f, 0.020f), 0.003f, 0.003f, 6);
+            // --- corner suspension arms, hub motors and steering cups ---
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sz = -1; sz <= 1; sz += 2)
+                {
+                    float wx = sx * (TR * 0.5f), wz = sz * (WB * 0.5f);
+                    Vector3 hub = new Vector3(wx, WR, wz);
+                    // lower/upper A-arms from chassis plate to hub carrier
+                    Cyl(mb, GRAPH, new Vector3(sx * 0.115f, 0.080f, wz - 0.035f), new Vector3(wx - sx * 0.028f, 0.086f, wz), 0.0055f, 0.0055f, 8);
+                    Cyl(mb, GRAPH, new Vector3(sx * 0.115f, 0.080f, wz + 0.035f), new Vector3(wx - sx * 0.028f, 0.086f, wz), 0.0055f, 0.0055f, 8);
+                    Cyl(mb, GRAPH, new Vector3(sx * 0.125f, 0.118f, wz + 0.018f), new Vector3(wx - sx * 0.022f, 0.100f, wz), 0.005f, 0.005f, 8);
+                    // vertical kingpin / hub carrier
+                    Box(mb, GRAPH, wx - sx * 0.018f, WR + 0.016f, wz, 0.014f, 0.070f, 0.040f);
+                    // shock absorber (silver body + black spring)
+                    Vector3 top = new Vector3(sx * 0.128f, 0.165f, wz - sz * 0.012f);
+                    Vector3 bot = new Vector3(wx - sx * 0.026f, 0.085f, wz);
+                    Cyl(mb, METAL, top, bot, 0.007f, 0.007f, 8);
+                    Cyl(mb, GRAPH, Vector3.Lerp(top, bot, 0.30f), Vector3.Lerp(top, bot, 0.78f), 0.011f, 0.011f, 10);
+                    // drive motor cylinder (axis X) and hub disc
+                    Cyl(mb, GRAPH, new Vector3(wx - sx * 0.050f, WR, wz), new Vector3(wx - sx * 0.024f, WR, wz), 0.026f, 0.026f, 16);
+                    Cyl(mb, METAL, new Vector3(wx - sx * 0.022f, WR, wz), new Vector3(wx - sx * 0.010f, WR, wz), 0.034f, 0.032f, 18);
+                    Cyl(mb, METAL, new Vector3(wx - sx * 0.010f, WR, wz), new Vector3(wx + sx * 0.006f, WR, wz), 0.012f, 0.010f, 12);
+                }
+            // rear/side cable bundle
+            Cyl(mb, RUBBER, new Vector3(0.095f, 0.090f, -0.155f), new Vector3(0.070f, 0.100f, 0.070f), 0.0045f, 0.0045f, 6);
+            Cyl(mb, RUBBER, new Vector3(-0.085f, 0.090f, -0.155f), new Vector3(-0.055f, 0.100f, 0.100f), 0.0045f, 0.0045f, 6);
+            return SaveMesh(mb.ToMesh("FieldBody_V23_LOD0"), assetPath);
+        }
+
         public static GameObject BuildPrefab(PatrolMatLib mats, string prefabPath)
         {
+            string fieldProfile = System.Environment.GetEnvironmentVariable("PATROL_VEHICLE_PROFILE") ?? "";
+            bool fieldBuild = fieldProfile == "FIELD_AKM_12_8KG";
             string meshDir = "Assets/Generated/Meshes";
             var wheelUnit = BuildWheelMesh(meshDir + "/Wheel_V2_Unit.asset");
-            var lod0 = BuildBodyLOD0(meshDir + "/PatrolBody_V2_LOD0.asset");
-            var lod1 = BuildBodyLOD1(meshDir + "/PatrolBody_V2_LOD1.asset");
-            var lod2 = BuildBodyLOD2(meshDir + "/PatrolBody_V2_LOD2.asset");
+            Mesh lod0, lod1, lod2;
+            if (fieldBuild)
+            {
+                lod0 = BuildFieldBodyMesh(meshDir + "/FieldBody_V23_LOD0.asset");
+                lod1 = lod0;
+                lod2 = lod0;
+            }
+            else
+            {
+                lod0 = BuildBodyLOD0(meshDir + "/PatrolBody_V2_LOD0.asset");
+                lod1 = BuildBodyLOD1(meshDir + "/PatrolBody_V2_LOD1.asset");
+                lod2 = BuildBodyLOD2(meshDir + "/PatrolBody_V2_LOD2.asset");
+            }
 
             Material[] bodyMats = { mats.carPaint, mats.carGraphite, mats.carMetal, mats.carRubber, mats.carGlass, mats.carLight, mats.carAccent, mats.carTail };
             Material[] wheelMats = { mats.carRubber, mats.carMetal, mats.carGraphite, mats.carPaint };
@@ -390,6 +517,12 @@ namespace PatrolV2.EditorTools
             rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
 
             var ctrl = root.AddComponent<VehiclePhysicsController>();
+            if (fieldBuild)
+            {
+                ctrl.useDefaultDL = false;
+                ctrl.profileIndex = 3;
+                ctrl.profileOverrideId = "FIELD_AKM_12_8KG";
+            }
             var vis = root.AddComponent<VisionPerception>();
 
             var proxy = new GameObject("CollisionProxy");

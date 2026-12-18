@@ -22,6 +22,8 @@ namespace PatrolV2
     public class PerceptionFrame
     {
         public int seq;
+        // V2.3: episode/turn id lets planners/tests reject frames from a previous reset/teleport even if timestamps wrap.
+        public int episode;
         public long timestampNs;
         public int nativeFrameIdx;
         public int status;
@@ -107,6 +109,7 @@ namespace PatrolV2
         private float nextCaptureTime;
         private bool hasLatest;
         private long frameSeq;
+        [NonSerialized] public int episodeId;
         private float latencySumMs;
         private float tempCfgPathAscii = 0f;
         private string tempCfgPath = "";
@@ -117,12 +120,19 @@ namespace PatrolV2
 
         public void plannerReset()
         {
+            // V2.3: increment episode and advance seq so no frame captured before this reset can be
+            // accepted by the planner; clear latest and any cached texture state as well.
+            episodeId++;
+            frameSeq++;
             hasLatest = false;
             latest = new PerceptionFrame();
+            latest.episode = episodeId;
+            latest.seq = (int)frameSeq;
             latest.status = 5;
             latest.stopActive = true;
             lastProcessTime = Time.time;
             nextCaptureTime = Time.time;
+            if (readTex != null) readTex.Apply(false, false);
             // V2.2: clear native temporal interpolation/visual queue on reset/teleport so stale frames
             // cannot leak into the next scored segment.
             if (initOk && !string.IsNullOrEmpty(tempCfgPath)) { try { VisionNative.VnavV2_Reset(tempCfgPath); } catch { } }
@@ -215,6 +225,7 @@ namespace PatrolV2
         public void CaptureOnce()
         {
             if (!initialized || algorithmCamera == null) return;
+            int captureEpisode = episodeId;
             var sw = System.Diagnostics.Stopwatch.StartNew();
             algRT = algRT != null ? algRT : null;
             if (algRT == null) CreateRenderTextures();
@@ -230,6 +241,7 @@ namespace PatrolV2
                     rawUprightTex.LoadRawTextureData(rawUprightBytes);
                     rawUprightTex.Apply(false, false);
                     PerceptionFrame occ = new PerceptionFrame();
+                    occ.episode = episodeId;
                     occ.seq = (int)frameSeq;
                     occ.timestampNs = (long)(Time.time * 1e9);
                     occ.nativeFrameIdx = (int)frameSeq;
@@ -277,7 +289,8 @@ namespace PatrolV2
                     }
                     finally { pin.Free(); }
                     if (rc < 0) nativeErrorCount++;
-                    Decode(nativeFrame, frameSeq);
+                    Decode(nativeFrame, frameSeq, captureEpisode);
+                    latest.episode = captureEpisode;
                     DetectTerminalMarker(rawBottomUp, 320, 240, latest);
                 }
                 else
@@ -346,9 +359,10 @@ namespace PatrolV2
             p.terminalRangeEstM = clipped ? -1f : (210f * 0.75f / Mathf.Max(1, bw));
         }
 
-        private void Decode(VnavFrameV2 f, long seq)
+        private void Decode(VnavFrameV2 f, long seq, int episode = 0)
         {
             PerceptionFrame p = new PerceptionFrame();
+            p.episode = episode;
             p.seq = (int)seq;
             p.timestampNs = f.timestamp_ns;
             p.nativeFrameIdx = f.frame_idx;

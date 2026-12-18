@@ -15,6 +15,7 @@ namespace PatrolV2
         [Header("Profile")]
         public int profileIndex = 2;
         public bool useDefaultDL = true;
+        [NonSerialized] public string profileOverrideId = "";
 
         [Header("References (set by builder; falls back to child lookup)")]
         public WheelCollider[] wheelColliders = new WheelCollider[4];
@@ -91,6 +92,16 @@ namespace PatrolV2
             if (rb == null) rb = GetComponent<Rigidbody>();
             AutoFindReferences();
             int idx = useDefaultDL ? 2 : Mathf.Clamp(profileIndex, 0, VehicleProfiles.All.Length - 1);
+            if (string.IsNullOrEmpty(profileOverrideId))
+            {
+                string env = Environment.GetEnvironmentVariable("PATROL_PROFILE");
+                if (!string.IsNullOrEmpty(env)) profileOverrideId = env;
+            }
+            if (!string.IsNullOrEmpty(profileOverrideId))
+            {
+                var forced = VehicleProfiles.Resolve(profileOverrideId);
+                for (int i = 0; i < VehicleProfiles.All.Length; i++) if (VehicleProfiles.All[i] == forced) idx = i;
+            }
             ApplyProfile(idx);
             initialized = true;
         }
@@ -136,7 +147,7 @@ namespace PatrolV2
             idx = Mathf.Clamp(idx, 0, VehicleProfiles.All.Length - 1);
             profileIndex = idx;
             profile = VehicleProfiles.All[idx];
-            int cpr = profile.encoderLines * profile.encoderMultiples * Mathf.RoundToInt(profile.gearRatio);
+            int cpr = profile.countsPerRev > 0 ? profile.countsPerRev : profile.encoderLines * profile.encoderMultiples * Mathf.RoundToInt(profile.gearRatio);
             if (encoderRL == null) encoderRL = new WheelEncoderSimulator { name = "RL" };
             if (encoderRR == null) encoderRR = new WheelEncoderSimulator { name = "RR" };
             encoderRL.Reset(cpr);
@@ -147,8 +158,10 @@ namespace PatrolV2
             rb.angularDrag = 0.15f;
             rb.interpolation = RigidbodyInterpolation.Interpolate;
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-            rb.centerOfMass = new Vector3(0f, 0.19f, 0.02f);
-            rb.inertiaTensor = new Vector3(0.45f, 0.55f, 0.95f);
+            float comZ = profile.hasFieldGeometry ? profile.wheelbase * 0.5f + 0.015f : 0.02f;
+            rb.centerOfMass = new Vector3(0f, profile.hasFieldGeometry ? 0.145f : 0.19f, comZ);
+            float massScale = Mathf.Clamp(profile.mass / 24f, 0.45f, 1.2f);
+            rb.inertiaTensor = profile.hasFieldGeometry ? new Vector3(0.12f, 0.16f, 0.24f) : new Vector3(0.45f, 0.55f, 0.95f);
             rb.inertiaTensorRotation = Quaternion.identity;
             rb.maxAngularVelocity = 8f;
             rb.sleepThreshold = 0f;
@@ -157,14 +170,24 @@ namespace PatrolV2
             float halfL = profile.wheelbase * 0.5f;
             float radius = profile.wheelDiameter * 0.5f;
             float[] xs = { -halfT, halfT, -halfT, halfT };
-            float[] zs = { halfL, halfL, -halfL, -halfL };
+            // V2.3 field profile uses the manual coordinate frame: origin = rear-axle centre on ground,
+            // +Z forward, so front axle sits at z=+wheelbase and rear axle at z=0.
+            float[] zs = profile.hasFieldGeometry
+                ? new[] { profile.wheelbase, profile.wheelbase, 0f, 0f }
+                : new[] { halfL, halfL, -halfL, -halfL };
+            if (bodyVisual != null)
+            {
+                bodyVisual.localPosition = profile.hasFieldGeometry ? new Vector3(0f, 0f, halfL) : Vector3.zero;
+            }
             for (int i = 0; i < 4; i++)
             {
                 var wc = wheelColliders[i];
                 if (wc != null)
                 {
                     var t = wc.transform;
-                    float suspDist = 0.085f, targetPos = 0.55f, wheelMass = 1.2f;
+                    float suspDist = profile.hasFieldGeometry ? 0.045f : 0.085f;
+                    float targetPos = 0.55f;
+                    float wheelMass = profile.hasFieldGeometry ? 0.32f : 1.2f;
                     // Mount height: root origin lies on the ground plane when suspension sits at targetPos (wheel bottom touches y=0 at root.y=0).
                     float mountY = radius + suspDist * (1f - targetPos);
                     t.localPosition = new Vector3(xs[i], mountY, zs[i]);
@@ -176,7 +199,9 @@ namespace PatrolV2
                     wc.mass = wheelMass;
                     // V2.1: 0.25 damping produced ~2 N·m per wheel at 1 m/s (~63 N rolling drag = 2.6 m/s²),
             // forcing ~8% longitudinal slip and inflating encoder distance. Small tyre rolling drag.
-                    wc.wheelDampingRate = 0.02f;
+                    // V2.3: small 62.5 mm wheels need lower rolling damping; 0.02 N·m/(rad/s) caused ~8% steady slip inflation
+                    // in the encoder distance on the field profile.
+                    wc.wheelDampingRate = profile.hasFieldGeometry ? 0.003f : 0.02f;
                     // Spring/damper sized for a 24 kg-class robot (critical-ish damping); the earlier 22k+ N/m values were car-scale and launched the chassis.
                     float staticLoad = (profile.mass + 4f * wheelMass) * 9.81f * 0.25f;
                     float springK = Mathf.Max(900f, staticLoad / (suspDist * targetPos) * 1.1f);
@@ -211,18 +236,47 @@ namespace PatrolV2
             if (bodyVisual == null) bodyVisual = transform.Find("BodyVisual");
             if (bodyVisual != null)
             {
-                float sx = profile.track / 0.595f;
-                float sy = 0.80f + 0.20f * Mathf.Clamp01(profile.mass / 24f);
-                float sz = (profile.wheelbase + 0.25f) / (0.525f + 0.25f);
-                bodyVisual.localScale = new Vector3(sx, sy, sz);
+                if (profile.hasFieldGeometry)
+                {
+                    // Field visual is authored 1:1 at measured dimensions; never non-uniformly rescale it.
+                    bodyVisual.localScale = Vector3.one;
+                }
+                else
+                {
+                    float sx = profile.track / 0.595f;
+                    float sy = 0.80f + 0.20f * Mathf.Clamp01(profile.mass / 24f);
+                    float sz = (profile.wheelbase + 0.25f) / (0.525f + 0.25f);
+                    bodyVisual.localScale = new Vector3(sx, sy, sz);
+                }
             }
             if (collisionProxy != null)
             {
                 var box = collisionProxy.GetComponent<BoxCollider>();
                 if (box != null)
                 {
-                    box.size = new Vector3(profile.track * 0.92f, 0.30f, profile.wheelbase * 1.55f + 0.18f);
-                    box.center = new Vector3(0f, 0.20f, 0.02f);
+                    if (profile.hasFieldGeometry)
+                    {
+                        box.size = new Vector3(profile.bodyWidth, profile.bodyHeight * 0.82f, profile.bodyLength);
+                        box.center = new Vector3(0f, profile.bodyHeight * 0.47f, halfL);
+                    }
+                    else
+                    {
+                        box.size = new Vector3(profile.track * 0.92f, 0.30f, profile.wheelbase * 1.55f + 0.18f);
+                        box.center = new Vector3(0f, 0.20f, 0.02f);
+                    }
+                }
+            }
+            if (profile.hasFieldGeometry)
+            {
+                // Real front camera: optical centre (0,240,353.7) mm above rear-axle ground, horizontal pitch 0.
+                foreach (var cam in GetComponentsInChildren<Camera>(true))
+                {
+                    if (cam == null) continue;
+                    if (cam.name == "AlgCamera" || cam.name == "DisplayCamera")
+                    {
+                        cam.transform.localPosition = new Vector3(profile.cameraLocalX, profile.cameraLocalY, profile.cameraLocalZ);
+                        cam.transform.localRotation = Quaternion.Euler(profile.cameraPitchDeg, 0f, 0f);
+                    }
                 }
             }
             ResetState();
@@ -259,6 +313,7 @@ namespace PatrolV2
             hardCollisionCount = 0;
             maxCollisionSpeed = 0f;
             lastCollisionTime = -999f;
+            steerSlewRadPerSec = 0f;
             testMotorOverride = false;
             overrideLeftTorque = overrideRightTorque = 0f;
             for (int i = 0; i < 4; i++)
@@ -274,7 +329,7 @@ namespace PatrolV2
             }
             if (encoderRL == null) encoderRL = new WheelEncoderSimulator { name = "RL" };
             if (encoderRR == null) encoderRR = new WheelEncoderSimulator { name = "RR" };
-            int cpr = profile != null ? profile.encoderLines * profile.encoderMultiples * Mathf.RoundToInt(profile.gearRatio) : 36000;
+            int cpr = profile != null ? (profile.countsPerRev > 0 ? profile.countsPerRev : profile.encoderLines * profile.encoderMultiples * Mathf.RoundToInt(profile.gearRatio)) : 36000;
             encoderRL.Reset(cpr);
             encoderRR.Reset(cpr);
         }
@@ -282,16 +337,21 @@ namespace PatrolV2
         public void ResetTo(Vector3 position, Quaternion rotation)
         {
             EnsureInitialized();
+            // V2.3: never write velocity while isKinematic=true (Unity ignores it and logs a warning).
+            // Teleport kinematically, restore dynamics, then clear linear/angular momentum.
             rb.isKinematic = true;
             transform.position = position;
             transform.rotation = rotation;
             rb.position = position;
             rb.rotation = rotation;
-            rb.velocity = Vector3.zero;
-            rb.angularVelocity = Vector3.zero;
             rb.isKinematic = false;
             Physics.SyncTransforms();
+            rb.velocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
             ResetState();
+            // Re-zero after ResetState touched collider torques so the first physics step starts from rest.
+            rb.velocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
             UpdateVisualPose();
         }
 
@@ -413,12 +473,14 @@ namespace PatrolV2
             }
 
             float frontBrake = 0f, rearBrake = 0f;
+            float brakeScale = profile != null && profile.hasFieldGeometry ? 0.22f : 1f;
             if (emergencyBrake)
             {
                 // Realistic braking: 24 kg, wheel radius 0.127 m. Requested torque is capped
                 // near the tyre friction limit instead of slamming the wheels with 30 N·m.
-                frontBrake = 4.5f;
-                rearBrake = 5.5f;
+                // Field profile scales torque with mass/radius so deceleration stays in the same range.
+                frontBrake = 4.5f * brakeScale;
+                rearBrake = 5.5f * brakeScale;
                 motorTorqueLeft = motorTorqueRight = 0f;
                 ineffectiveIntegral[RL] = ineffectiveIntegral[RR] = 0f;
             }
@@ -434,8 +496,8 @@ namespace PatrolV2
                 // Hold / park brake; avoid locking abruptly while still rolling fast.
                 float hold = Mathf.Lerp(7.0f, 4.0f, Mathf.Clamp01(Mathf.Abs(actualSpeed) / 0.8f));
                 if (!driveEnabled) hold = 7.0f;
-                frontBrake = Mathf.Min(hold, 4.5f);
-                rearBrake = hold;
+                frontBrake = Mathf.Min(hold, 4.5f) * brakeScale;
+                rearBrake = hold * brakeScale;
                 motorTorqueLeft = 0f;
                 motorTorqueRight = 0f;
                 ineffectiveIntegral[RL] = ineffectiveIntegral[RR] = 0f;

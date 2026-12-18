@@ -54,3 +54,25 @@ V2.1 工程：`D:\融合通信项目\07-开发\PatrolForestV21`（Unity 6000.3.3
 - [x] demo 80.03 s / 234.19 FPS；shots 10 张 1920×1080；V2.1 同机位对比图归档
 - [x] 报告：Docs/实测报告_V2.2.md、Docs/资产许可表.md；证据 Docs/Evidence/V22/
 - [ ] perf 600 s **未测/N/A**：进程结束但仅生成 player.log，无 perf_summary.json/逐帧 CSV；未用 demo FPS 冒充
+
+---
+
+## PatrolForest V2.3（基于 31d5d8c，本地分支 patrolforest-v3-field）
+
+- [x] ResetTo 去 kinematic 写速度：恢复 dynamic、SyncTransforms、清零刚体速度/角速度，ResetState 后再次清零；日志无 kinematic 警告
+- [ ] 第一物理步归零：实车档 PASS（平面/角/轮速/转角/编码器/回合隔离均0）；旧档首步 WheelCollider 残余 2.74 rpm（>1.0 门槛）FAIL
+- [x] 回合编号隔离：PerceptionFrame.episode，plannerReset 递增、清 latest/视觉队列/重设计时；reset_probe episode2→3、seq30→32、latest3
+- [x] RunPerf 增量落盘/心跳：每秒追加 perf_frames_1s.csv + 写 perf_heartbeat.json；12 s 短测和 600 s 正式测完整退出
+- [x] Perf 600 s PASS：1920×1080，600.02 s，143813 帧，239.72 FPS，1% low 127.48，stall 0，peak frame 104.14ms，vision 19.24Hz/drop455/native_error0，exit_reason=duration_complete
+- [x] 实车档 FIELD_AKM_12_8KG：质量12.8kg、轴距318.7/轮距321.2/轮径125×40.8mm、后轴中心地面原点、相机(0,240,353.7)mm pitch0、编码器500×4×5.18=10360、最小半径0.80m；旧档保留
+- [x] 实车档编码器单测：正向103599、净0、绝对207198、19.9998圈（期望103600/207200/20，误差≤2计数）
+- [x] 实车档物理11项 PASS：直行误差1.24%/总2.60%、L/R定圆R=0.628m对称、倒车、低附着、单轮悬空、10°坡、急刹0.18s/0.09m/10.43m/s²；调参失败记录保留
+- [x] 实车档外观程序化1:1分件：银框/黑电池盒/计算盒/白网桥215×205×100/双天线(570/500)/前伸相机165×30×40/立柱轮系；`PATROL_VEHICLE_PROFILE=FIELD_AKM_12_8KG` 独立构建，默认旧档不受影响
+- [ ] 实车档外观精细化：仍程序化盒体、无PBR/高模、光照偏暗、摆式悬挂未按实车建模（未达标）
+- [ ] 实车档视觉/导航：未标定相机内参/畸变/深度对齐；10s探针遮挡/丢帧未恢复、final plan invalid FAIL，未跑实车档全程/岔路/终点
+- [ ] 旧档窄口 branch 稳定性：最终构建原序 9/12 FAIL（J2_R_o1视觉静态低置信停车、J1_R_o2 progress0.63、J2_R_o2越界291样本）；反序/随机/三轮12/12未完成
+- [ ] 右转10m越界独立修复：未完成；未放宽包络
+- [ ] 材质对照 A/D/E/F/I/J（每场景≥3次路线+12转弯）：未执行/未测
+- [ ] 旧档 full route 本轮最终构建复测：结果见报告（若超时/失败按实记录，不引用 V2.2 冒充）
+- [x] 文档：Docs/实测报告_V2.3.md、Docs/车辆参数与标定台账_V1.md、Docs/Evidence/V23/（保留 V2.2 证据只读）
+- [ ] 本地提交 V2.3：提交后等待 GPT 复审；不推送、不接实车、不开发学习型绕行
