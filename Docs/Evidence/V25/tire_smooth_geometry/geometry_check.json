@@ -1,0 +1,16 @@
+﻿{
+  "profile": "FIELD_AKM_12_8KG",
+  "coordinate_frame": "rear axle ground origin; +X vehicle right; +Z forward; +Y up",
+  "antenna_targets_m": {"left_x_negative": 0.570, "right_x_positive": 0.500, "upright": true},
+  "antenna_mount_logical_z_m": {"left": 0.274, "right": 0.298, "x_abs": 0.104},
+  "renderer_world_bounds_mm": {"min_mm":[-181.1632,0,-67.96339],"max_mm":[181.1632,570,385],"size_mm":[362.3264,570,452.9634]},
+  "collider_world_bounds_mm": {"min_mm":[-182.25,80.00002,-62.99996],"max_mm":[182.25,269.38,381.6999],"size_mm":[364.4999,189.38,444.6999]},
+  "collider_local_size_m": [0.3645,0.18938,0.4447],
+  "collider_local_center_m": [0,0.17469,0.15935],
+  "camera_optical_world_m": [0,0.24,0.3537],
+  "wheelbase_m": 0.3187,
+  "track_m": 0.3212,
+  "body_spec_m": [0.3645,0.2785,0.4447],
+  "antenna_has_dedicated_collider": false,
+  "note": "Antennas are visual submesh geometry only; body BoxCollider remains field chassis envelope and is not extended to 570 mm antenna tips."
+}

@@ -480,48 +480,45 @@ namespace PatrolV2.EditorTools
             return SaveMesh(mb.ToMesh("FieldBody_V23_LOD0"), assetPath);
         }
 
-        // V2.5 field wheel: black knobby tyre + silver 6-spoke split rim, no legacy orange ring.
+        // V2.5 field wheel: smooth shallow-groove black tyre + silver 6-spoke split rim, no legacy orange ring.
         // Unit radius 1, unit width along X (-0.5..0.5). Submesh: 0 rubber, 1 silver rim, 2 graphite, 3 spare metal.
         public static Mesh BuildFieldWheelMesh(string assetPath)
         {
             var mb = new MB(4);
-            // Open-centre tyre carcass (no full rubber disc covering the rim).
-            mb.AddCylinder(new Vector3(-0.47f, 0, 0), new Vector3(0.47f, 0, 0), 0.955f, 0.955f, 32, Color.white, 0, false, false, 2f);
+            // Smooth small-diameter field tyre. The previous model used deep staggered
+            // off-road lugs; at the real 125 mm wheel scale those blocks looked like
+            // fine spikes/hairs in the camera and review screenshots. Use a rounded
+            // carcass profile with only shallow circumferential drainage grooves.
+            // Unit radius = 1 and unit width = 1; runtime scale is (tireWidth, radius, radius).
+            float[] treadX =
+            {
+                -0.500f, -0.492f, -0.470f, -0.438f, -0.402f, -0.390f,
+                -0.154f, -0.146f, -0.138f, -0.120f, -0.112f,
+                -0.010f, -0.002f,  0.016f,  0.024f,
+                 0.112f,  0.120f,  0.138f,  0.146f,
+                 0.390f,  0.402f,  0.438f,  0.470f,  0.492f,  0.500f
+            };
+            float[] treadR =
+            {
+                0.650f, 0.770f, 0.875f, 0.950f, 0.990f, 1.000f,
+                1.000f, 1.000f, 0.985f, 0.985f, 1.000f,
+                1.000f, 0.985f, 0.985f, 1.000f,
+                1.000f, 0.985f, 0.985f, 1.000f,
+                1.000f, 0.990f, 0.950f, 0.875f, 0.770f, 0.650f
+            };
+            const int tyreSeg = 48;
+            for (int i = 0; i < treadX.Length - 1; i++)
+            {
+                mb.AddCylinder(
+                    new Vector3(treadX[i], 0, 0), new Vector3(treadX[i + 1], 0, 0),
+                    treadR[i], treadR[i + 1], tyreSeg, Color.white, 0, false, false, 2f);
+            }
             for (int side = -1; side <= 1; side += 2)
             {
-                mb.AddCylinder(new Vector3(side * 0.47f, 0, 0), new Vector3(side * 0.50f, 0, 0), 0.955f, 0.895f, 32, Color.white, 0, false, false, 2f);
-                // Annular sidewall from inner rim bead (0.635) out to tyre shoulder (0.895); leaves the silver rim visible.
-                int swSeg = 32;
-                for (int j = 0; j < swSeg; j++)
-                {
-                    float a0 = 2f * Mathf.PI * j / swSeg, a1 = 2f * Mathf.PI * (j + 1) / swSeg;
-                    Vector3 rIn0 = new Vector3(side * 0.473f, Mathf.Cos(a0) * 0.635f, Mathf.Sin(a0) * 0.635f);
-                    Vector3 rIn1 = new Vector3(side * 0.473f, Mathf.Cos(a1) * 0.635f, Mathf.Sin(a1) * 0.635f);
-                    Vector3 rOut0 = new Vector3(side * 0.498f, Mathf.Cos(a0) * 0.895f, Mathf.Sin(a0) * 0.895f);
-                    Vector3 rOut1 = new Vector3(side * 0.498f, Mathf.Cos(a1) * 0.895f, Mathf.Sin(a1) * 0.895f);
-                    mb.AddQuad(0, rIn0, rIn1, rOut1, rOut0, Color.white, new Vector3(side, 0, 0),
-                        new Vector2(0.76f, j / 32f), new Vector2(0.76f, (j + 1) / 32f), new Vector2(1f, (j + 1) / 32f), new Vector2(1f, j / 32f));
-                }
-                // sidewall bead ring
-                mb.AddCylinder(new Vector3(side * 0.495f, 0, 0), new Vector3(side * 0.505f, 0, 0), 0.88f, 0.86f, 28, Color.white, 0, false, false, 2f);
-                // Chunky shoulder blocks: two staggered rows of knobby lugs.
-                for (int i = 0; i < 22; i++)
-                {
-                    float ang = (i * 360f / 22f + (side > 0 ? 8f : 0f)) * Mathf.Deg2Rad;
-                    Vector3 dir = new Vector3(0, Mathf.Cos(ang), Mathf.Sin(ang));
-                    Vector3 c = dir * 0.96f + new Vector3(side * 0.415f, 0, 0);
-                    Quaternion rot = Quaternion.AngleAxis(ang * Mathf.Rad2Deg, Vector3.right) * Quaternion.Euler(0, 0, side * 16f);
-                    mb.AddBox(c, new Vector3(0.20f, 0.075f, 0.070f), Color.white, 0, rot, 2f);
-                }
-                // centre chevron lugs (full width, alternating slight skew)
-                for (int i = 0; i < 18; i++)
-                {
-                    float ang = (i * 360f / 18f + 5f) * Mathf.Deg2Rad;
-                    Vector3 dir = new Vector3(0, Mathf.Cos(ang), Mathf.Sin(ang));
-                    Vector3 c = dir * 0.995f;
-                    Quaternion rot = Quaternion.AngleAxis(ang * Mathf.Rad2Deg, Vector3.right) * Quaternion.Euler(0, 0, (i % 2 == 0 ? 1 : -1) * 22f);
-                    mb.AddBox(c, new Vector3(0.50f, 0.050f, 0.075f), Color.white, 0, rot, 2f);
-                }
+                // Subtle moulded bead/sidewall ring, not a raised off-road tread block.
+                mb.AddCylinder(
+                    new Vector3(side * 0.497f, 0, 0), new Vector3(side * 0.504f, 0, 0),
+                    0.708f, 0.708f, tyreSeg, Color.white, 0, false, false, 2f);
             }
             // Silver rim barrel + inner dark cut-out backing.
             mb.AddCylinder(new Vector3(-0.42f, 0, 0), new Vector3(0.42f, 0, 0), 0.635f, 0.635f, 32, Color.white, 1, false, false, 2f);
